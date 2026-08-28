@@ -1,0 +1,858 @@
+# Transcriptor — Konzept & Funktionsumfang
+
+> Ergebnis einer Konzeptionssitzung vom 28.08.2026. Dieses Dokument ist die Übergabe an
+> den umsetzenden Agenten. Es beschreibt **was** gebaut wird und **warum** so — nicht die
+> konkrete Klassenaufteilung. Alle mit „bewusst nicht" markierten Punkte sind entschieden,
+> nicht vergessen.
+
+---
+
+## 1. Zweck
+
+Eine schlanke Java-Desktop-Anwendung, die Maus- und Tastaturaktionen aufzeichnet, in einer
+von Hand editierbaren Datei speichert und wieder abspielt — wobei die Wiedergabe die echte
+Maus und Tastatur des Systems steuert.
+
+**Primärer Anwendungsfall:** banale repetitive Aufgaben automatisieren.
+
+**Langfristige Richtung** (ausdrücklich nicht Gegenstand des MVP): Ausbau Richtung
+Desktop-Automatisierungsplattform mit OCR/Bilderkennung, Bedingungslogik und Triggern,
+konzeptionell in Richtung Power Automate Desktop. Das MVP muss diese Richtung **nicht
+umsetzen**, aber sich **nicht dagegen verbauen** — daraus leiten sich die Architektur-
+regeln in Abschnitt 4 und das erweiterbare Dateiformat in Abschnitt 5 ab.
+
+---
+
+## 2. Zielplattform & Umgebung
+
+**Entscheidung: Windows primär, Linux unterstützt unter X11/Xorg.**
+
+| | |
+|---|---|
+| Windows | Primäres Zielsystem. Voll unterstützt. |
+| Linux (X11/Xorg) | Unterstützt. |
+| Linux (Wayland) | **Nicht unterstützt.** Siehe unten. |
+| macOS | Nicht im Umfang. |
+
+### Befunde auf der Entwicklungsmaschine
+
+Erhoben am 28.08.2026 auf `/home/admini/Projekte/transcriptor`:
+
+- **Ubuntu 24.04.4 LTS, GNOME auf Wayland** (`XDG_SESSION_TYPE=wayland`).
+- **Kein JDK, kein Maven, kein Gradle installiert.** Die Toolchain-Einrichtung ist Teil
+  der Umsetzung (Temurin JDK 21 + Maven).
+- `/usr/share/xsessions/ubuntu-xorg.desktop` ist vorhanden → der Nutzer kann sich am
+  Anmeldebildschirm in einer **Xorg-Sitzung** anmelden. Das ist der vorgesehene Weg,
+  die Anwendung unter Linux zu betreiben und zu testen.
+- `/dev/uinput` gehört `root`, der Nutzer ist **nicht** in der Gruppe `input`.
+- Der Nutzer ist in der Gruppe `vboxsf`, nutzt also VirtualBox (relevant für die
+  Hotkey-Wahl, siehe Abschnitt 9).
+
+### Warum Wayland nicht funktioniert
+
+Unter Wayland sind globale Eingabe-Hooks systemseitig abgeriegelt. Konkret:
+
+- **Aufnahme:** JNativeHook nutzt X11-Mechanismen und sieht unter XWayland bestenfalls
+  Ereignisse, die an XWayland-Clients gehen — keine systemweite Aufzeichnung.
+- **Wiedergabe:** `java.awt.Robot` stellt Ereignisse nur an XWayland-Clients zu; native
+  Wayland-Anwendungen erhalten sie nicht.
+- **Screenshots:** `Robot.createScreenCapture` liefert unter Wayland häufig schwarze Bilder.
+
+### Konsequenz für die Entwicklung
+
+> **Wichtig für den umsetzenden Agenten:** Auf der Entwicklungsmaschine läuft Wayland.
+> Bauen und Unit-Tests funktionieren dort uneingeschränkt, **Hooks, `Robot` und
+> Screenshots lassen sich dort nicht verifizieren**. Alles, was nicht headless testbar
+> ist, muss vom Nutzer manuell abgenommen werden (Abschnitt 17). Daraus folgt die
+> Grundregel der Architektur: *die nicht automatisiert testbare Schicht so dünn wie
+> irgend möglich halten.*
+
+---
+
+## 3. Technischer Stack
+
+| Bereich | Wahl | Begründung |
+|---|---|---|
+| Java | **21 LTS** (Temurin) | Breit unterstützt, `jpackage` an Bord |
+| Build | **Maven** | Vorhersehbarer als Gradle, gute `jpackage`-Anbindung |
+| JSON | **Jackson Databind** | Polymorphe Typen über `@JsonTypeInfo` — trägt die Aktions-Registry |
+| Globale Hooks | **JNativeHook** (`com.github.kwhat`-Fork) | Der gepflegte Fork, nicht das Original |
+| Wiedergabe | **java.awt.Robot** | Im JDK, kein nativer Code nötig |
+| UI | **Swing + FlatLaf** | Swing ist im JDK und `jpackage`-freundlich; FlatLaf löst die Optik |
+| Logging | **SLF4J + Logback** | Rollierender Datei-Appender out of the box |
+| Tests | **JUnit 5** | — |
+
+**Nicht gewählt und warum:** JavaFX (separate plattformspezifische Module, verkompliziert
+die Paketierung ohne Gegenwert für Baum + Tabelle + Werkzeugleiste). Gradle (mehr
+Freiheitsgrade als hier nötig). Eine Datenbank (siehe Abschnitt 12).
+
+Konkrete Versionsnummern der Abhängigkeiten sind bei der Umsetzung gegen die aktuellen
+Releases zu prüfen.
+
+---
+
+## 4. Architektur
+
+### Schichten
+
+```
+┌─────────────────────────────────────────────────┐
+│  UI (Swing)          — Fenster, Baum, Tabelle,  │
+│                        Tray, Einstellungen      │
+├─────────────────────────────────────────────────┤
+│  Kern (kein Swing!)                             │
+│    Recorder    RawEvent-Strom einsammeln        │
+│    Compactor   RawEvent[] → Action[]  (rein)    │
+│    Store       Laden/Speichern von Makros       │
+│    Player      Action[] abspielen               │
+│    Scheduler   Zeitgesteuerte Wiedergabe        │
+├─────────────────────────────────────────────────┤
+│  Backends (dünne Adapter, kaum Logik)           │
+│    InputSource   ← JNativeHook                  │
+│    InputSink     → Robot                        │
+│    ScreenCapture → Robot                        │
+└─────────────────────────────────────────────────┘
+```
+
+### Vier Architekturregeln
+
+1. **Der Kern kennt kein Swing.** Recorder, Compactor, Store, Player und Scheduler werden
+   über eine schlichte Java-API gesteuert. Die Oberfläche ist ein Aufrufer unter mehreren
+   möglichen. *Grund:* Ein späterer CLI-Modus oder eine Skript-Schnittstelle ist damit ein
+   Nachmittag Arbeit statt eines Umbaus. Der CLI-Modus selbst ist bewusst **nicht** im MVP
+   (Abschnitt 18) — die Entkopplung, die ihn billig macht, schon.
+
+2. **Eingabe und Ausgabe hinter Schnittstellen.** `InputSource` (Aufnahme) und `InputSink`
+   (Wiedergabe) sind Interfaces; JNativeHook und `Robot` sind je eine Implementierung.
+   *Grund:* Testbarkeit (Attrappen in Unit-Tests) und die Option, später ein natives
+   Linux-Backend über `/dev/input` + `/dev/uinput` zu ergänzen, ohne den Kern anzufassen.
+
+3. **Aktionstypen sind eine offene Registry, kein festes Enum.** Jede Aktion trägt ein
+   `type`-Feld, Jackson löst polymorph auf. *Grund:* `WAIT_FOR_IMAGE`, `IF`, `LOOP`,
+   `RUN_MACRO` sind dann additiv nachrüstbar, ohne das Format zu brechen.
+
+4. **Die Adapter enthalten keine Logik, nur Übersetzung.** Alles, was eine Entscheidung
+   trifft, gehört in den Kern — weil nur der Kern automatisiert testbar ist.
+
+---
+
+## 5. Dateiformat
+
+### Grundsätze
+
+- **Eine Datei pro Makro**, JSON, von Hand lesbar und editierbar. Das ist eine
+  Kernanforderung, kein Nice-to-have — mehrere Entscheidungen in diesem Dokument sind
+  ihr untergeordnet.
+- **Die Datei ist eigenständig.** Alles, was zur Wiedergabe nötig ist, steht darin. Man
+  kann sie weitergeben, und sie funktioniert.
+- **Der Dateiname ist die Identität.** Kein `name`-Feld im JSON, das vom Dateinamen
+  abweichen könnte. Umbenennen in der UI = Datei umbenennen. Anzeigename = Dateiname
+  ohne Endung.
+- Endung: `.macro.json`
+- `formatVersion` in jeder Datei. Beim Laden einer unbekannt hohen Version: verweigern
+  mit klarer Meldung, nicht raten.
+
+### Aufbau
+
+```json
+{
+  "formatVersion": 1,
+  "description": "Legt eine neue Rechnung im ERP an",
+  "createdAt": "2026-08-28T10:15:00+02:00",
+  "coordinateMode": "SCREEN_RELATIVE",
+  "typeTextCompaction": true,
+  "recordedScreens": [
+    { "index": 0, "primary": true,  "x": 0,    "y": 0, "width": 2560, "height": 1440 },
+    { "index": 1, "primary": false, "x": 2560, "y": 0, "width": 1920, "height": 1080 }
+  ],
+  "actions": [
+    { "type": "MOVE", "delay": 0, "duration": 180, "screen": 0,
+      "path": [[0.41,0.33],[0.43,0.34],[0.44,0.35]] },
+
+    { "type": "CLICK", "delay": 60, "screen": 0,
+      "x": 0.44, "y": 0.35, "button": "LEFT", "count": 1,
+      "thumb": "0002.png" },
+
+    { "type": "HOTKEY", "delay": 550, "keys": ["CTRL","C"] },
+
+    { "type": "TYPE_TEXT", "delay": 300, "text": "Rechnung 2026" },
+
+    { "type": "DRAG", "delay": 200, "duration": 400, "screen": 0,
+      "button": "LEFT", "from": [0.20,0.50], "to": [0.60,0.50],
+      "path": [[0.20,0.50],[0.31,0.50],[0.47,0.50],[0.60,0.50]] },
+
+    { "type": "SCROLL", "delay": 120, "amount": -3 },
+
+    { "type": "KEY_PRESS", "delay": 100, "key": "ENTER" },
+
+    { "type": "WAIT", "delay": 2000 }
+  ]
+}
+```
+
+### Aktionstypen im MVP
+
+| Typ | Felder | Zweck |
+|---|---|---|
+| `MOVE` | `duration`, `screen`, `path[]` | Mausbewegung ohne gedrückte Taste |
+| `CLICK` | `x`, `y`, `screen`, `button`, `count` | Klick; `count: 2` = Doppelklick |
+| `DRAG` | `from`, `to`, `path[]`, `duration`, `button` | Ziehen mit gedrückter Taste |
+| `SCROLL` | `amount`, optional `horizontal` | Mausrad |
+| `MOUSE_DOWN` / `MOUSE_UP` | `x`, `y`, `screen`, `button` | Notausgang, wenn der Compactor nicht falten kann |
+| `KEY_PRESS` | `key`, optional `location` | Einzelne physische Taste (inkl. Steuertasten) |
+| `KEY_DOWN` / `KEY_UP` | `key`, optional `location` | Gedrückt halten (Spiele, Sonderfälle) |
+| `HOTKEY` | `keys[]` | Tastenkombination, z. B. `["CTRL","C"]` |
+| `TYPE_TEXT` | `text`, optional `charInterval` | Textblock, layout-unabhängig |
+| `WAIT` | nur `delay` | Explizite Pause, meist von Hand eingefügt |
+
+Jede Aktion hat zusätzlich `delay` (Abschnitt 7) und optional `coordinateMode` als
+Überschreibung (Abschnitt 6) sowie `thumb` (Abschnitt 11).
+
+### Warum `TYPE_TEXT` und `KEY_PRESS` getrennt sind
+
+`KEY_PRESS` speichert eine **physische Tastenposition**. Welches Zeichen dabei entsteht,
+entscheidet das Layout des abspielenden Systems: Keycode 90 ist auf US-Layout `Y`, auf
+DE-Layout `Z`. Ein `@` auf deutschem Layout ist `AltGr+Q` — roh aufgezeichnet und auf
+US-Layout abgespielt kommt ein `q` heraus.
+
+`TYPE_TEXT` speichert dagegen den **Text** und überlässt dem Player die Frage, wie das
+aktuelle Layout dieses Zeichen erzeugt. Zusätzlich: In der Datei steht `"text": "Rechnung
+2026"` statt dreizehn Keycode-Zeilen (Editierbarkeit), ein 40-Zeichen-Text wird in 600 ms
+statt in Sekunden getippt (Geschwindigkeit), und es ist der einzige Ort, an dem später
+Variablen (`{{rechnungsnummer}}`) andocken könnten.
+
+`KEY_PRESS` bleibt trotzdem nötig, weil manche Anwendungen auf das physische Tastenereignis
+reagieren und nicht auf eingefügten Text — Spiele, Terminals, Tastenkombinationen,
+gedrückt gehaltene Tasten mit Auto-Repeat.
+
+**Bekannte Einschränkung:** `Robot` hat keine „tippe diesen String"-Methode. Für ASCII
+lässt sich der Keycode über `KeyEvent.getExtendedKeyCodeForChar` zur Laufzeit ermitteln,
+für Umlaute und Sonderzeichen ist das layoutabhängig unzuverlässig. Vorgesehene Lösung:
+`TYPE_TEXT` tippt zeichenweise und fällt bei nicht abbildbaren Zeichen auf Einfügen über
+die Zwischenablage zurück (`Strg+V`). Nebenwirkung: die Zwischenablage wird überschrieben.
+Sichern und Wiederherstellen versuchen, aber nicht als garantiert dokumentieren.
+
+---
+
+## 6. Koordinatenmodi
+
+Der Modus wird **pro Aufnahme** festgelegt und kann **pro Aktion** überschrieben werden.
+
+### `SCREEN_RELATIVE` — Standard
+
+Gespeichert werden eine Bildschirmkennung (`screen`) plus Bruchwerte zwischen 0 und 1,
+bezogen auf die Grenzen **dieses einen** Bildschirms. `x: 0.5, y: 0.5` ist dessen Mitte,
+nicht die Mitte des Gesamtdesktops.
+
+Wiedergabe: Bildschirm ermitteln → aktuelle Grenzen holen → multiplizieren → Ursprung
+addieren.
+
+### `ABSOLUTE`
+
+`x`/`y` sind ganzzahlige Pixel im **virtuellen Desktop** (Gesamtrechteck über alle
+Monitore). Ursprung ist die linke obere Ecke des Primärmonitors; ein Monitor links davon
+hat negative x-Werte. Wiedergabe 1:1 ohne Umrechnung. Die einzige Variante, die bei
+identischem Setup garantiert exakt trifft.
+
+### `WINDOW_RELATIVE` — **Future, nicht im MVP**
+
+Bruchwerte bezogen auf die Client-Fläche eines identifizierten Fensters. Bewusst
+ausgeklammert: braucht native Fenster-APIs (JNA/User32 unter Windows, X11 unter Linux)
+und eine Strategie zur Wiedererkennung von Fenstern (Prozessname? Titel? Titel ändern
+sich ständig). Das ist ein Teilprojekt, kein Feature.
+
+### Bildschirmzuordnung
+
+Javas `GraphicsDevice`-IDs sind weder stabil noch zwischen Systemen übertragbar. Deshalb:
+
+- Gespeichert wird der **Index** in `screen` plus das komplette Monitor-Setup zur
+  Aufnahmezeit in `recordedScreens`.
+- Bei der Wiedergabe wird der Bildschirm mit demselben Index genommen, **wenn die
+  Monitoranzahl übereinstimmt**, sonst der Primärmonitor.
+- Abweichungen erzeugen eine **sichtbare Warnung im Log und in der Statuszeile** — keine
+  stille Fehlplatzierung.
+
+### Prinzipielle Grenze (nicht behebbar im MVP)
+
+`SCREEN_RELATIVE` skaliert x und y unabhängig. Bei gleichem Seitenverhältnis
+(1920×1080 → 2560×1440) trifft das exakt. Bei **anderem** Seitenverhältnis (16:9 → 16:10)
+verzerrt es: Anwendungen skalieren ihre Oberfläche nicht proportional mit, ein Knopf am
+Rand bleibt gleich groß und wandert nur. Prozentkoordinaten treffen dann daneben. Das ist
+keine Umsetzungsschwäche, sondern eine Grenze des Ansatzes — sauber lösbar erst mit
+`WINDOW_RELATIVE` oder Bilderkennung. Als bekannte Einschränkung dokumentieren.
+
+---
+
+## 7. Zeitmodell
+
+**Relative Delays**, keine absoluten Zeitstempel.
+
+- `delay` = Wartezeit **vor** der Aktion, gemessen ab dem Ende der vorherigen.
+- `duration` bei `MOVE`/`DRAG` = Zeit, über die der Pfad abgefahren wird. Getrennt vom
+  `delay`, weil das eine eine Pause und das andere eine Bewegungsdauer ist.
+
+*Grund für relativ:* Löscht man in einer Zeitstempel-Datei einen Schritt, müssen alle
+folgenden Zeitstempel neu berechnet werden. Bei relativen Delays löscht man eine Zeile.
+Der Geschwindigkeitsregler wird eine Multiplikation, die Delay-Kappung ein `min()`.
+
+*Bewusst akzeptierter Nachteil:* `Thread.sleep(250)` schläft real 250–265 ms; über
+hunderte Schritte summiert sich das zu mehreren Sekunden Drift. Für Makro-Zwecke irrelevant.
+
+**Geschwindigkeitsfaktor** wirkt auf `delay`, `duration` **und** das Tippintervall von
+`TYPE_TEXT` — sonst fühlt sich 3× inkonsistent an. Untergrenze **5 ms** pro Wartezeit,
+damit bei hohen Faktoren nichts auf 0 kollabiert und Anwendungen mitkommen.
+
+**Delay-Kappung:** Option, alle Wartezeiten auf einen Maximalwert zu begrenzen (z. B.
+500 ms). Aufgezeichnete Denkpausen sind oft mehrere Sekunden lang; die Kappung ist der
+gezieltere Hebel als der Geschwindigkeitsfaktor.
+
+---
+
+## 8. Aufnahme
+
+### Ablauf
+
+Der Recorder schreibt **rohe Events** in eine Liste. Die Verdichtung zu semantischen
+Aktionen passiert **beim Speichern**, nicht live.
+
+*Gründe:* Der Hook-Callback bleibt dumm und schnell (JNativeHook-Callbacks können den
+Input-Thread blockieren). Der Compactor wird eine reine Funktion `List<RawEvent> →
+List<Action>` — die eine Komponente, die sich ohne Maus und Tastatur gründlich testen
+lässt. Und man kann später mit anderen Parametern neu verdichten, ohne den Recorder
+anzufassen.
+
+*Kosten:* Rohevents liegen bis zum Speichern im RAM. Bei ~40 Events/s und 10 Minuten
+Aufnahme rund 24.000 kleine Objekte — unkritisch.
+
+### Abtastung der Mausbewegung
+
+Ein Bewegungspunkt wird festgehalten, wenn seit dem letzten **mindestens 15 ms** vergangen
+sind **oder** der Cursor sich um **mehr als 5 Pixel** bewegt hat. Grob genug, um
+Sensorzittern nicht mitzuschreiben; fein genug für flüssige Bewegung.
+
+### Pfadvereinfachung (im Compactor)
+
+Punkte, die kaum von der Geraden zwischen ihren Nachbarn abweichen, werden verworfen
+(Douglas-Peucker-artig). Aus zweihundert Punkten einer geraden Bewegung bleibt ein Dutzend
+— ohne sichtbaren Unterschied, aber mit überschaubaren `path`-Arrays im Editor.
+
+**Bei `DRAG` deutlich zurückhaltender vereinfachen** als bei `MOVE`: Beim Ziehen ist der
+Pfad die eigentliche Information, weil viele Anwendungen auf Zwischenpositionen reagieren
+(Auswahlrahmen, Schieberegler, Drag-and-drop mit Zwischenzielen). Bei reiner Bewegung
+zählt dagegen meist nur das Ziel.
+
+### Verdichtungsregeln für `TYPE_TEXT`
+
+- Nur **druckbare Zeichen** ohne Modifier außer Shift.
+- `Enter`, `Tab`, `Esc`, Pfeiltasten, F-Tasten bleiben **immer** eigenständige
+  `KEY_PRESS`-Aktionen — sie lösen in Formularen Verhalten aus und dürfen nicht in einem
+  Textblock verschwinden.
+- **Mindestlänge 3 Zeichen.**
+- Pause > **1000 ms** zwischen zwei Anschlägen bricht den Block ab. Eine lange Pause heißt
+  meist: der Nutzer hat auf eine UI-Reaktion gewartet (Autocomplete, Feldvalidierung).
+  Darüber hinweg zu verdichten zerstört genau das Timing, das die Aufnahme richtig gemacht hat.
+- **Backspace beendet den Block.** Korrekturen bleiben sichtbar, statt stillschweigend
+  eingerechnet zu werden.
+- Pro Makro abschaltbar (`typeTextCompaction: false`) — für Anwendungen, die auf echte
+  Einzelereignisse reagieren.
+
+*Bewusst akzeptierter Verlust:* `TYPE_TEXT` gibt das originale Tipp-Timing auf. Die
+Wiedergabe tippt mit gleichmäßigem Intervall (Standard **15 ms/Zeichen**, einstellbar).
+
+### Weitere Verdichtung
+
+- `KEY_DOWN CTRL` → `KEY_DOWN C` → `KEY_UP C` → `KEY_UP CTRL` → `HOTKEY ["CTRL","C"]`
+- `MOUSE_DOWN` → `MOVE*` → `MOUSE_UP` an anderer Position → `DRAG`
+- Zwei Klicks am selben Punkt innerhalb der Doppelklickzeit → `CLICK` mit `count: 2`
+
+### Filterung der eigenen Steuertasten
+
+Der Recorder verwirft alle Ereignisse, die zu einem seiner eigenen Hotkeys gehören —
+**Drücken und Loslassen**, sonst bleibt ein einsames `KEY_UP` übrig. Ohne das landet die
+Stopp-Taste als letzte Aktion in der Aufnahme und das Makro beendet sich beim Abspielen
+selbst.
+
+---
+
+## 9. Wiedergabe
+
+### Startzustand
+
+Vor der ersten Aktion springt der Player **hart auf den Startpunkt des ersten Pfades**.
+Damit beginnt jeder Durchlauf aus demselben Zustand und Durchlauf 7 verhält sich wie
+Durchlauf 1.
+
+### Steuerung
+
+- **Geschwindigkeit:** Faktor, Vorschlag 0,25× bis 5×.
+- **Wiederholungen:** feste Anzahl oder unbegrenzt.
+- **Pause zwischen Durchläufen:** einstellbar, Standard **500 ms**. Ohne Pause kommen
+  Anwendungen nicht hinterher.
+- **Pausieren/Fortsetzen** während der Wiedergabe.
+- **Dry-Run:** Das Makro läuft durch und wartet die Zeiten ab, sendet aber keine echten
+  Eingaben, sondern protokolliert nur. Schalter in der Werkzeugleiste. Für die Entwicklung
+  der einzige Weg, den kompletten Wiedergabepfad zu testen, ohne dass die Maschine
+  losklickt.
+
+### Countdown vor dem Start
+
+Kurzer Countdown (3–2–1) vor Aufnahme und manueller Wiedergabe, damit man ins Zielfenster
+wechseln kann. Beim geplanten Start eine längere, abbrechbare Variante (Abschnitt 13).
+
+### Not-Aus und Cleanup
+
+Bei Abbruch, in dieser Reihenfolge:
+
+1. **Ein `volatile` Abbruchflag setzen**, das der Wiedergabe-Thread zwischen jeder Aktion
+   prüft — und ihn per `interrupt()` aus jedem `sleep` wecken, damit ein Makro mit
+   30-Sekunden-Wartezeit nicht 30 Sekunden lang auf den Not-Aus pfeift.
+2. **Cleanup:** jede Taste und Maustaste loslassen, die der Player gedrückt hat. Der
+   Player führt Buch über alles Gedrückte und noch nicht Losgelassene.
+3. Erst dann als beendet melden.
+
+> Ohne dieses Cleanup bleibt `Strg` systemweit hängen und der Rechner ist unbenutzbar, bis
+> der Nutzer die Taste manuell drückt. **Das Cleanup muss auch laufen bei:** normalem Stop,
+> Exception im Player, Ende der Wiederholungen, und über einen **Shutdown-Hook**, falls die
+> JVM stirbt. Ebenso beim Beenden einer Aufnahme, die mitten in einem Drag endet.
+
+### Echo-Unterdrückung
+
+Während der Wiedergabe erzeugt der Player Ereignisse, **die der Aufnahme-Hook ebenfalls
+sieht**. Er kann von sich aus nicht unterscheiden, ob der Nutzer `Strg` gedrückt hat oder
+das Makro. Zwei Folgen: der Not-Aus könnte vom Makro selbst ausgelöst werden, und eine
+Aufnahme während der Wiedergabe würde sich selbst mitschneiden.
+
+**Lösung:** Der Player meldet jedes Ereignis, das er gleich sendet, an einen kleinen
+Puffer; der Hook verwirft eingehende Ereignisse, die innerhalb weniger Millisekunden dazu
+passen. Nicht hundertprozentig wasserdicht (theoretisch drückt der Nutzer im selben Moment
+dieselbe Taste), in der Praxis zuverlässig.
+
+**Ergänzend:** Während der Wiedergabe ist die Aufnahme gesperrt und umgekehrt.
+
+---
+
+## 10. Hotkeys
+
+### Ausgangslage
+
+**JNativeHook kann Ereignisse nicht schlucken.** Es hört global mit, blockiert aber nichts
+— jeder Hotkey erreicht **zusätzlich** die Anwendung im Vordergrund. Das bestimmt die
+Auswahl.
+
+### Standardbelegung (alle in den Einstellungen frei belegbar)
+
+| Taste | Funktion |
+|---|---|
+| `Strg+Alt+R` | Aufnahme starten / stoppen |
+| `Strg+Alt+P` | Wiedergabe starten |
+| `Pause` | **Stopp / Not-Aus** — beendet, was gerade läuft |
+
+`Pause` ist der eine große rote Knopf: Läuft eine Aufnahme, beendet er sie; läuft eine
+Wiedergabe, bricht er sie ab und räumt auf. **Eine Taste, in jeder Situation dieselbe
+Bedeutung.**
+
+### Begründung der Auswahl
+
+**Warum der Not-Aus eine einzelne, folgenlose Taste sein muss:** Er wird per Definition
+gedrückt, *während das Makro läuft* — und das Makro manipuliert in dem Moment selbst den
+Modifier-Zustand. Hält es `Strg` und der Nutzer drückt `Shift+I`, sieht die Anwendung
+`Strg+Shift+I`. Der Hook hat dasselbe Problem in der Gegenrichtung: Er müsste den
+Modifier-Zustand mitführen, aber der ist durch injizierte Events verschmutzt.
+Tastenkombinationen sind genau dann am unzuverlässigsten, wenn man sie am dringendsten
+braucht. Dazu tippt `Shift+I` zusätzlich ein `I` in das Feld, in dem das Makro arbeitet.
+
+**Warum `Pause`:** Praktisch keine Anwendung reagiert darauf. Rutscht der Tastendruck
+durch, passiert nichts. Bei `Esc` wäre das Gegenteil der Fall — Dialoge schließen sich,
+und man könnte `Esc` nie in einem Makro aufzeichnen. Nachteil von `Pause`: fehlt auf
+manchen Notebook-Tastaturen, deshalb konfigurierbar.
+
+**Warum die rechte Strg-Taste nicht Standard ist:** Technisch unterscheidbar (JNativeHook
+liefert `getKeyLocation()`), aber sie ist ein Modifier — rutscht sie durch, während das
+Makro `Shift` hält, sieht die App `Strg+Shift`. Und **VirtualBox belegt sie standardmäßig
+als Host-Key** (der Nutzer arbeitet mit VirtualBox). Als konfigurierbare Alternative
+anbieten, nicht als Standard.
+
+**Warum Kombinationen bei Start/Aufnahme in Ordnung sind:** Die werden gedrückt, wenn kein
+Makro läuft — der Modifier-Zustand ist sauber. Und sie nehmen `F9`/`F10` nicht den
+Anwendungen weg.
+
+### Bewusst nicht im MVP
+
+**Eigene Hotkeys pro Makro.** Bringt Konfliktverwaltung mit sich („diese Kombination ist
+bereits vergeben") und lenkt vom Kern ab. Der Play-Knopf plus die globale Wiedergabe-Taste
+für das ausgewählte Makro reichen.
+
+---
+
+## 11. Klick-Screenshots
+
+Bei jedem `CLICK` und `DRAG` wird optional ein kleiner Ausschnitt (Vorschlag 120×80) um
+den Klickpunkt aufgenommen und als PNG abgelegt. Die Aktion referenziert ihn über `thumb`.
+
+**Nutzen:** In der Schrittliste steht sonst `CLICK bei 0.44 / 0.35` — eine Zahl, die
+nichts sagt. Mit dem Ausschnitt sieht man „das war der Speichern-Knopf". Beim
+Nachbearbeiten einer Aufnahme von letzter Woche ist das der Unterschied zwischen
+„verstehe ich" und „nehme ich neu auf". Und es sind exakt die Referenzbilder, die eine
+spätere Bilderkennung braucht.
+
+**Ablage: Nebenordner.**
+
+```
+rechnung-anlegen.macro.json
+rechnung-anlegen.thumbs/
+    0002.png
+    0006.png
+```
+
+*Warum nicht im JSON:* Base64 macht die Datei megabytegroß und unlesbar — das tötet die
+Kernanforderung. Ein ZIP-Container wäre eigenständig, aber dann öffnet man die Datei nicht
+mehr im Editor. Der Nebenordner hält das JSON sauber.
+
+**Die Bilder sind ausdrücklich entbehrlich.** Fehlt der Ordner, läuft das Makro trotzdem;
+in der Schrittliste steht dann nur die Koordinate. Damit bleibt die Eigenständigkeit für
+alles Funktionale erhalten — verloren geht Komfort, nicht Funktion.
+
+**Wichtig beim Timing:** Der Ausschnitt muss **vor** dem Klick aufgenommen werden, sonst
+sieht man bereits dessen Reaktion.
+
+**Abschaltbar in den Einstellungen** — nicht jeder will, dass bei jedem Klick
+Bildschirminhalt auf die Platte wandert. Derselbe Datenschutzpunkt wie bei den Passwörtern,
+nur visuell.
+
+---
+
+## 12. Ablage & Verwaltung
+
+**Das Dateisystem ist die Wahrheit. Keine Datenbank, keine Index-Datei.**
+
+```
+~/.transcriptor/
+├── macros/
+│   ├── Buchhaltung/
+│   │   ├── rechnung-anlegen.macro.json
+│   │   ├── rechnung-anlegen.thumbs/
+│   │   └── monatsabschluss.macro.json
+│   └── Tests/
+│       └── login-flow.macro.json
+├── settings.json
+├── schedule.json
+└── logs/
+```
+
+Das Arbeitsverzeichnis ist in den Einstellungen änderbar. Unterordner sind Kategorien, die
+UI spiegelt die Ordnerstruktur als Baum.
+
+*Warum kein Index:* Sobald eine Index-Datei danebenliegt, gibt es zwei Wahrheiten, die
+auseinanderlaufen — man verschiebt ein Makro im Dateimanager, der Index weiß nichts davon,
+die App zeigt Geisterelemente. Ohne Index sind Verschieben, Umbenennen, Kopieren, Sichern,
+Weitergeben und Versionieren mit Git genau das, was man im Dateimanager ohnehin tut. Preis:
+eine Verzeichnissuche beim Start statt eines Datenbankzugriffs — bei einigen hundert Makros
+nicht messbar.
+
+**Bewusste Einschränkung:** Ein Makro liegt in genau einem Ordner. Kategorien sind
+hierarchisch, nicht überlappend — „Buchhaltung" *und* „Monatlich" gleichzeitig geht nicht.
+Tags wären die Alternative, brauchen aber wieder einen Index oder ein Feld, über das die UI
+alle Dateien scannen müsste. Für v1 bleiben es Ordner; Tags sind später additiv ergänzbar,
+ohne das Format zu brechen. → Future.
+
+---
+
+## 13. Zeitgesteuerter Start
+
+**Der Zeitplan steht in `~/.transcriptor/schedule.json`, nicht in der Makrodatei.**
+
+*Grund:* Wann *dieser Nutzer* ein Makro laufen lassen will, ist keine Eigenschaft des
+Makros. Gibt man die Datei weiter, soll der Zeitplan nicht mitwandern. *Preis:* Benennt man
+ein Makro um, zeigt der Zeitplan ins Leere — die App prüft das beim Start und **markiert
+verwaiste Einträge sichtbar**, statt sie stillschweigend zu verschlucken.
+
+**Wiederholungsarten:** einmalig (Datum + Uhrzeit), täglich (Uhrzeit), wöchentlich
+(Wochentage + Uhrzeit). **Keine Cron-Syntax** — die feste Auswahl deckt praktisch alles ab
+und bleibt bedienbar.
+
+**Die App muss laufen.** Der Zeitplan ist ein Timer im Prozess, keine Eintragung im
+Windows-Aufgabenplaner. Ist die App zur geplanten Zeit nicht gestartet oder der Rechner aus,
+passiert nichts.
+
+**Verpasste Läufe werden protokolliert und übersprungen, nicht nachgeholt.** Ein Makro, das
+um drei Uhr nachts laufen sollte und stattdessen losläuft, während der Nutzer am Rechner
+arbeitet, ist genau das, was niemand will.
+
+### Vorwarnfenster — sicherheitsrelevant
+
+Ein geplanter Start wird **nie sofort** ausgeführt. Stattdessen: ein kleines Fenster,
+immer im Vordergrund, mit **10 Sekunden Countdown** und großem Abbrechen-Knopf; `Pause`
+bricht dort ebenfalls ab. Läuft der Countdown durch, startet das Makro.
+
+*Grund:* Bisher hat der Nutzer die Wiedergabe selbst ausgelöst und wusste, dass die Maus
+gleich weg ist. Ein Zeitplan nimmt ihm das ab. Für den unbeaufsichtigten Nachtlauf ist das
+Fenster folgenlos; für den Fall „ich sitze gerade davor" rettet es ihn.
+
+Es ist dasselbe Bauteil wie der Start-Countdown aus Abschnitt 9, nur in längerer,
+abbrechbarer Ausprägung.
+
+### Autostart
+
+Folgt direkt aus dem Zeitplan — ein Zeitplan, der nur auslöst, wenn man zufällig an den
+Start der App gedacht hat, ist keiner.
+
+- **Windows:** Verknüpfung im Autostart-Ordner des Benutzers.
+- **Linux:** `.desktop`-Datei in `~/.config/autostart/`.
+
+Beides ohne Administratorrechte, ohne Registry, und im Dateimanager wieder entfernbar.
+Dazu die Option **„minimiert im Tray starten"**. Beide Häkchen standardmäßig **aus**.
+
+---
+
+## 14. Oberfläche
+
+**Ein Fenster, geteilt:** links der Ordnerbaum der Makros, rechts die Schrittliste des
+ausgewählten Makros plus Kopfdaten. Oben eine Werkzeugleiste (Aufnahme, Wiedergabe, Stopp,
+Geschwindigkeit, Wiederholungen, Dry-Run), unten eine Statuszeile.
+
+**Tray-Icon:** Beim Schließen des Fensters bleibt die App im Tray, damit Hotkeys und
+Zeitplan weiterlaufen. Farbwechsel als Zustandsanzeige (Ruhe / Aufnahme / Wiedergabe).
+
+### Schritt-Editor — harte Umfangsgrenze
+
+**Drin:** Schritte ansehen (mit Vorschaubild, falls vorhanden), einzelne löschen,
+Wartezeit ändern, Text und Koordinaten bearbeiten, per Hoch/Runter-Knopf verschieben.
+
+**Draußen:** Umsortieren per Drag-and-drop, Mehrfachauswahl, Undo/Redo, Suchen und Ersetzen
+über Schritte.
+
+**Speichern explizit per Knopf**, Sternchen im Titel bei ungespeicherten Änderungen. Kein
+Autosave — ein versehentlich gelöschter Schritt darf nicht sofort die Datei überschreiben.
+
+### Externe Änderungen
+
+Ändert man eine Makrodatei parallel im Texteditor, weiß die App nichts davon. Lösung: Die
+App merkt sich den Änderungszeitpunkt beim Laden und warnt beim Speichern, wenn er sich
+geändert hat („Datei wurde extern geändert — überschreiben oder neu laden?"). Ein
+Dateisystem-Watcher wäre eleganter, ist aber deutlich mehr Maschinerie für einen seltenen
+Fall. → Future.
+
+---
+
+## 15. Einstellungen
+
+`~/.transcriptor/settings.json`. Enthält mindestens:
+
+- Arbeitsverzeichnis für Makros
+- Hotkey-Belegung (drei Einträge)
+- Standard-Koordinatenmodus für neue Aufnahmen
+- Klick-Screenshots an/aus, Ausschnittgröße
+- Tippintervall für `TYPE_TEXT` (Standard 15 ms)
+- Abtastschwellen für Mausbewegung (15 ms / 5 px)
+- Pause zwischen Wiederholungen (Standard 500 ms)
+- Delay-Kappung an/aus + Maximalwert
+- Countdown-Dauern (manuell / geplant)
+- Autostart, minimiert starten
+- Theme (hell/dunkel)
+
+---
+
+## 16. Protokollierung
+
+Rollierende Textdatei unter `~/.transcriptor/logs/`. Festgehalten wird: welches Makro wann
+gestartet wurde, wie es endete (fertig / abgebrochen / Fehler), bei welchem Schritt es
+endete, sowie Warnungen zur Bildschirmzuordnung und übersprungene Zeitplan-Läufe.
+
+Keine Lauf-Historie mit Statistiken in der UI (→ Future). Aber ohne Log steht man bei „das
+Makro hat gestern etwas Komisches gemacht" völlig im Dunkeln.
+
+---
+
+## 17. Sicherheit & Datenschutz
+
+**Tastatureingaben werden im Klartext gespeichert**, Passwörter eingeschlossen. Das ist
+eine **bewusste Entscheidung**, kein Versehen: Das Automatisieren von Passworteingaben ist
+ein ausdrücklich gewünschter Anwendungsfall.
+
+Umsetzung: ein **einmaliger Hinweis** beim ersten Start bzw. bei der ersten Aufnahme —
+„Aufnahmen können sensible Eingaben wie Passwörter im Klartext enthalten. Bitte die
+Dateien entsprechend schützen." Kein Masking, keine Verschlüsselung, keine Blockade.
+
+Analog bei den Klick-Screenshots: abschaltbar, mit Hinweis, dass Bildschirminhalt auf der
+Platte landet.
+
+---
+
+## 18. Teststrategie
+
+**Grundregel: die nicht automatisiert testbare Schicht so dünn wie irgend möglich halten.**
+Alles, was eine Entscheidung trifft, gehört in den Kern.
+
+### Ohne Bildschirm testbar (der Löwenanteil)
+
+- **Compactor** als reine Funktion `List<RawEvent> → List<Action>`: Hotkey-Erkennung,
+  Textverdichtung mit allen Schwellwerten aus Abschnitt 8, Drag-Zusammenfassung,
+  Doppelklick-Erkennung, Pfadvereinfachung.
+- **Koordinaten-Umrechnung** zwischen allen Modi, inklusive Monitorzuordnung und dem
+  Fallback bei abweichender Monitoranzahl.
+- **JSON-Rundlauf** mit allen Aktionstypen, inklusive polymorpher Auflösung und Verhalten
+  bei unbekannter `formatVersion`.
+- **Store** gegen ein temporäres Verzeichnis: Laden, Speichern, Umbenennen, Verschieben,
+  Erkennung externer Änderungen.
+- **Player gegen eine `InputSink`-Attrappe**, die nur protokolliert, was gesendet werden
+  sollte: Reihenfolge, Geschwindigkeitsfaktor, Wiederholungen, Pause zwischen Durchläufen,
+  Abbruchverhalten und vor allem **das Modifier-Cleanup**.
+  → Wartezeiten laufen über eine **einspeisbare Zeitquelle**, sonst dauert die Testsuite so
+  lange wie die Makros.
+- **Scheduler:** Berechnung des nächsten Ausführungszeitpunkts für täglich/wöchentlich,
+  Verhalten bei verpassten Läufen — ebenfalls gegen eine einspeisbare Uhr.
+
+### Nur manuell prüfbar
+
+Die beiden dünnen Adapter (JNativeHook → `RawEvent`, `InputSink` → `Robot`) und die
+Bildschirmaufnahme.
+
+### Manuelle Abnahmeliste
+
+Vom Nutzer auf Windows bzw. in einer Linux-Xorg-Sitzung durchzuführen:
+
+- [ ] Aufnahme mit Links-, Rechts- und Mittelklick
+- [ ] Doppelklick wird als `CLICK count:2` erkannt
+- [ ] Scrollen vertikal
+- [ ] Drag-and-drop, Pfad bleibt erhalten
+- [ ] Tastenkombination (`Strg+C`) landet als `HOTKEY`, nicht als vier Einzelereignisse
+- [ ] Umlaute und Sonderzeichen (`ä`, `ß`, `@`, `€`) werden korrekt wiedergegeben
+- [ ] Gedrückt gehaltene Taste (`KEY_DOWN`/`KEY_UP`)
+- [ ] Stopp-Hotkey landet **nicht** in der Aufnahme
+- [ ] Wiedergabe auf dem zweiten Monitor trifft
+- [ ] Wiedergabe nach Auflösungswechsel trifft (`SCREEN_RELATIVE`)
+- [ ] Not-Aus mitten in einem Drag → keine hängende Maustaste
+- [ ] Not-Aus während gedrücktem `Strg` → keine hängende Modifier-Taste
+- [ ] Not-Aus während einer langen `WAIT`-Aktion greift sofort
+- [ ] Endloswiedergabe lässt sich mit `Pause` beenden
+- [ ] Geschwindigkeitsfaktor 0,25× und 5× verhalten sich plausibel
+- [ ] Klick-Screenshots zeigen den Zustand **vor** dem Klick
+- [ ] Geplanter Start zeigt das Vorwarnfenster und lässt sich abbrechen
+- [ ] Makro läuft nach Löschen des `.thumbs`-Ordners weiterhin
+- [ ] Autostart-Häkchen legt den Eintrag an und entfernt ihn wieder
+
+---
+
+## 19. MVP-Umfang
+
+### Enthalten
+
+| Bereich | Umfang |
+|---|---|
+| Aufnahme | Maus (Bewegung, alle Tasten, Scroll, Drag), Tastatur (Einzeltasten, Kombinationen, Halten), roh + Verdichtung beim Speichern |
+| Format | Editierbares JSON, offene Aktions-Registry, `formatVersion` |
+| Koordinaten | `ABSOLUTE` + `SCREEN_RELATIVE`, pro Aufnahme mit Override pro Aktion |
+| Wiedergabe | Geschwindigkeit, Wiederholungen (fest/endlos), Pause zwischen Durchläufen, Pausieren, Not-Aus mit Cleanup, Dry-Run, Countdown |
+| Hotkeys | Drei globale, konfigurierbar; Echo-Unterdrückung; Filterung der eigenen Tasten |
+| Zeitplan | Einmalig / täglich / wöchentlich, Vorwarnfenster, verpasste Läufe überspringen |
+| Autostart | Windows-Autostart-Ordner / Linux `.desktop`, „minimiert starten" |
+| Verwaltung | Ordnerbaum als Kategorien, Umbenennen, Verschieben |
+| Editor | Schritte ansehen/löschen/verschieben, Wartezeit, Text und Koordinaten bearbeiten, explizites Speichern |
+| Screenshots | Ausschnitt pro Klick im Nebenordner, abschaltbar |
+| UI | Swing + FlatLaf, ein Fenster, Tray-Icon, Statuszeile |
+| Betrieb | Einstellungsdatei, rollierendes Log |
+| Paketierung | Ausführbares JAR |
+
+### Bewusst **nicht** im MVP
+
+| Weggelassen | Grund |
+|---|---|
+| **Fehlererkennung während der Wiedergabe** | Braucht mindestens OCR oder Bildabgleich. Das Makro läuft stur durch wie ein klassischer Recorder. Bei Wiederholungen am deutlichsten spürbar: läuft Durchlauf 1 aus dem Ruder, laufen 2–10 in denselben Fehler, nur schneller. |
+| **CLI-Modus** | Die GUI mit Hotkeys deckt den Anwendungsfall ab. Teuer nachzurüsten ist nicht der CLI-Modus, sondern die Entkopplung des Kerns — und die ist als Architekturregel 1 verbindlich. |
+| **`WINDOW_RELATIVE`-Koordinaten** | Braucht native Fenster-APIs und eine Fenster-Wiedererkennungsstrategie. Eigenes Teilprojekt. |
+| **Hotkeys pro Makro** | Bringt Konfliktverwaltung mit sich, lenkt vom Kern ab. |
+| **Tags** | Bräuchten Index oder Volldatei-Scan. Ordner reichen für einige Dutzend Makros. |
+| **Undo/Redo, Drag-and-drop im Editor** | Umfangsdisziplin. |
+| **Dateisystem-Watcher** | Änderungszeitpunkt-Prüfung beim Speichern reicht für einen seltenen Fall. |
+| **Native Pakete (`jpackage`)** | Erst wenn v1 stabil ist. |
+| **Wayland-Unterstützung** | Siehe Abschnitt 2. |
+| **Sichern/Wiederherstellen der Zwischenablage als Garantie** | Wird versucht, aber nicht zugesichert. |
+
+---
+
+## 20. Offene Fragen
+
+1. **Paketname und Projektname im Code.** Vorschlag `org.transcriptor` — vom Nutzer zu
+   bestätigen.
+2. **Lizenz.** Nicht besprochen.
+3. **Verhalten, wenn der Nutzer während der Wiedergabe selbst die Maus bewegt.** MVP: das
+   Makro läuft stur weiter. Ob ein automatischer Abbruch bei erkannter Nutzerbewegung
+   sinnvoll wäre, hängt an der Echo-Unterdrückung und ist erst nach ersten Praxiserfahrungen
+   zu entscheiden.
+4. **Genaue Versionen der Abhängigkeiten** bei der Umsetzung gegen aktuelle Releases prüfen
+   — insbesondere JNativeHook, das seit Längerem keine großen Releases hatte.
+
+---
+
+## 21. Future Features
+
+Grob nach Nähe zum MVP sortiert. Keine Zusagen, nur die Richtung.
+
+### Nahe dran
+
+- **Native Pakete via `jpackage`** — `.exe`/`.msi` und `.deb`/AppImage mit gebündelter
+  Java-Runtime, damit beim Nutzer kein Java installiert sein muss.
+- **CLI-Modus** — `--play <pfad> --repeat N --speed X --dry-run`, `--list`. Macht das
+  Werkzeug skriptfähig (Windows-Aufgabenplaner, cron). *Nicht headless-fähig:* `Robot`
+  braucht eine grafische Sitzung.
+- **Tags** zusätzlich zu Ordnern.
+- **Lauf-Historie in der UI** — was lief wann, wie oft, mit welchem Ergebnis.
+- **Zwischenablage-Aktion** als eigener Typ (`PASTE`), statt nur als Rückfallebene von
+  `TYPE_TEXT`.
+- **Eigene Hotkeys pro Makro** inklusive Konflikterkennung.
+- **Undo/Redo und Drag-and-drop im Schritt-Editor.**
+
+### Mittelfristig
+
+- **Makro-Verkettung** — mehrere Makros als Sequenz, oder ein Makro als Baustein in einem
+  anderen (`RUN_MACRO`-Aktion). Erster echter Schritt Richtung Plattform: Bausteine statt
+  linearer Skripte.
+- **`WINDOW_RELATIVE`-Koordinaten** — Klicks relativ zur Client-Fläche eines
+  identifizierten Fensters. Löst zugleich das Seitenverhältnis-Problem aus Abschnitt 6.
+- **Weitere Trigger** — Datei-Watcher, Systemereignisse.
+- **Natives Linux-Backend** über `/dev/input` (Aufnahme) und `/dev/uinput` (Wiedergabe),
+  nach dem Vorbild von `ydotool`. Läuft unabhängig vom Display-Server und würde Wayland
+  erschließen. Braucht Rechte-Einrichtung: Nutzer in Gruppe `input`, udev-Regel für
+  `/dev/uinput`. Passt ohne Kernumbau hinter die `InputSource`/`InputSink`-Schnittstellen.
+
+### Die eigentliche Zukunftsmusik
+
+- **OCR und Bilderkennung** — die Klick-Screenshots aus Abschnitt 11 sind bereits die
+  Referenzbilder dafür.
+- **`WAIT_FOR_IMAGE` / `WAIT_FOR_TEXT`** als Aktionstypen — damit erst wird echte
+  Fehlererkennung möglich („warte, bis der Speichern-Dialog erscheint; brich ab, wenn er
+  nach 10 s nicht da ist").
+- **Bedingungslogik** — `IF`, `LOOP` als Aktionstypen. Die offene Aktions-Registry ist
+  genau dafür gebaut.
+- **Variablen und Datenquellen** — Platzhalter im Makro (`"text": "{{rechnungsnummer}}"`),
+  gefüttert aus CSV oder Zwischenablage; ein Makro läuft über 200 Datenzeilen. Der Schritt
+  vom Makro zum Prozess. `TYPE_TEXT` ist der Anker, an dem das andockt.
+
+---
+
+## 22. Empfohlene Umsetzungsreihenfolge
+
+1. **Toolchain einrichten** — Temurin JDK 21 und Maven installieren, Maven-Projekt anlegen,
+   Abhängigkeiten einbinden, leerer Testlauf.
+2. **Datenmodell + JSON** — Aktionstypen, Kopfdaten, polymorphe Serialisierung, Tests für
+   den Rundlauf. Das ist das Fundament, an dem alles hängt.
+3. **Koordinaten-Umrechnung** mit Tests — vor allem, weil sie sonst später schwer zu
+   debuggen ist.
+4. **Compactor** mit Tests gegen handgeschriebene `RawEvent`-Folgen. Die aufwendigste reine
+   Logik im Projekt und die mit dem größten Testwert.
+5. **Player gegen die `InputSink`-Attrappe** mit Tests — inklusive Cleanup, Abbruch,
+   Wiederholungen, Geschwindigkeit.
+6. **`Robot`-Backend** anschließen → erste echte Wiedergabe eines von Hand geschriebenen
+   JSON. **Erster Punkt, an dem der Nutzer manuell abnehmen muss.**
+7. **JNativeHook-Backend** + Recorder → erste echte Aufnahme.
+8. **Store** und Verzeichnisstruktur.
+9. **UI** — Baum, Schrittliste, Werkzeugleiste, Tray.
+10. **Hotkeys** inklusive Echo-Unterdrückung und Selbstfilterung.
+11. **Klick-Screenshots.**
+12. **Editor-Funktionen.**
+13. **Zeitplan, Vorwarnfenster, Autostart.**
+14. **Einstellungen, Logging, Hinweistext.**
+15. **Manuelle Abnahmeliste** durchgehen.
+
+Schritte 2–5 laufen vollständig auf der Wayland-Entwicklungsmaschine. Ab Schritt 6 braucht
+es Windows oder eine Linux-Xorg-Sitzung.
