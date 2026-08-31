@@ -15,12 +15,12 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 
 | | |
 |---|---|
-| **Aktiver Slice** | — noch nicht begonnen |
-| **Zuletzt abgeschlossen** | — |
-| **Nächster Schritt** | S0 · Toolchain einrichten |
+| **Aktiver Slice** | — |
+| **Zuletzt abgeschlossen** | S0 · Toolchain & Projektgerüst |
+| **Nächster Schritt** | S1 · Datenmodell, JSON, Koordinaten |
 | **Blockiert durch** | — |
 
-**Gesamt:** 0 von 10 Slices abgeschlossen.
+**Gesamt:** 1 von 10 Slices abgeschlossen.
 
 ---
 
@@ -32,7 +32,7 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 
 | # | Slice | Status | Ergebnis, an dem man ihn misst |
 |---|---|---|---|
-| S0 | Toolchain & Projektgerüst | ⬜ | `mvn test` läuft grün durch |
+| S0 | Toolchain & Projektgerüst | ✅ | `mvn test` läuft grün durch |
 | S1 | Datenmodell, JSON, Koordinaten | ⬜ | Makrodatei lässt sich schreiben und fehlerfrei zurücklesen |
 | S2 | Wiedergabe end-to-end | ⬜ | Handgeschriebenes JSON steuert die echte Maus |
 | S3 | Aufnahme end-to-end | ⬜ | Aufnehmen → speichern → abspielen ergibt dasselbe Ergebnis |
@@ -45,15 +45,22 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 
 ---
 
-## S0 · Toolchain & Projektgerüst ⬜
+## S0 · Toolchain & Projektgerüst ✅
 
-- [ ] Temurin JDK 21 installiert
-- [ ] Maven installiert
-- [ ] Maven-Projekt angelegt, Java 21 als Target
-- [ ] Abhängigkeiten eingebunden (Jackson, JNativeHook, FlatLaf, SLF4J/Logback, JUnit 5)
-- [ ] Versionen der Abhängigkeiten gegen aktuelle Releases geprüft → `docs/plan.md` §20.4
-- [ ] Paketname festgelegt → offene Frage `docs/plan.md` §20.1
-- [ ] Leerer Testlauf grün
+- [x] Temurin JDK 21 installiert (21.0.12-tem via SDKMAN, kein sudo nötig)
+- [x] Maven installiert (3.9.16 via SDKMAN)
+- [x] Maven-Projekt angelegt, Java 21 als Target (`pom.xml`, `maven.compiler.release=21`)
+- [x] Abhängigkeiten eingebunden (Jackson, JNativeHook, FlatLaf, SLF4J/Logback, JUnit 5)
+- [x] Versionen der Abhängigkeiten gegen aktuelle Releases geprüft → `docs/plan.md` §20.4
+- [x] Paketname festgelegt → offene Frage `docs/plan.md` §20.1: `org.repeato`
+- [x] Leerer Testlauf grün (`mvn test` → BUILD SUCCESS)
+
+**Hinweis Entwicklungsmaschine:** SDKMAN installiert JDK/Maven nach `~/.sdkman/`, ohne
+Login-Shell-Sourcing ist das PATH nicht automatisch gesetzt — vor `mvn`/`java`-Aufrufen in
+nicht-interaktiven Shells `source ~/.sdkman/bin/sdkman-init.sh` nötig. Zusätzlich läuft die
+Maschine hinter einem HTTP-Proxy (`proxy.itm.bfw:3128`), der für Maven separat in
+`~/.m2/settings.xml` eingetragen wurde (curl/apt lesen die Umgebungsvariablen automatisch,
+Maven nicht).
 
 ## S1 · Datenmodell, JSON, Koordinaten ⬜
 
@@ -117,7 +124,7 @@ nichts mehr verifizierbar.
 
 ## S4 · Ablage & Oberfläche ⬜
 
-- [ ] `Store`: Laden/Speichern gegen `~/.transcriptor/macros/`
+- [ ] `Store`: Laden/Speichern gegen `~/.repeato/macros/`
 - [ ] Ordnerstruktur als Kategorien, kein Index (`docs/plan.md` §12)
 - [ ] Umbenennen und Verschieben
 - [ ] Erkennung externer Änderungen über Änderungszeitpunkt beim Speichern
@@ -160,7 +167,7 @@ Undo/Redo, Suchen/Ersetzen.
 
 ## S8 · Zeitplan & Autostart ⬜
 
-- [ ] `~/.transcriptor/schedule.json`, getrennt von den Makrodateien
+- [ ] `~/.repeato/schedule.json`, getrennt von den Makrodateien
 - [ ] Einmalig / täglich / wöchentlich (keine Cron-Syntax)
 - [ ] Berechnung des nächsten Ausführungszeitpunkts, gegen einspeisbare Uhr getestet
 - [ ] Verpasste Läufe protokollieren und **überspringen**, nicht nachholen
@@ -171,8 +178,8 @@ Undo/Redo, Suchen/Ersetzen.
 
 ## S9 · Einstellungen, Logging, Abnahme ⬜
 
-- [ ] `~/.transcriptor/settings.json` mit allen Feldern aus `docs/plan.md` §15
-- [ ] Rollierendes Log unter `~/.transcriptor/logs/`
+- [ ] `~/.repeato/settings.json` mit allen Feldern aus `docs/plan.md` §15
+- [ ] Rollierendes Log unter `~/.repeato/logs/`
 - [ ] Einmaliger Klartext-Hinweis zu Passwörtern (`docs/plan.md` §17)
 - [ ] Ausführbares JAR baut sauber
 - [ ] Manuelle Abnahmeliste vollständig durch
@@ -214,10 +221,10 @@ Aus `docs/plan.md` §20. Erledigte hierher nachtragen, nicht in `plan.md` verste
 
 | # | Frage | Fällig bis | Status |
 |---|---|---|---|
-| 1 | Paketname im Code (Vorschlag `org.transcriptor`) | S0 | ⬜ |
+| 1 | Paketname im Code (Vorschlag `org.repeato`) | S0 | ✅ `org.repeato` bestätigt |
 | 2 | Lizenz | vor Veröffentlichung | ⬜ |
 | 3 | Abbruch bei Nutzer-Mausbewegung während der Wiedergabe? | nach Praxiserfahrung | ⏸️ |
-| 4 | Versionen der Abhängigkeiten prüfen (v. a. JNativeHook) | S0 | ⬜ |
+| 4 | Versionen der Abhängigkeiten prüfen (v. a. JNativeHook) | S0 | ✅ siehe S0-Notiz — JNativeHook weiterhin 2.2.2, keine neueren Releases |
 
 ---
 

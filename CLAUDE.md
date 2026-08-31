@@ -31,7 +31,8 @@ Kurz: `docs/plan.md` sagt **was und warum**, `PROGRESS.md` sagt **wie weit**.
 
 ## Stand des Projekts
 
-Greenfield. Es existiert **noch kein Code** — nur `docs/plan.md`.
+Umsetzung läuft in vertikalen Slices nach `docs/plan.md` Abschnitt 22. Aktueller Stand
+steht in `docs/PROGRESS.md`.
 
 **`docs/plan.md` ist die maßgebliche Spezifikation.** Vor jeder Umsetzungsarbeit lesen.
 Das Dokument enthält bewusst getroffene Entscheidungen mit Begründung, einen Abschnitt
@@ -57,19 +58,26 @@ Die Maschine läuft **Ubuntu 24.04 mit GNOME auf Wayland**. Daraus folgt:
   (`ubuntu-xorg.desktop` ist vorhanden), oder auf Windows testen. Windows ist die primäre
   Zielplattform.
 
-**JDK, Maven und Gradle sind nicht installiert.** Vor dem ersten Build muss Temurin JDK 21
-und Maven eingerichtet werden (Schritt 1 der Umsetzungsreihenfolge).
+**Temurin JDK 21 und Maven sind installiert** (via SDKMAN, `~/.sdkman/`, Slice S0). In
+nicht-interaktiven Shells (z. B. Claude Codes Bash-Tool) wird `~/.bashrc` nicht gesourced,
+PATH enthält `java`/`mvn` also nicht automatisch. Vor jedem `mvn`/`java`-Aufruf:
+
+```bash
+source "$HOME/.sdkman/bin/sdkman-init.sh"
+```
+
+**Proxy:** Die Maschine sitzt hinter `proxy.itm.bfw:3128` (Umgebungsvariablen
+`http(s)_proxy` gesetzt). `curl`/`apt` lesen die automatisch, Maven nicht — dafür liegt ein
+`<proxies>`-Eintrag in `~/.m2/settings.xml`.
 
 ## Befehle
-
-Noch kein Maven-Projekt vorhanden. Nach dessen Anlage gelten:
 
 ```bash
 mvn test                                  # alle Tests
 mvn test -Dtest=CompactorTest             # eine Testklasse
 mvn test -Dtest=CompactorTest#erkenntHotkey  # eine einzelne Testmethode
 mvn package                               # ausführbares JAR bauen
-java -jar target/transcriptor-*.jar       # starten (braucht grafische Sitzung)
+java -jar target/repeato-*.jar       # starten (braucht grafische Sitzung)
 ```
 
 `mvn test` läuft auf dieser Maschine vollständig — die Teststrategie ist explizit darauf
@@ -114,7 +122,7 @@ real kaputtgeht. Sie stehen ausführlich in `plan.md`:
 
 ## Datenablage
 
-Makros liegen als editierbares JSON unter `~/.transcriptor/macros/`, Unterordner sind
+Makros liegen als editierbares JSON unter `~/.repeato/macros/`, Unterordner sind
 Kategorien. **Das Dateisystem ist die einzige Wahrheit** — keine Datenbank, keine
 Index-Datei, kein `name`-Feld im JSON (der Dateiname ist die Identität). Die Editierbarkeit
 der Datei von Hand ist eine Kernanforderung, der mehrere Designentscheidungen untergeordnet

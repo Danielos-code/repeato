@@ -1,4 +1,4 @@
-# Transcriptor — Konzept & Funktionsumfang
+# Repeato — Konzept & Funktionsumfang
 
 > Ergebnis einer Konzeptionssitzung vom 28.08.2026. Dieses Dokument ist die Übergabe an
 > den umsetzenden Agenten. Es beschreibt **was** gebaut wird und **warum** so — nicht die
@@ -526,7 +526,7 @@ nur visuell.
 **Das Dateisystem ist die Wahrheit. Keine Datenbank, keine Index-Datei.**
 
 ```
-~/.transcriptor/
+~/.repeato/
 ├── macros/
 │   ├── Buchhaltung/
 │   │   ├── rechnung-anlegen.macro.json
@@ -559,7 +559,7 @@ ohne das Format zu brechen. → Future.
 
 ## 13. Zeitgesteuerter Start
 
-**Der Zeitplan steht in `~/.transcriptor/schedule.json`, nicht in der Makrodatei.**
+**Der Zeitplan steht in `~/.repeato/schedule.json`, nicht in der Makrodatei.**
 
 *Grund:* Wann *dieser Nutzer* ein Makro laufen lassen will, ist keine Eigenschaft des
 Makros. Gibt man die Datei weiter, soll der Zeitplan nicht mitwandern. *Preis:* Benennt man
@@ -636,7 +636,7 @@ Fall. → Future.
 
 ## 15. Einstellungen
 
-`~/.transcriptor/settings.json`. Enthält mindestens:
+`~/.repeato/settings.json`. Enthält mindestens:
 
 - Arbeitsverzeichnis für Makros
 - Hotkey-Belegung (drei Einträge)
@@ -654,7 +654,7 @@ Fall. → Future.
 
 ## 16. Protokollierung
 
-Rollierende Textdatei unter `~/.transcriptor/logs/`. Festgehalten wird: welches Makro wann
+Rollierende Textdatei unter `~/.repeato/logs/`. Festgehalten wird: welches Makro wann
 gestartet wurde, wie es endete (fertig / abgebrochen / Fehler), bei welchem Schritt es
 endete, sowie Warnungen zur Bildschirmzuordnung und übersprungene Zeitplan-Läufe.
 
@@ -772,7 +772,7 @@ Vom Nutzer auf Windows bzw. in einer Linux-Xorg-Sitzung durchzuführen:
 
 ## 20. Offene Fragen
 
-1. **Paketname und Projektname im Code.** Vorschlag `org.transcriptor` — vom Nutzer zu
+1. **Paketname und Projektname im Code.** Vorschlag `org.repeato` — vom Nutzer zu
    bestätigen.
 2. **Lizenz.** Nicht besprochen.
 3. **Verhalten, wenn der Nutzer während der Wiedergabe selbst die Maus bewegt.** MVP: das
