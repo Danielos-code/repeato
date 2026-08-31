@@ -16,11 +16,11 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 | | |
 |---|---|
 | **Aktiver Slice** | — |
-| **Zuletzt abgeschlossen** | S0 · Toolchain & Projektgerüst |
-| **Nächster Schritt** | S1 · Datenmodell, JSON, Koordinaten |
+| **Zuletzt abgeschlossen** | S1 · Datenmodell, JSON, Koordinaten |
+| **Nächster Schritt** | S2 · Wiedergabe end-to-end |
 | **Blockiert durch** | — |
 
-**Gesamt:** 1 von 10 Slices abgeschlossen.
+**Gesamt:** 2 von 10 Slices abgeschlossen.
 
 ---
 
@@ -33,7 +33,7 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 | # | Slice | Status | Ergebnis, an dem man ihn misst |
 |---|---|---|---|
 | S0 | Toolchain & Projektgerüst | ✅ | `mvn test` läuft grün durch |
-| S1 | Datenmodell, JSON, Koordinaten | ⬜ | Makrodatei lässt sich schreiben und fehlerfrei zurücklesen |
+| S1 | Datenmodell, JSON, Koordinaten | ✅ | Makrodatei lässt sich schreiben und fehlerfrei zurücklesen |
 | S2 | Wiedergabe end-to-end | ⬜ | Handgeschriebenes JSON steuert die echte Maus |
 | S3 | Aufnahme end-to-end | ⬜ | Aufnehmen → speichern → abspielen ergibt dasselbe Ergebnis |
 | S4 | Ablage & Oberfläche | ⬜ | Makros im Baum verwalten und per Knopf starten |
@@ -62,28 +62,33 @@ Maschine hinter einem HTTP-Proxy (`proxy.itm.bfw:3128`), der für Maven separat 
 `~/.m2/settings.xml` eingetragen wurde (curl/apt lesen die Umgebungsvariablen automatisch,
 Maven nicht).
 
-## S1 · Datenmodell, JSON, Koordinaten ⬜
+## S1 · Datenmodell, JSON, Koordinaten ✅
 
 Läuft vollständig auf der Wayland-Maschine. Keine manuelle Abnahme nötig.
 
 **Aktionstypen** (`docs/plan.md` §5)
-- [ ] `MOVE` · `CLICK` · `DRAG` · `SCROLL`
-- [ ] `MOUSE_DOWN` / `MOUSE_UP`
-- [ ] `KEY_PRESS` · `KEY_DOWN` / `KEY_UP` · `HOTKEY`
-- [ ] `TYPE_TEXT` · `WAIT`
-- [ ] Gemeinsame Felder: `delay`, `coordinateMode`-Override, `thumb`
+- [x] `MOVE` · `CLICK` · `DRAG` · `SCROLL`
+- [x] `MOUSE_DOWN` / `MOUSE_UP`
+- [x] `KEY_PRESS` · `KEY_DOWN` / `KEY_UP` · `HOTKEY`
+- [x] `TYPE_TEXT` · `WAIT`
+- [x] Gemeinsame Felder: `delay`, `coordinateMode`-Override, `thumb` (auf `Action`-Basisklasse)
 
 **Serialisierung**
-- [ ] Kopfdaten (`formatVersion`, `coordinateMode`, `recordedScreens`, …)
-- [ ] Polymorphe Auflösung über `type` (offene Registry, kein Enum → Invariante 3)
-- [ ] Rundlauf-Test über alle Aktionstypen
-- [ ] Unbekannt hohe `formatVersion` wird mit klarer Meldung abgelehnt, nicht geraten
+- [x] Kopfdaten (`formatVersion`, `coordinateMode`, `recordedScreens`, …) → `org.repeato.model.Macro`
+- [x] Polymorphe Auflösung über `type` (offene Registry via `@JsonSubTypes`, kein Enum → Invariante 3)
+- [x] Rundlauf-Test über alle Aktionstypen (`ActionJsonRoundTripTest`)
+- [x] Unbekannt hohe `formatVersion` wird mit klarer Meldung abgelehnt, nicht geraten (`MacroCodec` prüft vor der eigentlichen Deserialisierung)
 
 **Koordinaten** (`docs/plan.md` §6)
-- [ ] `ABSOLUTE`
-- [ ] `SCREEN_RELATIVE` inkl. Monitorzuordnung über Index
-- [ ] Fallback auf Primärmonitor bei abweichender Monitoranzahl **+ sichtbare Warnung**
-- [ ] Tests für Hin- und Rückrechnung in allen Modi
+- [x] `ABSOLUTE`
+- [x] `SCREEN_RELATIVE` inkl. Monitorzuordnung über Index
+- [x] Fallback auf Primärmonitor bei abweichender Monitoranzahl + Signal (`ScreenResolution.fallbackToPrimary`) — die **sichtbare** Warnung (Log/Statuszeile) folgt erst mit Player (S2) bzw. UI (S4/S9), da es vorher keinen Aufrufer dafür gibt
+- [x] Tests für Hin- und Rückrechnung in allen Modi (`CoordinateConverterTest`)
+
+**Fundstelle beim Umsetzen:** Jackson normalisiert `OffsetDateTime` beim Lesen und Schreiben
+standardmäßig auf UTC (`ADJUST_DATES_TO_CONTEXT_TIME_ZONE` / `WRITE_DATES_WITH_CONTEXT_TIME_ZONE`),
+was den aufgezeichneten Offset in `createdAt` verfälscht hätte. Beide Features sind im
+`MacroCodec` deaktiviert; der Rundlauf-Test hat das aufgedeckt.
 
 ## S2 · Wiedergabe end-to-end ⬜
 
