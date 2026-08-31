@@ -1,6 +1,5 @@
 package org.repeato.model.action;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import org.repeato.model.CoordinateMode;
@@ -31,10 +30,8 @@ public abstract class Action {
     public int delay;
 
     /** Überschreibt den makroweiten Koordinatenmodus für diese eine Aktion. */
-    @JsonInclude(JsonInclude.Include.NON_NULL)
     public CoordinateMode coordinateMode;
 
     /** Dateiname des Klick-Screenshots im `.thumbs`-Nebenordner, falls vorhanden. */
-    @JsonInclude(JsonInclude.Include.NON_NULL)
     public String thumb;
 }

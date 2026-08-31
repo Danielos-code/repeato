@@ -1,5 +1,6 @@
 package org.repeato.io;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -35,6 +36,9 @@ public class MacroCodec {
                 // und verfälscht den ursprünglich aufgezeichneten Offset
                 .disable(SerializationFeature.WRITE_DATES_WITH_CONTEXT_TIME_ZONE)
                 .disable(DeserializationFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE)
+                // zentrale Stelle für "optionale Felder fehlen im JSON statt null zu sein" —
+                // Aktionsklassen brauchen dafür keine eigenen @JsonInclude-Annotationen mehr
+                .serializationInclusion(JsonInclude.Include.NON_NULL)
                 .build();
     }
 

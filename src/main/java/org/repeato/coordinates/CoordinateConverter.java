@@ -20,15 +20,15 @@ public final class CoordinateConverter {
      * auf. Bei abweichender Monitoranzahl (oder falls der Index dort nicht existiert) wird
      * auf den Primärmonitor zurückgefallen.
      */
-    public static ScreenResolution resolveScreen(int recordedIndex, List<ScreenInfo> recordedScreens,
+    public static ResolvedScreen resolveScreen(int recordedIndex, List<ScreenInfo> recordedScreens,
                                                   List<ScreenInfo> currentScreens) {
         if (currentScreens.size() == recordedScreens.size()) {
             ScreenInfo match = findByIndex(currentScreens, recordedIndex);
             if (match != null) {
-                return new ScreenResolution(match, false);
+                return new ResolvedScreen(match, false);
             }
         }
-        return new ScreenResolution(primaryOf(currentScreens), true);
+        return new ResolvedScreen(primaryOf(currentScreens), true);
     }
 
     /** Rechnet eine Aktions-Koordinate in eine absolute Pixelposition für die Wiedergabe um. */

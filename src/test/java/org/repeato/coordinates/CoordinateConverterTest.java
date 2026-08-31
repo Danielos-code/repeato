@@ -53,7 +53,7 @@ class CoordinateConverterTest {
     void faelltBeiAbweichenderMonitoranzahlAufPrimaermonitorZurueckMitSichtbaremSignal() {
         List<ScreenInfo> nurEinBildschirm = List.of(primary);
 
-        ScreenResolution resolution = CoordinateConverter.resolveScreen(1, twoScreens, nurEinBildschirm);
+        ResolvedScreen resolution = CoordinateConverter.resolveScreen(1, twoScreens, nurEinBildschirm);
 
         assertTrue(resolution.fallbackToPrimary());
         assertEquals(primary, resolution.screen());
@@ -61,7 +61,7 @@ class CoordinateConverterTest {
 
     @Test
     void loestGleicheMonitoranzahlOhneFallbackAuf() {
-        ScreenResolution resolution = CoordinateConverter.resolveScreen(1, twoScreens, twoScreens);
+        ResolvedScreen resolution = CoordinateConverter.resolveScreen(1, twoScreens, twoScreens);
 
         assertFalse(resolution.fallbackToPrimary());
         assertEquals(secondary, resolution.screen());

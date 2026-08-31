@@ -8,5 +8,5 @@ import org.repeato.model.ScreenInfo;
  * Primärmonitor verwendet wird — der Aufrufer ist dafür verantwortlich, das sichtbar zu
  * machen (Log/Statuszeile, `docs/plan.md` §6).
  */
-public record ScreenResolution(ScreenInfo screen, boolean fallbackToPrimary) {
+public record ResolvedScreen(ScreenInfo screen, boolean fallbackToPrimary) {
 }
