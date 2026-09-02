@@ -205,6 +205,10 @@ Releases zu prüfen.
 | `TYPE_TEXT` | `text`, optional `charInterval` | Textblock, layout-unabhängig |
 | `WAIT` | nur `delay` | Explizite Pause, meist von Hand eingefügt |
 
+**Bekannte Einschränkung (seit S2):** `java.awt.Robot` kennt kein horizontales Mausrad.
+`SCROLL` mit `horizontal: true` lässt sich im MVP nicht wiedergeben — das `Robot`-Backend
+wirft dafür bewusst eine Exception, statt eine vertikale Bewegung unterzuschieben.
+
 Jede Aktion hat zusätzlich `delay` (Abschnitt 7) und optional `coordinateMode` als
 Überschreibung (Abschnitt 6) sowie `thumb` (Abschnitt 11).
 

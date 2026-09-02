@@ -15,10 +15,10 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 
 | | |
 |---|---|
-| **Aktiver Slice** | — |
+| **Aktiver Slice** | S2 · Wiedergabe end-to-end |
 | **Zuletzt abgeschlossen** | S1 · Datenmodell, JSON, Koordinaten |
-| **Nächster Schritt** | S2 · Wiedergabe end-to-end |
-| **Blockiert durch** | — |
+| **Nächster Schritt** | Manuelle Abnahme des `Robot`-Backends (Windows/Xorg), dann S3 |
+| **Blockiert durch** | Manuelle Abnahme (diese Maschine kann `Robot` nicht verifizieren, `CLAUDE.md`) |
 
 **Gesamt:** 2 von 10 Slices abgeschlossen.
 
@@ -34,7 +34,7 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 |---|---|---|---|
 | S0 | Toolchain & Projektgerüst | ✅ | `mvn test` läuft grün durch |
 | S1 | Datenmodell, JSON, Koordinaten | ✅ | Makrodatei lässt sich schreiben und fehlerfrei zurücklesen |
-| S2 | Wiedergabe end-to-end | ⬜ | Handgeschriebenes JSON steuert die echte Maus |
+| S2 | Wiedergabe end-to-end | 🟡 | Handgeschriebenes JSON steuert die echte Maus |
 | S3 | Aufnahme end-to-end | ⬜ | Aufnehmen → speichern → abspielen ergibt dasselbe Ergebnis |
 | S4 | Ablage & Oberfläche | ⬜ | Makros im Baum verwalten und per Knopf starten |
 | S5 | Steuerung & Not-Aus | ⬜ | `Pause` stoppt jederzeit, ohne hängende Tasten |
@@ -90,23 +90,28 @@ standardmäßig auf UTC (`ADJUST_DATES_TO_CONTEXT_TIME_ZONE` / `WRITE_DATES_WITH
 was den aufgezeichneten Offset in `createdAt` verfälscht hätte. Beide Features sind im
 `MacroCodec` deaktiviert; der Rundlauf-Test hat das aufgedeckt.
 
-## S2 · Wiedergabe end-to-end ⬜
+## S2 · Wiedergabe end-to-end 🟡
 
-**Player-Kern** — gegen `InputSink`-Attrappe testbar
-- [ ] `InputSink`-Schnittstelle (Invariante 2)
-- [ ] Einspeisbare Zeitquelle statt direktem `Thread.sleep`
-- [ ] Abarbeitung aller Aktionstypen
-- [ ] Sprung auf den Startpunkt vor der ersten Aktion
-- [ ] Pfadinterpolation über `duration`
-- [ ] `TYPE_TEXT` zeichenweise, Rückfall auf Zwischenablage bei nicht abbildbaren Zeichen
-- [ ] **Modifier-Cleanup** bei Stop, Exception, Ende und Shutdown-Hook
-- [ ] Dry-Run-Modus
+**Player-Kern** — gegen `InputSink`-Attrappe testbar, `org.repeato.player`
+- [x] `InputSink`-Schnittstelle (Invariante 2)
+- [x] Einspeisbare Zeitquelle statt direktem `Thread.sleep`
+- [x] Abarbeitung aller Aktionstypen
+- [x] Sprung auf den Startpunkt vor der ersten Aktion
+- [x] Pfadinterpolation über `duration`
+- [x] `TYPE_TEXT` zeichenweise, Rückfall auf Zwischenablage bei nicht abbildbaren Zeichen
+- [x] **Modifier-Cleanup** bei Stop, Exception, Ende und Shutdown-Hook
+- [x] Dry-Run-Modus
 
-**Robot-Backend**
-- [ ] `InputSink`-Implementierung auf `java.awt.Robot`
+Geschwindigkeitsfaktor, Wiederholungen, Pause/Fortsetzen, Delay-Kappung und Countdown
+gehören laut Slice-Zuschnitt zu S5 und sind hier bewusst nicht enthalten.
 
-⚠️ **Erste manuelle Abnahme durch den Nutzer** — ab hier ist auf dieser Maschine
-nichts mehr verifizierbar.
+**Robot-Backend** — `org.repeato.backend.robot.RobotInputSink`
+- [x] `InputSink`-Implementierung auf `java.awt.Robot`
+
+⚠️ **Erste manuelle Abnahme durch den Nutzer aussteht** — ab hier ist auf dieser Maschine
+nichts mehr verifizierbar. Bekannte Lücke dabei: `Robot` kennt kein horizontales Mausrad;
+`RobotInputSink.scroll(..., horizontal=true)` wirft bewusst `UnsupportedOperationException`
+statt etwas Falsches zu simulieren.
 
 ## S3 · Aufnahme end-to-end ⬜
 

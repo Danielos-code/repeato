@@ -1,0 +1,391 @@
+package org.repeato.player;
+
+import org.junit.jupiter.api.Test;
+import org.repeato.model.CoordinateMode;
+import org.repeato.model.KeyLocation;
+import org.repeato.model.Macro;
+import org.repeato.model.MouseButton;
+import org.repeato.model.ScreenInfo;
+import org.repeato.model.action.Action;
+import org.repeato.model.action.ClickAction;
+import org.repeato.model.action.DragAction;
+import org.repeato.model.action.HotkeyAction;
+import org.repeato.model.action.KeyDownAction;
+import org.repeato.model.action.KeyPressAction;
+import org.repeato.model.action.KeyUpAction;
+import org.repeato.model.action.MouseDownAction;
+import org.repeato.model.action.MouseUpAction;
+import org.repeato.model.action.MoveAction;
+import org.repeato.model.action.ScrollAction;
+import org.repeato.model.action.TypeTextAction;
+import org.repeato.model.action.WaitAction;
+
+import java.awt.event.KeyEvent;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Player-Kern gegen die {@link RecordingInputSink}-Attrappe und {@link FakeTimeSource}
+ * (`docs/plan.md` §18, `docs/PROGRESS.md` S2).
+ */
+class PlayerTest {
+
+    private final RecordingInputSink sink = new RecordingInputSink();
+    private final FakeTimeSource time = new FakeTimeSource();
+    private final Player player = new Player(sink, time);
+
+    private static Macro macro(CoordinateMode mode, Action... actions) {
+        Macro m = new Macro();
+        m.formatVersion = 1;
+        m.coordinateMode = mode;
+        m.recordedScreens = List.of();
+        m.actions = List.of(actions);
+        return m;
+    }
+
+    @Test
+    void fuehrtKlickAusUndSpringtVorherAnDiePosition() {
+        ClickAction click = new ClickAction();
+        click.delay = 0;
+        click.screen = 0;
+        click.x = 100;
+        click.y = 200;
+        click.button = MouseButton.LEFT;
+        click.count = 1;
+
+        Macro m = macro(CoordinateMode.ABSOLUTE, click);
+        PlaybackResult result = player.play(m, PlaybackOptions.defaults());
+
+        assertEquals(PlaybackStatus.COMPLETED, result.status());
+        assertEquals(1, result.actionsExecuted());
+        assertEquals(List.of(
+                "moveMouse(100,200)",
+                "mouseDown(LEFT)",
+                "mouseUp(LEFT)"
+        ), sink.calls);
+    }
+
+    @Test
+    void doppelklickPresstUndLoestZweimal() {
+        ClickAction click = new ClickAction();
+        click.screen = 0;
+        click.x = 10;
+        click.y = 10;
+        click.button = MouseButton.LEFT;
+        click.count = 2;
+
+        PlaybackResult result = player.play(macro(CoordinateMode.ABSOLUTE, click), PlaybackOptions.defaults());
+
+        assertEquals(PlaybackStatus.COMPLETED, result.status());
+        assertEquals(List.of(
+                "moveMouse(10,10)",
+                "mouseDown(LEFT)", "mouseUp(LEFT)",
+                "mouseDown(LEFT)", "mouseUp(LEFT)"
+        ), sink.calls);
+    }
+
+    @Test
+    void wartetDasDelayJederAktionAb() {
+        WaitAction w1 = new WaitAction();
+        w1.delay = 250;
+        ScrollAction w2 = new ScrollAction();
+        w2.delay = 60;
+        w2.amount = -3;
+
+        player.play(macro(CoordinateMode.ABSOLUTE, w1, w2), PlaybackOptions.defaults());
+
+        assertEquals(List.of(250L, 60L), time.sleeps);
+    }
+
+    @Test
+    void ueberspringtSleepBeiDelayNull() {
+        WaitAction w = new WaitAction();
+        w.delay = 0;
+
+        player.play(macro(CoordinateMode.ABSOLUTE, w), PlaybackOptions.defaults());
+
+        assertTrue(time.sleeps.isEmpty());
+    }
+
+    @Test
+    void springtVorDerErstenAktionHartAnDenStartpunktDesErstenPfades() {
+        MoveAction move = new MoveAction();
+        move.delay = 0;
+        move.duration = 300;
+        move.screen = 0;
+        move.path = List.of(new double[]{10, 10}, new double[]{20, 20}, new double[]{30, 30});
+
+        player.play(macro(CoordinateMode.ABSOLUTE, move), PlaybackOptions.defaults());
+
+        // erster Aufruf ist der harte Sprung, danach läuft MOVE selbst durch den ganzen Pfad
+        assertEquals("moveMouse(10,10)", sink.calls.get(0));
+        assertEquals(List.of(
+                "moveMouse(10,10)",
+                "moveMouse(10,10)", "moveMouse(20,20)", "moveMouse(30,30)"
+        ), sink.calls);
+    }
+
+    @Test
+    void interpoliertPfadGleichmaessigUeberDuration() {
+        WaitAction noJump = new WaitAction();
+        noJump.delay = 0;
+
+        MoveAction move = new MoveAction();
+        move.delay = 0;
+        move.duration = 300;
+        move.screen = 0;
+        move.path = List.of(new double[]{0, 0}, new double[]{10, 0}, new double[]{20, 0}, new double[]{30, 0});
+
+        player.play(macro(CoordinateMode.ABSOLUTE, noJump, move), PlaybackOptions.defaults());
+
+        assertEquals(List.of(100L, 100L, 100L), time.sleeps);
+        assertEquals(List.of("moveMouse(0,0)", "moveMouse(10,0)", "moveMouse(20,0)", "moveMouse(30,0)"), sink.calls);
+    }
+
+    @Test
+    void dragPresstNachErstemPunktUndLoestNachLetztem() {
+        WaitAction noJump = new WaitAction();
+        noJump.delay = 0;
+
+        DragAction drag = new DragAction();
+        drag.delay = 0;
+        drag.duration = 200;
+        drag.screen = 0;
+        drag.button = MouseButton.LEFT;
+        drag.from = new double[]{0, 0};
+        drag.to = new double[]{20, 0};
+        drag.path = List.of(new double[]{0, 0}, new double[]{10, 0}, new double[]{20, 0});
+
+        player.play(macro(CoordinateMode.ABSOLUTE, noJump, drag), PlaybackOptions.defaults());
+
+        assertEquals(List.of(
+                "moveMouse(0,0)", "mouseDown(LEFT)",
+                "moveMouse(10,0)", "moveMouse(20,0)",
+                "mouseUp(LEFT)"
+        ), sink.calls);
+    }
+
+    @Test
+    void dragOhnePfadFaelltAufFromUndToZurueck() {
+        WaitAction noJump = new WaitAction();
+        noJump.delay = 0;
+
+        DragAction drag = new DragAction();
+        drag.duration = 100;
+        drag.screen = 0;
+        drag.button = MouseButton.RIGHT;
+        drag.from = new double[]{5, 5};
+        drag.to = new double[]{50, 50};
+
+        player.play(macro(CoordinateMode.ABSOLUTE, noJump, drag), PlaybackOptions.defaults());
+
+        assertEquals(List.of(
+                "moveMouse(5,5)", "mouseDown(RIGHT)",
+                "moveMouse(50,50)",
+                "mouseUp(RIGHT)"
+        ), sink.calls);
+    }
+
+    @Test
+    void hotkeyPresstInReihenfolgeUndLoestInUmgekehrterReihenfolge() {
+        HotkeyAction hotkey = new HotkeyAction();
+        hotkey.keys = List.of("CTRL", "C");
+
+        player.play(macro(CoordinateMode.ABSOLUTE, hotkey), PlaybackOptions.defaults());
+
+        assertEquals(List.of(
+                "keyDown(" + KeyEvent.VK_CONTROL + ")",
+                "keyDown(" + KeyEvent.VK_C + ")",
+                "keyUp(" + KeyEvent.VK_C + ")",
+                "keyUp(" + KeyEvent.VK_CONTROL + ")"
+        ), sink.calls);
+    }
+
+    @Test
+    void keyPressDruecktUndLoestSofort() {
+        KeyPressAction press = new KeyPressAction();
+        press.key = "ENTER";
+
+        player.play(macro(CoordinateMode.ABSOLUTE, press), PlaybackOptions.defaults());
+
+        assertEquals(List.of(
+                "keyDown(" + KeyEvent.VK_ENTER + ")",
+                "keyUp(" + KeyEvent.VK_ENTER + ")"
+        ), sink.calls);
+    }
+
+    @Test
+    void typeTextTipptAsciiZeichenweiseMitShiftKlammerung() {
+        TypeTextAction type = new TypeTextAction();
+        type.delay = 0;
+        type.text = "Ab1";
+        type.charInterval = 15;
+
+        player.play(macro(CoordinateMode.ABSOLUTE, type), PlaybackOptions.defaults());
+
+        assertEquals(List.of(
+                "keyDown(" + KeyEvent.VK_SHIFT + ")", "keyDown(" + KeyEvent.VK_A + ")",
+                "keyUp(" + KeyEvent.VK_A + ")", "keyUp(" + KeyEvent.VK_SHIFT + ")",
+                "keyDown(" + KeyEvent.VK_B + ")", "keyUp(" + KeyEvent.VK_B + ")",
+                "keyDown(" + KeyEvent.VK_1 + ")", "keyUp(" + KeyEvent.VK_1 + ")"
+        ), sink.calls);
+        assertEquals(List.of(15L, 15L), time.sleeps);
+    }
+
+    @Test
+    void typeTextFaelltBeiUmlautAufZwischenablageZurueckUndStelltSieWiederHer() {
+        sink.clipboard("vorher");
+        TypeTextAction type = new TypeTextAction();
+        type.text = "ä";
+
+        player.play(macro(CoordinateMode.ABSOLUTE, type), PlaybackOptions.defaults());
+
+        assertEquals(List.of(
+                "getClipboardText()",
+                "setClipboardText(ä)",
+                "keyDown(" + KeyEvent.VK_CONTROL + ")",
+                "keyDown(" + KeyEvent.VK_V + ")",
+                "keyUp(" + KeyEvent.VK_V + ")",
+                "keyUp(" + KeyEvent.VK_CONTROL + ")",
+                "setClipboardText(vorher)"
+        ), sink.calls);
+    }
+
+    @Test
+    void raeumtOffenGelasseneTasteUndMaustasteAmEndeAuf() {
+        KeyDownAction ctrlDown = new KeyDownAction();
+        ctrlDown.key = "CTRL";
+        MouseDownAction mouseDown = new MouseDownAction();
+        mouseDown.screen = 0;
+        mouseDown.x = 1;
+        mouseDown.y = 1;
+        mouseDown.button = MouseButton.MIDDLE;
+
+        PlaybackResult result = player.play(macro(CoordinateMode.ABSOLUTE, ctrlDown, mouseDown), PlaybackOptions.defaults());
+
+        assertEquals(PlaybackStatus.COMPLETED, result.status());
+        assertEquals(List.of(
+                "keyDown(" + KeyEvent.VK_CONTROL + ")",
+                "moveMouse(1,1)",
+                "mouseDown(MIDDLE)"
+        ), sink.calls.subList(0, 3));
+        // Reihenfolge zwischen Tasten- und Maustasten-Cleanup ist nicht spezifiziert —
+        // beide müssen nur am Ende passiert sein.
+        assertEquals(5, sink.calls.size());
+        assertTrue(sink.calls.subList(3, 5).contains("keyUp(" + KeyEvent.VK_CONTROL + ")"));
+        assertTrue(sink.calls.subList(3, 5).contains("mouseUp(MIDDLE)"));
+    }
+
+    @Test
+    void keyUpOhneVorherigesKeyDownWirdEinfachDurchgereicht() {
+        KeyUpAction up = new KeyUpAction();
+        up.key = "SHIFT";
+        up.location = KeyLocation.STANDARD;
+
+        PlaybackResult result = player.play(macro(CoordinateMode.ABSOLUTE, up), PlaybackOptions.defaults());
+
+        assertEquals(PlaybackStatus.COMPLETED, result.status());
+        assertEquals(List.of("keyUp(" + KeyEvent.VK_SHIFT + ")"), sink.calls);
+    }
+
+    @Test
+    void brichtBeiRequestStopSofortAbUndRaeumtAuf() {
+        KeyDownAction ctrlDown = new KeyDownAction();
+        ctrlDown.key = "CTRL";
+        WaitAction longWait = new WaitAction();
+        longWait.delay = 30_000;
+        KeyPressAction shouldNeverRun = new KeyPressAction();
+        shouldNeverRun.key = "A";
+
+        // der erste sleep()-Aufruf ist die lange WAIT-Aktion (KEY_DOWN hat delay=0, kein
+        // sleep); requestStop() simuliert den Not-Aus, der interrupt() aus dieser
+        // Wartezeit weckt (`docs/plan.md` §9)
+        time.interruptAtCall(1, player::requestStop);
+
+        PlaybackResult result = player.play(
+                macro(CoordinateMode.ABSOLUTE, ctrlDown, longWait, shouldNeverRun), PlaybackOptions.defaults());
+
+        assertEquals(PlaybackStatus.ABORTED, result.status());
+        assertEquals(1, result.actionsExecuted());
+        assertEquals(List.of(
+                "keyDown(" + KeyEvent.VK_CONTROL + ")",
+                "keyUp(" + KeyEvent.VK_CONTROL + ")"
+        ), sink.calls);
+    }
+
+    @Test
+    void exceptionAusDerSenkeFuehrtZuStatusErrorUndRaeumtTrotzdemAuf() {
+        KeyDownAction ctrlDown = new KeyDownAction();
+        ctrlDown.key = "CTRL";
+        ClickAction click = new ClickAction();
+        click.screen = 0;
+        click.x = 1;
+        click.y = 1;
+        click.button = MouseButton.LEFT;
+
+        // Aufruf 2 ist der erste moveMouse() der CLICK-Aktion
+        sink.throwOnCall(2, new RuntimeException("Robot kaputt"));
+
+        PlaybackResult result = player.play(macro(CoordinateMode.ABSOLUTE, ctrlDown, click), PlaybackOptions.defaults());
+
+        assertEquals(PlaybackStatus.ERROR, result.status());
+        assertEquals("Robot kaputt", result.errorMessage());
+        assertEquals(1, result.actionsExecuted());
+        assertTrue(sink.calls.contains("keyUp(" + KeyEvent.VK_CONTROL + ")"), "Cleanup muss trotz Exception laufen");
+    }
+
+    @Test
+    void dryRunSendetKeineEchtenEingabenAberProtokolliert() {
+        ClickAction click = new ClickAction();
+        click.screen = 0;
+        click.x = 5;
+        click.y = 5;
+        click.button = MouseButton.LEFT;
+        WaitAction wait = new WaitAction();
+        wait.delay = 100;
+
+        PlaybackResult result = player.play(
+                macro(CoordinateMode.ABSOLUTE, click, wait), new PlaybackOptions(true, 15));
+
+        assertEquals(PlaybackStatus.COMPLETED, result.status());
+        assertTrue(sink.calls.isEmpty(), "Dry-Run darf keine echte Senke anfassen");
+        assertFalse(result.log().isEmpty());
+        assertEquals(List.of(100L), time.sleeps, "Zeiten werden auch im Dry-Run abgewartet");
+    }
+
+    @Test
+    void warntBeiAbweichenderBildschirmanzahl() {
+        Macro m = macro(CoordinateMode.SCREEN_RELATIVE);
+        m.recordedScreens = List.of(
+                new ScreenInfo(0, true, 0, 0, 1920, 1080),
+                new ScreenInfo(1, false, 1920, 0, 1920, 1080));
+        sink.screens(List.of(new ScreenInfo(0, true, 0, 0, 1920, 1080)));
+
+        ClickAction click = new ClickAction();
+        click.screen = 1;
+        click.x = 0.5;
+        click.y = 0.5;
+        click.button = MouseButton.LEFT;
+        m.actions = List.of(click);
+
+        PlaybackResult result = player.play(m, PlaybackOptions.defaults());
+
+        assertEquals(1, result.warnings().size());
+    }
+
+    @Test
+    void unbekannterAktionstypWirdUebersprungenUndProtokolliertAlsWarnung() {
+        Action unknown = new Action() {
+        };
+
+        PlaybackResult result = player.play(macro(CoordinateMode.ABSOLUTE, unknown), PlaybackOptions.defaults());
+
+        assertEquals(PlaybackStatus.COMPLETED, result.status());
+        assertEquals(1, result.actionsExecuted());
+        assertEquals(1, result.warnings().size());
+        assertTrue(sink.calls.isEmpty());
+    }
+}
