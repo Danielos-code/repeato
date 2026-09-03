@@ -376,6 +376,38 @@ Der Recorder verwirft alle Ereignisse, die zu einem seiner eigenen Hotkeys gehö
 Stopp-Taste als letzte Aktion in der Aufnahme und das Makro beendet sich beim Abspielen
 selbst.
 
+*Hinweis Slice-Zuschnitt:* Diese Filterung setzt die globale Hotkey-Verdrahtung voraus und
+gehört damit zu S5, nicht zu S3 (`docs/PROGRESS.md`) — der Recorder aus S3 kennt noch keine
+eigenen Steuertasten.
+
+### Ergänzung (S3-Umsetzung): konkrete Schwellwerte für den Compactor
+
+Für Doppelklick, gehaltene Einzeltaste und Pfadvereinfachung nennt dieser Abschnitt bewusst
+keine Zahlen — nur „Doppelklickzeit" bzw. „deutlich zurückhaltender". Bei der S3-Umsetzung
+festgelegt, mangels Praxiswerten mit Begründung statt Nutzerrückfrage:
+
+| Konstante | Wert | Begründung |
+|---|---|---|
+| `HELD_KEY_THRESHOLD_MS` | 300 ms | Trennt schnellen Tastendruck (`KEY_PRESS`) von bewusst gehaltener Taste (`KEY_DOWN`/`KEY_UP`, Abnahmepunkt §18 Nr. 7). Normales Tippen liegt bei 50–200 ms, OS-Auto-Repeat setzt meist erst ab ~500 ms ein. |
+| `DOUBLE_CLICK_TIME_MS` | 400 ms | Größenordnung der OS-Standardwerte (Windows 500 ms, viele Linux-DEs 400 ms). |
+| `DOUBLE_CLICK_DISTANCE_PX` / `MIN_DRAG_DISTANCE_PX` | 5 px | Gleicher Wert wie die Maus-Abtastschwelle oben — eine Bedeutung („das ist eine bedeutungsvolle Bewegung"), nicht zwei verschiedene Zahlen ohne Not. `MIN_DRAG_DISTANCE_PX` verhindert außerdem einen leeren `DRAG` durch Zittern beim Klicken (fällt dann auf `CLICK` zurück). |
+| `MOVE_SIMPLIFY_EPSILON_PX` | 3,0 px | Douglas-Peucker-Toleranz für `MOVE`. |
+| `DRAG_SIMPLIFY_EPSILON_PX` | 0,5 px | Deutlich enger als `MOVE`, wie oben gefordert — Zwischenpositionen bleiben fast vollständig erhalten. |
+
+Alle fünf Werte werden vorerst als Konstanten im Code geführt und wandern erst mit S9
+(`~/.repeato/settings.json`) in die Konfiguration.
+
+**Erkennung von Text für `TYPE_TEXT`:** Der Compactor stützt sich nicht auf eine
+layoutabhängige Tasten→Zeichen-Übersetzung, sondern auf JNativeHooks eigenes
+`nativeKeyTyped`-Ereignis, das bereits das vom Betriebssystem/Layout aufgelöste Zeichen
+liefert. Konsistent mit der Begründung in §5, warum `TYPE_TEXT` überhaupt existiert — schon
+die Aufnahme muss layoutunabhängig sein, nicht erst die Wiedergabe.
+
+**Bekannte Einschränkung (JNativeHook 2.2.2, per `javap` gegen die Bibliothek geprüft):**
+Kein separater Code für `AltGr` (läuft unter normalem `Alt`), keine eigenen Codes für
+Numpad-Operatoren (`+ - * /`). Analog zur bereits dokumentierten Robot-Einschränkung beim
+horizontalen Scrollen (§5) als bekannte Grenze akzeptiert, nicht als Bug behandelt.
+
 ---
 
 ## 9. Wiedergabe
@@ -546,6 +578,16 @@ nur visuell.
 Das Arbeitsverzeichnis ist in den Einstellungen änderbar. Unterordner sind Kategorien, die
 UI spiegelt die Ordnerstruktur als Baum.
 
+**Dateirechte (Ergänzung, Sicherheitsüberlegung nach S3):** Makros können im Klartext
+Passwörter enthalten (§17) — das ist eine bewusste Entscheidung, keine Lücke. Das größte
+reale Risiko dabei ist nicht der Recorder selbst, sondern dass andere Nutzer auf demselben
+Rechner mitlesen können, wenn `~/.repeato/` mit den Standard-Dateirechten des Systems
+angelegt wird. Deshalb legt der `Store` das Verzeichnis beim ersten Anlegen mit
+möglichst restriktiven Rechten an — unter Linux/macOS `chmod 700` (nur der Besitzer darf
+hinein), unter Windows eine entsprechend eingeschränkte ACL. Kostet keine Bedienbarkeit
+(die Datei bleibt genauso von Hand editierbar), schließt aber den billigsten Angriffsweg.
+Gehört bereits in S4, weil der `Store` die Stelle ist, die das Verzeichnis überhaupt anlegt.
+
 *Warum kein Index:* Sobald eine Index-Datei danebenliegt, gibt es zwei Wahrheiten, die
 auseinanderlaufen — man verschiebt ein Makro im Dateimanager, der Index weiß nichts davon,
 die App zeigt Geisterelemente. Ohne Index sind Verschieben, Umbenennen, Kopieren, Sichern,
@@ -710,6 +752,14 @@ Alles, was eine Entscheidung trifft, gehört in den Kern.
 
 Die beiden dünnen Adapter (JNativeHook → `RawEvent`, `InputSink` → `Robot`) und die
 Bildschirmaufnahme.
+
+**Präzisierung (S3-Umsetzung):** Die JNativeHook→kanonischer-Name-Übersetzungstabelle
+(Tasten und Maustasten) referenziert ausschließlich Konstanten aus `NativeKeyEvent` und
+`NativeMouseEvent` — anders als `GlobalScreen` laden diese beim Klassenladen keine native
+Bibliothek (per `javap` geprüft). Diese Mapping-Tabellen sind damit entgegen der
+ursprünglichen Einschätzung **ohne Bildschirm automatisiert testbar**; nur das tatsächliche
+Registrieren des globalen Hooks (`GlobalScreen.registerNativeHook()`) und die
+Vorzeichen-Konvention beim Scrollen bleiben manuell zu prüfen.
 
 ### Manuelle Abnahmeliste
 

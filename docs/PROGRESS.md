@@ -15,12 +15,12 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 
 | | |
 |---|---|
-| **Aktiver Slice** | S2 · Wiedergabe end-to-end |
-| **Zuletzt abgeschlossen** | S1 · Datenmodell, JSON, Koordinaten |
-| **Nächster Schritt** | Manuelle Abnahme des `Robot`-Backends (Windows/Xorg), dann S3 |
-| **Blockiert durch** | Manuelle Abnahme (diese Maschine kann `Robot` nicht verifizieren, `CLAUDE.md`) |
+| **Aktiver Slice** | S3 · Aufnahme end-to-end |
+| **Zuletzt abgeschlossen** | S1 · Datenmodell, JSON, Koordinaten (S2 wartet ebenfalls nur noch auf manuelle Abnahme) |
+| **Nächster Schritt** | Manuelle Abnahme von S2 (`Robot`-Backend) und S3 (`JNativeHook`-Backend, Recorder end-to-end) auf Windows/Xorg, danach S4 |
+| **Blockiert durch** | Manuelle Abnahme (diese Maschine kann `Robot`/JNativeHook nicht verifizieren, `CLAUDE.md`) |
 
-**Gesamt:** 2 von 10 Slices abgeschlossen.
+**Gesamt:** 2 von 10 Slices abgeschlossen, S2 und S3 bis auf manuelle Abnahme fertig.
 
 ---
 
@@ -35,7 +35,7 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 | S0 | Toolchain & Projektgerüst | ✅ | `mvn test` läuft grün durch |
 | S1 | Datenmodell, JSON, Koordinaten | ✅ | Makrodatei lässt sich schreiben und fehlerfrei zurücklesen |
 | S2 | Wiedergabe end-to-end | 🟡 | Handgeschriebenes JSON steuert die echte Maus |
-| S3 | Aufnahme end-to-end | ⬜ | Aufnehmen → speichern → abspielen ergibt dasselbe Ergebnis |
+| S3 | Aufnahme end-to-end | 🟡 | Aufnehmen → speichern → abspielen ergibt dasselbe Ergebnis |
 | S4 | Ablage & Oberfläche | ⬜ | Makros im Baum verwalten und per Knopf starten |
 | S5 | Steuerung & Not-Aus | ⬜ | `Pause` stoppt jederzeit, ohne hängende Tasten |
 | S6 | Schritt-Editor | ⬜ | Aufnahme in der UI nachbearbeiten und speichern |
@@ -113,28 +113,46 @@ nichts mehr verifizierbar. Bekannte Lücke dabei: `Robot` kennt kein horizontale
 `RobotInputSink.scroll(..., horizontal=true)` wirft bewusst `UnsupportedOperationException`
 statt etwas Falsches zu simulieren.
 
-## S3 · Aufnahme end-to-end ⬜
+## S3 · Aufnahme end-to-end 🟡
 
-**Recorder-Kern**
-- [ ] `InputSource`-Schnittstelle, `RawEvent`-Modell
-- [ ] Rohaufzeichnung ohne Verdichtung im Callback (`docs/plan.md` §8)
-- [ ] Abtastung Mausbewegung: 15 ms **oder** 5 px
+**Recorder-Kern** — `org.repeato.recorder`
+- [x] `InputSource`-Schnittstelle, `RawEvent`-Modell (sealed interface + Records, nie serialisiert)
+- [x] Rohaufzeichnung ohne Verdichtung im Callback (`docs/plan.md` §8) — `Recorder`
+- [x] Abtastung Mausbewegung: 15 ms **oder** 5 px, gegen einspeisbare `Clock` getestet
 
-**Compactor** — die aufwendigste reine Logik, höchster Testwert
-- [ ] Hotkey-Faltung (`KEY_DOWN`/`KEY_UP`-Folge → `HOTKEY`)
-- [ ] Drag-Faltung (`MOUSE_DOWN` → `MOVE*` → `MOUSE_UP`)
-- [ ] Doppelklick → `CLICK count:2`
-- [ ] `TYPE_TEXT`: ab 3 Zeichen, Abbruch bei >1000 ms Pause, Abbruch bei Backspace
-- [ ] Steuertasten (`Enter`, `Tab`, `Esc`, Pfeile, F-Tasten) bleiben eigenständig
-- [ ] Abschalter `typeTextCompaction`
-- [ ] Pfadvereinfachung, bei `DRAG` deutlich zurückhaltender als bei `MOVE`
+**Compactor** — die aufwendigste reine Logik, höchster Testwert; `Compactor.compact(events,
+mode, screens, typeTextCompaction)`, 22 Testfälle
+- [x] Hotkey-Faltung (`KEY_DOWN`/`KEY_UP`-Folge → `HOTKEY`), inkl. mehrerer Hotkeys unter
+  einem gehaltenen Modifier und korrekter Chronologie bei dazwischenliegenden Ereignissen
+  (z. B. Strg gedrückt halten + klicken → kein Hotkey, richtige Reihenfolge/Delays)
+- [x] Drag-Faltung (`MOUSE_DOWN` → `MOVE*` → `MOUSE_UP`), Rückfall auf `CLICK` bei
+  vernachlässigbarer Bewegung (`MIN_DRAG_DISTANCE_PX`)
+- [x] Doppelklick → `CLICK count:2` (`DOUBLE_CLICK_TIME_MS`/`_DISTANCE_PX`)
+- [x] `TYPE_TEXT`: ab 3 Zeichen, Abbruch bei >1000 ms Pause, Abbruch bei Backspace (fällt
+  automatisch raus, kein Sonderfall nötig)
+- [x] Steuertasten (`Enter`, `Tab`, `Esc`, Pfeile, F-Tasten) bleiben eigenständig
+- [x] Abschalter `typeTextCompaction`
+- [x] Pfadvereinfachung (Douglas-Peucker, `PathSimplifier`), bei `DRAG` deutlich
+  zurückhaltender als bei `MOVE` (`DRAG_SIMPLIFY_EPSILON_PX` 0,5 vs. `MOVE_...` 3,0)
 
-**JNativeHook-Backend**
-- [ ] `InputSource`-Implementierung, reine Übersetzung (Invariante 4)
+Neue Schwellwerte und Begründungen stehen in `docs/plan.md` §8 ("Ergänzung S3-Umsetzung").
+
+**JNativeHook-Backend** — `org.repeato.backend.jnativehook`
+- [x] `InputSource`-Implementierung (`JNativeHookInputSource`), reine Übersetzung (Invariante 4)
+- [x] Mapping-Tabellen (`JNativeHookKeyMapping`, `JNativeHookMouseMapping`) — referenzieren
+  nur `NativeKeyEvent`/`NativeMouseEvent`-Konstanten, keine native Lib nötig, deshalb **ohne
+  Bildschirm automatisiert testbar** (Präzisierung in `docs/plan.md` §18)
+- [x] Kleines Refactoring: `AwtScreens.current()` als gemeinsamer Helfer für `RobotInputSink`
+  und `JNativeHookInputSource` (Duplikation vermieden)
+
+⚠️ **Manuelle Abnahme durch den Nutzer aussteht** (`JNativeHookInputSource` selbst, Recorder
+end-to-end) — auf dieser Maschine nicht verifizierbar, siehe Abschnitt „Manuelle Abnahme"
+unten.
 
 ## S4 · Ablage & Oberfläche ⬜
 
 - [ ] `Store`: Laden/Speichern gegen `~/.repeato/macros/`
+- [ ] `~/.repeato/` beim ersten Anlegen mit restriktiven Dateirechten (`chmod 700`/ACL) — Sicherheitsergänzung nach S3, `docs/plan.md` §12
 - [ ] Ordnerstruktur als Kategorien, kein Index (`docs/plan.md` §12)
 - [ ] Umbenennen und Verschieben
 - [ ] Erkennung externer Änderungen über Änderungszeitpunkt beim Speichern

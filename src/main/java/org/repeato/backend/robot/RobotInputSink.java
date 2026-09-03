@@ -1,13 +1,11 @@
 package org.repeato.backend.robot;
 
+import org.repeato.backend.AwtScreens;
 import org.repeato.model.MouseButton;
 import org.repeato.model.ScreenInfo;
 import org.repeato.player.InputSink;
 
 import java.awt.AWTException;
-import java.awt.GraphicsDevice;
-import java.awt.GraphicsEnvironment;
-import java.awt.Rectangle;
 import java.awt.Robot;
 import java.awt.Toolkit;
 import java.awt.datatransfer.Clipboard;
@@ -16,7 +14,6 @@ import java.awt.datatransfer.StringSelection;
 import java.awt.datatransfer.UnsupportedFlavorException;
 import java.awt.event.InputEvent;
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -75,16 +72,7 @@ public final class RobotInputSink implements InputSink {
 
     @Override
     public List<ScreenInfo> currentScreens() {
-        GraphicsEnvironment ge = GraphicsEnvironment.getLocalGraphicsEnvironment();
-        GraphicsDevice[] devices = ge.getScreenDevices();
-        GraphicsDevice defaultDevice = ge.getDefaultScreenDevice();
-        List<ScreenInfo> screens = new ArrayList<>(devices.length);
-        for (int i = 0; i < devices.length; i++) {
-            Rectangle bounds = devices[i].getDefaultConfiguration().getBounds();
-            screens.add(new ScreenInfo(i, devices[i].equals(defaultDevice),
-                    bounds.x, bounds.y, bounds.width, bounds.height));
-        }
-        return screens;
+        return AwtScreens.current();
     }
 
     @Override
