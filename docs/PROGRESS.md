@@ -15,12 +15,12 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 
 | | |
 |---|---|
-| **Aktiver Slice** | S3 · Aufnahme end-to-end |
-| **Zuletzt abgeschlossen** | S1 · Datenmodell, JSON, Koordinaten (S2 wartet ebenfalls nur noch auf manuelle Abnahme) |
-| **Nächster Schritt** | Manuelle Abnahme von S2 (`Robot`-Backend) und S3 (`JNativeHook`-Backend, Recorder end-to-end) auf Windows/Xorg, danach S4 |
-| **Blockiert durch** | Manuelle Abnahme (diese Maschine kann `Robot`/JNativeHook nicht verifizieren, `CLAUDE.md`) |
+| **Aktiver Slice** | S5 · Steuerung & Not-Aus |
+| **Zuletzt abgeschlossen** | S4 · Ablage & Oberfläche (vom Nutzer manuell abgenommen, 2026-09-03) |
+| **Nächster Schritt** | S5: globale Hotkeys, Echo-/Selbstfilterung, Geschwindigkeit, Wiederholungen, Pause/Fortsetzen, Not-Aus mit Cleanup, Countdown |
+| **Blockiert durch** | — |
 
-**Gesamt:** 2 von 10 Slices abgeschlossen, S2 und S3 bis auf manuelle Abnahme fertig.
+**Gesamt:** 4 von 10 Slices abgeschlossen.
 
 ---
 
@@ -34,9 +34,9 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 |---|---|---|---|
 | S0 | Toolchain & Projektgerüst | ✅ | `mvn test` läuft grün durch |
 | S1 | Datenmodell, JSON, Koordinaten | ✅ | Makrodatei lässt sich schreiben und fehlerfrei zurücklesen |
-| S2 | Wiedergabe end-to-end | 🟡 | Handgeschriebenes JSON steuert die echte Maus |
-| S3 | Aufnahme end-to-end | 🟡 | Aufnehmen → speichern → abspielen ergibt dasselbe Ergebnis |
-| S4 | Ablage & Oberfläche | ⬜ | Makros im Baum verwalten und per Knopf starten |
+| S2 | Wiedergabe end-to-end | ✅ | Handgeschriebenes JSON steuert die echte Maus |
+| S3 | Aufnahme end-to-end | ✅ | Aufnehmen → speichern → abspielen ergibt dasselbe Ergebnis |
+| S4 | Ablage & Oberfläche | ✅ | Makros im Baum verwalten und per Knopf starten |
 | S5 | Steuerung & Not-Aus | ⬜ | `Pause` stoppt jederzeit, ohne hängende Tasten |
 | S6 | Schritt-Editor | ⬜ | Aufnahme in der UI nachbearbeiten und speichern |
 | S7 | Klick-Screenshots | ⬜ | Schrittliste zeigt, worauf geklickt wurde |
@@ -90,7 +90,7 @@ standardmäßig auf UTC (`ADJUST_DATES_TO_CONTEXT_TIME_ZONE` / `WRITE_DATES_WITH
 was den aufgezeichneten Offset in `createdAt` verfälscht hätte. Beide Features sind im
 `MacroCodec` deaktiviert; der Rundlauf-Test hat das aufgedeckt.
 
-## S2 · Wiedergabe end-to-end 🟡
+## S2 · Wiedergabe end-to-end ✅
 
 **Player-Kern** — gegen `InputSink`-Attrappe testbar, `org.repeato.player`
 - [x] `InputSink`-Schnittstelle (Invariante 2)
@@ -108,12 +108,11 @@ gehören laut Slice-Zuschnitt zu S5 und sind hier bewusst nicht enthalten.
 **Robot-Backend** — `org.repeato.backend.robot.RobotInputSink`
 - [x] `InputSink`-Implementierung auf `java.awt.Robot`
 
-⚠️ **Erste manuelle Abnahme durch den Nutzer aussteht** — ab hier ist auf dieser Maschine
-nichts mehr verifizierbar. Bekannte Lücke dabei: `Robot` kennt kein horizontales Mausrad;
-`RobotInputSink.scroll(..., horizontal=true)` wirft bewusst `UnsupportedOperationException`
-statt etwas Falsches zu simulieren.
+✅ **Vom Nutzer auf Xorg manuell abgenommen (2026-09-03).** Bekannte Lücke bleibt bestehen:
+`Robot` kennt kein horizontales Mausrad; `RobotInputSink.scroll(..., horizontal=true)` wirft
+bewusst `UnsupportedOperationException` statt etwas Falsches zu simulieren.
 
-## S3 · Aufnahme end-to-end 🟡
+## S3 · Aufnahme end-to-end ✅
 
 **Recorder-Kern** — `org.repeato.recorder`
 - [x] `InputSource`-Schnittstelle, `RawEvent`-Modell (sealed interface + Records, nie serialisiert)
@@ -145,20 +144,39 @@ Neue Schwellwerte und Begründungen stehen in `docs/plan.md` §8 ("Ergänzung S3
 - [x] Kleines Refactoring: `AwtScreens.current()` als gemeinsamer Helfer für `RobotInputSink`
   und `JNativeHookInputSource` (Duplikation vermieden)
 
-⚠️ **Manuelle Abnahme durch den Nutzer aussteht** (`JNativeHookInputSource` selbst, Recorder
-end-to-end) — auf dieser Maschine nicht verifizierbar, siehe Abschnitt „Manuelle Abnahme"
-unten.
+✅ **Vom Nutzer auf Xorg manuell abgenommen (2026-09-03)** (`JNativeHookInputSource` selbst,
+Recorder end-to-end).
 
-## S4 · Ablage & Oberfläche ⬜
+## S4 · Ablage & Oberfläche ✅
 
-- [ ] `Store`: Laden/Speichern gegen `~/.repeato/macros/`
-- [ ] `~/.repeato/` beim ersten Anlegen mit restriktiven Dateirechten (`chmod 700`/ACL) — Sicherheitsergänzung nach S3, `docs/plan.md` §12
-- [ ] Ordnerstruktur als Kategorien, kein Index (`docs/plan.md` §12)
-- [ ] Umbenennen und Verschieben
-- [ ] Erkennung externer Änderungen über Änderungszeitpunkt beim Speichern
-- [ ] Swing + FlatLaf, hell/dunkel
-- [ ] Ordnerbaum links, Schrittliste rechts, Werkzeugleiste, Statuszeile
-- [ ] Tray-Icon mit Zustandsfarbe, Fenster schließen ≠ App beenden
+**Store** — gegen ein temporäres Verzeichnis testbar, `org.repeato.store`
+- [x] `Store`: Laden/Speichern gegen `~/.repeato/macros/` (`StoreTest`)
+- [x] `~/.repeato/` beim ersten Anlegen mit restriktiven Dateirechten — Linux/macOS (POSIX
+  `chmod 700`) auf dieser Maschine automatisiert getestet; Windows-ACL-Zweig
+  (`DirectoryPermissions`) implementiert, aber ohne Windows-Maschine nicht verifizierbar
+- [x] Ordnerstruktur als Kategorien, kein Index (`docs/plan.md` §12) — `Store.listTree()`,
+  filtert `.thumbs`-Ordner und Nicht-Makro-Dateien
+- [x] Umbenennen und Verschieben — `Store.rename()`/`Store.move()`, getestet
+- [x] Erkennung externer Änderungen über Änderungszeitpunkt beim Speichern —
+  `ExternalChangeException`, getestet
+
+**UI** — Swing + FlatLaf, `org.repeato.ui` (+ Einstiegspunkt `org.repeato.Main`). Reine
+Datenadapter (`MacroTreeModel`, `ActionTableModel`) sind automatisiert getestet; der Rest ist
+Swing-Verdrahtung und damit nur manuell abnehmbar (`CLAUDE.md`) — auf dieser Maschine läuft
+aktuell aber eine Xorg-Sitzung, deshalb per Screenshot (`java.awt.Robot.createScreenCapture`)
+selbst gegengeprüft: App startet, Baum zeigt Kategorien/Makros korrekt, Auswahl lädt
+Kopfdaten + Schrittliste richtig befüllt.
+- [x] Swing + FlatLaf, hell/dunkel — `MainFrame`/`Main` starten mit `FlatLightLaf`; Umschalten
+  auf `FlatDarkLaf` über Menü „Ansicht"
+- [x] Ordnerbaum links, Schrittliste rechts, Werkzeugleiste, Statuszeile
+- [x] Tray-Icon mit Zustandsfarbe, Fenster schließen ≠ App beenden — `TrayIconController`
+- [x] Aufnahme/Wiedergabe über die Werkzeugleiste (nutzt die bestehenden S2/S3-Kerne gegen
+  Robot/JNativeHook)
+- [x] Umbenennen/Verschieben über Kontextmenü im Baum
+
+✅ **Vom Nutzer manuell abgenommen (2026-09-03)**: Aufnahme über den Aufnahme-Knopf inkl.
+Speichern-Dialog, Wiedergabe über den Wiedergabe-Knopf, Tray-Icon-Verhalten, Dunkles-Thema-
+Umschalten, Umbenennen/Verschieben per Rechtsklick im Baum.
 
 ## S5 · Steuerung & Not-Aus ⬜
 
@@ -221,16 +239,16 @@ Auf der Entwicklungsmaschine (Wayland) nicht prüfbar. Quelle: `docs/plan.md` §
 
 | # | Prüfung | Slice | Status |
 |---|---|---|---|
-| 1 | Links-, Rechts-, Mittelklick werden aufgezeichnet | S3 | ⬜ |
-| 2 | Doppelklick wird als `CLICK count:2` erkannt | S3 | ⬜ |
-| 3 | Scrollen vertikal | S3 | ⬜ |
-| 4 | Drag-and-drop, Pfad bleibt erhalten | S3 | ⬜ |
-| 5 | `Strg+C` landet als `HOTKEY`, nicht als vier Einzelereignisse | S3 | ⬜ |
-| 6 | Umlaute und Sonderzeichen (`ä ß @ €`) werden korrekt wiedergegeben | S2 | ⬜ |
-| 7 | Gedrückt gehaltene Taste (`KEY_DOWN`/`KEY_UP`) | S3 | ⬜ |
+| 1 | Links-, Rechts-, Mittelklick werden aufgezeichnet | S3 | ✅ |
+| 2 | Doppelklick wird als `CLICK count:2` erkannt | S3 | ✅ |
+| 3 | Scrollen vertikal | S3 | ✅ |
+| 4 | Drag-and-drop, Pfad bleibt erhalten | S3 | ✅ |
+| 5 | `Strg+C` landet als `HOTKEY`, nicht als vier Einzelereignisse | S3 | ✅ |
+| 6 | Umlaute und Sonderzeichen (`ä ß @ €`) werden korrekt wiedergegeben | S2 | ✅ |
+| 7 | Gedrückt gehaltene Taste (`KEY_DOWN`/`KEY_UP`) | S3 | ✅ |
 | 8 | Stopp-Hotkey landet **nicht** in der Aufnahme | S5 | ⬜ |
-| 9 | Wiedergabe auf dem zweiten Monitor trifft | S2 | ⬜ |
-| 10 | Wiedergabe nach Auflösungswechsel trifft (`SCREEN_RELATIVE`) | S2 | ⬜ |
+| 9 | Wiedergabe auf dem zweiten Monitor trifft | S2 | ✅ |
+| 10 | Wiedergabe nach Auflösungswechsel trifft (`SCREEN_RELATIVE`) | S2 | ✅ |
 | 11 | Not-Aus mitten im Drag → keine hängende Maustaste | S5 | ⬜ |
 | 12 | Not-Aus bei gedrücktem `Strg` → keine hängende Modifier-Taste | S5 | ⬜ |
 | 13 | Not-Aus während langer `WAIT`-Aktion greift sofort | S5 | ⬜ |

@@ -1,0 +1,178 @@
+package org.repeato.store;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.repeato.model.CoordinateMode;
+import org.repeato.model.Macro;
+import org.repeato.model.ScreenInfo;
+import org.repeato.model.action.WaitAction;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class StoreTest {
+
+    private Macro macro(String description) {
+        Macro macro = new Macro();
+        macro.formatVersion = 1;
+        macro.description = description;
+        macro.createdAt = OffsetDateTime.parse("2026-08-28T10:15:00+02:00");
+        macro.coordinateMode = CoordinateMode.ABSOLUTE;
+        macro.recordedScreens = List.of(new ScreenInfo(0, true, 0, 0, 1920, 1080));
+        WaitAction wait = new WaitAction();
+        wait.delay = 100;
+        macro.actions = List.of(wait);
+        return macro;
+    }
+
+    @Test
+    void legtMacrosOrdnerBeimErstenMalAn(@TempDir Path tmp) throws IOException {
+        Path root = tmp.resolve(".repeato");
+        Store store = new Store(root);
+
+        store.ensureInitialized();
+
+        assertTrue(Files.isDirectory(root.resolve("macros")));
+    }
+
+    @Test
+    void schraenktRechteDesWurzelverzeichnissesBeimErstenAnlegenEin(@TempDir Path tmp) throws IOException {
+        assumeSupportsPosixPermissions();
+        Path root = tmp.resolve(".repeato");
+        Store store = new Store(root);
+
+        store.ensureInitialized();
+
+        assertEquals("rwx------", java.nio.file.attribute.PosixFilePermissions.toString(
+                Files.getPosixFilePermissions(root)));
+    }
+
+    @Test
+    void ruehrtRechteEinesSchonVorhandenenWurzelverzeichnissesNichtAn(@TempDir Path tmp) throws IOException {
+        assumeSupportsPosixPermissions();
+        Path root = tmp.resolve(".repeato");
+        Files.createDirectories(root);
+        Files.setPosixFilePermissions(root, java.nio.file.attribute.PosixFilePermissions.fromString("rwxr-xr-x"));
+        Store store = new Store(root);
+
+        store.ensureInitialized();
+
+        assertEquals("rwxr-xr-x", java.nio.file.attribute.PosixFilePermissions.toString(
+                Files.getPosixFilePermissions(root)));
+    }
+
+    @Test
+    void speichertUndLaedtNeuesMakro(@TempDir Path tmp) throws IOException {
+        Store store = new Store(tmp.resolve(".repeato"));
+        store.ensureInitialized();
+
+        Path relativePath = Path.of("Buchhaltung", "rechnung-anlegen.macro.json");
+        LoadedMacro saved = store.createNew(relativePath, macro("Rechnung anlegen"));
+
+        assertTrue(Files.exists(store.macrosRoot().resolve(relativePath)));
+        LoadedMacro loaded = store.load(relativePath);
+        assertEquals("Rechnung anlegen", loaded.macro().description);
+        assertEquals(saved.lastModified(), loaded.lastModified());
+    }
+
+    @Test
+    void baumSpiegeltOrdnerAlsKategorienUndFiltertThumbsUndFremdeDateien(@TempDir Path tmp) throws IOException {
+        Store store = new Store(tmp.resolve(".repeato"));
+        store.ensureInitialized();
+        store.createNew(Path.of("Buchhaltung", "rechnung-anlegen.macro.json"), macro("a"));
+        store.createNew(Path.of("Buchhaltung", "monatsabschluss.macro.json"), macro("b"));
+        store.createNew(Path.of("Tests", "login-flow.macro.json"), macro("c"));
+        Files.createDirectories(store.macrosRoot().resolve("Buchhaltung").resolve("rechnung-anlegen.thumbs"));
+        Files.writeString(store.macrosRoot().resolve("Buchhaltung").resolve("notizen.txt"), "kein Makro");
+
+        List<TreeEntry> tree = store.listTree();
+
+        assertEquals(2, tree.size());
+        TreeEntry.Category buchhaltung = (TreeEntry.Category) tree.get(0);
+        assertEquals("Buchhaltung", buchhaltung.name());
+        assertEquals(2, buchhaltung.children().size());
+        assertTrue(buchhaltung.children().stream().allMatch(e -> e instanceof TreeEntry.MacroEntry));
+        assertEquals(
+                List.of("monatsabschluss", "rechnung-anlegen"),
+                buchhaltung.children().stream().map(TreeEntry::name).sorted().toList());
+
+        TreeEntry.Category tests = (TreeEntry.Category) tree.get(1);
+        assertEquals("Tests", tests.name());
+        assertEquals(1, tests.children().size());
+    }
+
+    @Test
+    void erkenntExterneAenderungBeimSpeichern(@TempDir Path tmp) throws IOException {
+        Store store = new Store(tmp.resolve(".repeato"));
+        store.ensureInitialized();
+        Path relativePath = Path.of("login-flow.macro.json");
+        LoadedMacro loaded = store.createNew(relativePath, macro("Original"));
+
+        // externe Änderung simulieren: Datei ändert sich, ohne dass der Store davon weiß
+        Path absolute = store.macrosRoot().resolve(relativePath);
+        Files.writeString(absolute, "extern veraendert");
+        Files.setLastModifiedTime(absolute, FileTime.from(Instant.now().plusSeconds(30)));
+
+        Macro geaendert = loaded.macro();
+        geaendert.description = "Meine Änderung";
+        assertThrows(ExternalChangeException.class, () -> store.save(new LoadedMacro(
+                relativePath, geaendert, loaded.lastModified())));
+    }
+
+    @Test
+    void speichertOhneKonfliktBeiUnveraenderterDatei(@TempDir Path tmp) throws IOException {
+        Store store = new Store(tmp.resolve(".repeato"));
+        store.ensureInitialized();
+        Path relativePath = Path.of("login-flow.macro.json");
+        LoadedMacro loaded = store.createNew(relativePath, macro("Original"));
+
+        loaded.macro().description = "Geändert";
+        LoadedMacro resaved = store.save(loaded);
+
+        assertEquals("Geändert", store.load(relativePath).macro().description);
+        assertEquals(resaved.lastModified(), store.load(relativePath).lastModified());
+    }
+
+    @Test
+    void benenntMakroUm(@TempDir Path tmp) throws IOException {
+        Store store = new Store(tmp.resolve(".repeato"));
+        store.ensureInitialized();
+        Path relativePath = Path.of("Buchhaltung", "alt.macro.json");
+        store.createNew(relativePath, macro("Original"));
+
+        Path neuerPfad = store.rename(relativePath, "neu");
+
+        assertEquals(Path.of("Buchhaltung", "neu.macro.json"), neuerPfad);
+        assertFalse(Files.exists(store.macrosRoot().resolve(relativePath)));
+        assertTrue(Files.exists(store.macrosRoot().resolve(neuerPfad)));
+    }
+
+    @Test
+    void verschiebtMakroInAndereKategorie(@TempDir Path tmp) throws IOException {
+        Store store = new Store(tmp.resolve(".repeato"));
+        store.ensureInitialized();
+        Path relativePath = Path.of("Buchhaltung", "rechnung.macro.json");
+        store.createNew(relativePath, macro("Original"));
+
+        Path neuerPfad = store.move(relativePath, Path.of("Archiv", "2026"));
+
+        assertEquals(Path.of("Archiv", "2026", "rechnung.macro.json"), neuerPfad);
+        assertFalse(Files.exists(store.macrosRoot().resolve(relativePath)));
+        assertTrue(Files.exists(store.macrosRoot().resolve(neuerPfad)));
+    }
+
+    private static void assumeSupportsPosixPermissions() {
+        org.junit.jupiter.api.Assumptions.assumeTrue(
+                java.nio.file.FileSystems.getDefault().supportedFileAttributeViews().contains("posix"));
+    }
+}

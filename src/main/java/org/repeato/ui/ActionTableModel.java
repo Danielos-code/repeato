@@ -1,0 +1,105 @@
+package org.repeato.ui;
+
+import org.repeato.model.action.Action;
+import org.repeato.model.action.ClickAction;
+import org.repeato.model.action.DragAction;
+import org.repeato.model.action.HotkeyAction;
+import org.repeato.model.action.KeyAction;
+import org.repeato.model.action.MouseDownAction;
+import org.repeato.model.action.MouseUpAction;
+import org.repeato.model.action.MoveAction;
+import org.repeato.model.action.ScrollAction;
+import org.repeato.model.action.TypeTextAction;
+
+import javax.swing.table.AbstractTableModel;
+import java.util.List;
+
+/**
+ * Read-only Schrittliste rechts (`docs/plan.md` §14) — Bearbeiten kommt erst mit dem
+ * Schritt-Editor in S6. Reine Anzeigeumformung, trifft keine Entscheidung.
+ */
+public class ActionTableModel extends AbstractTableModel {
+
+    private static final String[] COLUMNS = {"#", "Typ", "Delay (ms)", "Details"};
+    private static final int DETAILS_MAX_LENGTH = 40;
+
+    private List<Action> actions = List.of();
+
+    public void setActions(List<Action> actions) {
+        this.actions = actions;
+        fireTableDataChanged();
+    }
+
+    @Override
+    public int getRowCount() {
+        return actions.size();
+    }
+
+    @Override
+    public int getColumnCount() {
+        return COLUMNS.length;
+    }
+
+    @Override
+    public String getColumnName(int column) {
+        return COLUMNS[column];
+    }
+
+    @Override
+    public Object getValueAt(int row, int column) {
+        Action action = actions.get(row);
+        return switch (column) {
+            case 0 -> row + 1;
+            case 1 -> typeLabel(action);
+            case 2 -> action.delay;
+            case 3 -> describe(action);
+            default -> "";
+        };
+    }
+
+    private String typeLabel(Action action) {
+        String simpleName = action.getClass().getSimpleName();
+        String withoutSuffix = simpleName.endsWith("Action")
+                ? simpleName.substring(0, simpleName.length() - "Action".length())
+                : simpleName;
+        // CamelCase -> SCREAMING_SNAKE_CASE, passend zum "type"-Feld im JSON (`docs/plan.md` §5)
+        return withoutSuffix.replaceAll("([a-z])([A-Z])", "$1_$2").toUpperCase();
+    }
+
+    private String describe(Action action) {
+        return switch (action) {
+            case ClickAction a -> point(a.x, a.y) + " " + a.button + (a.count > 1 ? " x" + a.count : "");
+            case MouseDownAction a -> point(a.x, a.y) + " " + a.button;
+            case MouseUpAction a -> point(a.x, a.y) + " " + a.button;
+            case DragAction a -> a.from != null && a.to != null
+                    ? "von " + point(a.from[0], a.from[1]) + " nach " + point(a.to[0], a.to[1])
+                    : pointCount(a.path);
+            case MoveAction a -> pointCount(a.path);
+            case ScrollAction a -> a.amount + (Boolean.TRUE.equals(a.horizontal) ? " horizontal" : "");
+            case HotkeyAction a -> String.join("+", a.keys);
+            case KeyAction a -> a.location != null ? a.key + " (" + a.location + ")" : a.key;
+            case TypeTextAction a -> truncate(a.text);
+            // Action ist eine offene Registry (Invariante 3) — WaitAction hat keine Details,
+            // und künftige Typen landen hier ohne Fehler, nur ohne Detailtext.
+            default -> "";
+        };
+    }
+
+    private String point(double x, double y) {
+        return "(" + Math.round(x) + ", " + Math.round(y) + ")";
+    }
+
+    private String pointCount(List<double[]> path) {
+        return path == null ? "" : path.size() + " Punkte";
+    }
+
+    private String truncate(String text) {
+        if (text == null) {
+            return "";
+        }
+        String oneLine = text.replace("\n", "⏎");
+        return oneLine.length() > DETAILS_MAX_LENGTH
+                ? "\"" + oneLine.substring(0, DETAILS_MAX_LENGTH) + "…\""
+                : "\"" + oneLine + "\"";
+    }
+}
