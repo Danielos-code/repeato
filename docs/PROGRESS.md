@@ -15,12 +15,12 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 
 | | |
 |---|---|
-| **Aktiver Slice** | S5 · Steuerung & Not-Aus (implementiert, wartet auf manuelle Abnahme) |
-| **Zuletzt abgeschlossen** | S4 · Ablage & Oberfläche (vom Nutzer manuell abgenommen, 2026-09-03) |
-| **Nächster Schritt** | S5 manuell auf Xorg/Windows abnehmen (Abnahmepunkte 8, 11–15), danach S6: Schritt-Editor |
-| **Blockiert durch** | Manuelle Abnahme S5 (Wayland-Entwicklungsmaschine kann Hotkeys/Not-Aus nicht verifizieren) |
+| **Aktiver Slice** | S6 · Schritt-Editor |
+| **Zuletzt abgeschlossen** | S5 · Steuerung & Not-Aus (vom Nutzer manuell in der Xorg-Sitzung abgenommen, 2026-09-04) |
+| **Nächster Schritt** | S6: Schritt-Editor |
+| **Blockiert durch** | — |
 
-**Gesamt:** 4 von 10 Slices abgeschlossen, S5 code-komplett.
+**Gesamt:** 5 von 10 Slices abgeschlossen.
 
 ---
 
@@ -37,7 +37,7 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 | S2 | Wiedergabe end-to-end | ✅ | Handgeschriebenes JSON steuert die echte Maus |
 | S3 | Aufnahme end-to-end | ✅ | Aufnehmen → speichern → abspielen ergibt dasselbe Ergebnis |
 | S4 | Ablage & Oberfläche | ✅ | Makros im Baum verwalten und per Knopf starten |
-| S5 | Steuerung & Not-Aus | 🟡 | `Pause` stoppt jederzeit, ohne hängende Tasten |
+| S5 | Steuerung & Not-Aus | ✅ | `Pause` stoppt jederzeit, ohne hängende Tasten |
 | S6 | Schritt-Editor | ⬜ | Aufnahme in der UI nachbearbeiten und speichern |
 | S7 | Klick-Screenshots | ⬜ | Schrittliste zeigt, worauf geklickt wurde |
 | S8 | Zeitplan & Autostart | ⬜ | Makro startet zur geplanten Zeit mit Vorwarnung |
@@ -178,10 +178,10 @@ Kopfdaten + Schrittliste richtig befüllt.
 Speichern-Dialog, Wiedergabe über den Wiedergabe-Knopf, Tray-Icon-Verhalten, Dunkles-Thema-
 Umschalten, Umbenennen/Verschieben per Rechtsklick im Baum.
 
-## S5 · Steuerung & Not-Aus 🟡
+## S5 · Steuerung & Not-Aus ✅
 
-Implementiert und lint-frei, `mvn test` grün. Wartet auf manuelle Abnahme (Xorg/Windows) —
-siehe „Manuelle Abnahme" unten, Punkte 8, 11–15.
+Implementiert, lint-frei, `mvn test` grün, vom Nutzer manuell in einer Xorg-Sitzung
+abgenommen (2026-09-04) — siehe „Manuelle Abnahme" unten, Punkte 8, 11–15.
 
 - [x] Globale Hotkeys `Strg+Alt+R` / `Strg+Alt+P` / `Pause` — `org.repeato.control.HotkeyDispatcher`,
   fest verdrahtet in `Main`; Konfigurierbarkeit über `settings.json` bleibt S9
@@ -266,14 +266,14 @@ Auf der Entwicklungsmaschine (Wayland) nicht prüfbar. Quelle: `docs/plan.md` §
 | 5 | `Strg+C` landet als `HOTKEY`, nicht als vier Einzelereignisse | S3 | ✅ |
 | 6 | Umlaute und Sonderzeichen (`ä ß @ €`) werden korrekt wiedergegeben | S2 | ✅ |
 | 7 | Gedrückt gehaltene Taste (`KEY_DOWN`/`KEY_UP`) | S3 | ✅ |
-| 8 | Stopp-Hotkey landet **nicht** in der Aufnahme | S5 | ⬜ |
+| 8 | Stopp-Hotkey landet **nicht** in der Aufnahme | S5 | ✅ |
 | 9 | Wiedergabe auf dem zweiten Monitor trifft | S2 | ✅ |
 | 10 | Wiedergabe nach Auflösungswechsel trifft (`SCREEN_RELATIVE`) | S2 | ✅ |
-| 11 | Not-Aus mitten im Drag → keine hängende Maustaste | S5 | ⬜ |
-| 12 | Not-Aus bei gedrücktem `Strg` → keine hängende Modifier-Taste | S5 | ⬜ |
-| 13 | Not-Aus während langer `WAIT`-Aktion greift sofort | S5 | ⬜ |
-| 14 | Endloswiedergabe lässt sich mit `Pause` beenden | S5 | ⬜ |
-| 15 | Geschwindigkeit 0,25× und 5× verhalten sich plausibel | S5 | ⬜ |
+| 11 | Not-Aus mitten im Drag → keine hängende Maustaste | S5 | ✅ |
+| 12 | Not-Aus bei gedrücktem `Strg` → keine hängende Modifier-Taste | S5 | ✅ |
+| 13 | Not-Aus während langer `WAIT`-Aktion greift sofort | S5 | ✅ |
+| 14 | Endloswiedergabe lässt sich mit `Pause` beenden | S5 | ✅ |
+| 15 | Geschwindigkeit 0,25× und 5× verhalten sich plausibel | S5 | ✅ |
 | 16 | Klick-Screenshots zeigen den Zustand **vor** dem Klick | S7 | ⬜ |
 | 17 | Geplanter Start zeigt Vorwarnfenster und lässt sich abbrechen | S8 | ⬜ |
 | 18 | Makro läuft nach Löschen des `.thumbs`-Ordners weiter | S7 | ⬜ |
