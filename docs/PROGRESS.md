@@ -15,12 +15,12 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 
 | | |
 |---|---|
-| **Aktiver Slice** | S6 · Schritt-Editor |
-| **Zuletzt abgeschlossen** | S5 · Steuerung & Not-Aus (vom Nutzer manuell in der Xorg-Sitzung abgenommen, 2026-09-04) |
-| **Nächster Schritt** | S6: Schritt-Editor |
+| **Aktiver Slice** | S7 · Klick-Screenshots |
+| **Zuletzt abgeschlossen** | S6 · Schritt-Editor (vom Nutzer manuell abgenommen, 2026-09-04) |
+| **Nächster Schritt** | S7: Klick-Screenshots |
 | **Blockiert durch** | — |
 
-**Gesamt:** 5 von 10 Slices abgeschlossen.
+**Gesamt:** 6 von 10 Slices abgeschlossen.
 
 ---
 
@@ -38,7 +38,7 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 | S3 | Aufnahme end-to-end | ✅ | Aufnehmen → speichern → abspielen ergibt dasselbe Ergebnis |
 | S4 | Ablage & Oberfläche | ✅ | Makros im Baum verwalten und per Knopf starten |
 | S5 | Steuerung & Not-Aus | ✅ | `Pause` stoppt jederzeit, ohne hängende Tasten |
-| S6 | Schritt-Editor | ⬜ | Aufnahme in der UI nachbearbeiten und speichern |
+| S6 | Schritt-Editor | ✅ | Aufnahme in der UI nachbearbeiten und speichern |
 | S7 | Klick-Screenshots | ⬜ | Schrittliste zeigt, worauf geklickt wurde |
 | S8 | Zeitplan & Autostart | ⬜ | Makro startet zur geplanten Zeit mit Vorwarnung |
 | S9 | Einstellungen, Logging, Abnahme | ⬜ | Manuelle Abnahmeliste vollständig durch |
@@ -211,14 +211,35 @@ Hotkey-Erkennung und einen optional laufenden `Recorder` auffächert. Neues Pake
 `org.repeato.control` (`EchoSuppressor`, `EchoSuppressingInputSink`, `HotkeyDispatcher`,
 `ControlCenter`), vollständig ohne Bildschirm testbar.
 
-## S6 · Schritt-Editor ⬜
+## S6 · Schritt-Editor ✅
 
-- [ ] Schrittliste mit allen Feldern
-- [ ] Schritt löschen
-- [ ] Wartezeit, Text und Koordinaten bearbeiten
-- [ ] Verschieben per Hoch/Runter
-- [ ] Explizites Speichern, Sternchen bei ungespeicherten Änderungen
-- [ ] Warnung bei extern geänderter Datei
+Implementiert, lint-frei, `mvn test` grün (TDD für die Modell-Mutationen). Vom Nutzer
+manuell abgenommen (2026-09-04).
+
+- [x] Schrittliste mit allen Feldern — bestehende `ActionTableModel`-Spalten (`#`, Typ,
+  Delay, Details), jetzt mutable statt read-only
+- [x] Schritt löschen — `ActionTableModel.delete`, „Löschen"-Knopf in neuer
+  Editor-Werkzeugleiste unter der Schrittliste
+- [x] Wartezeit, Text und Koordinaten bearbeiten — neuer `ActionEditDialog`:
+  Delay immer editierbar, `TYPE_TEXT` zusätzlich mit Textfeld, `CLICK`/`MOUSE_DOWN`/
+  `MOUSE_UP` (gemeinsame Basis `PointerAction`) zusätzlich mit X/Y. Aufruf über
+  „Bearbeiten…"-Knopf oder Doppelklick auf eine Zeile.
+- [x] Verschieben per Hoch/Runter — `ActionTableModel.moveUp`/`moveDown`, „▲"/„▼"-Knöpfe,
+  an den Rändern deaktiviert
+- [x] Explizites Speichern, Sternchen bei ungespeicherten Änderungen — „Speichern"-Knopf
+  baut eine Kopie des `Macro` mit `ActionTableModel.snapshot()` und nutzt die bereits aus
+  S4 vorhandene `saveCurrent(Macro)`; `MainFrame.updateTitle()` hängt „ *" an den
+  Fenstertitel, solange `dirty == true`
+- [x] Warnung bei extern geänderter Datei — bereits vorhandene `ExternalChangeException`-
+  Behandlung in `saveCurrent`, jetzt erstmals verdrahtet
+- [x] Zusätzlich (nicht explizit in §14, aber zum Schutz vor Datenverlust nötig): Wechsel im
+  Makrobaum bei ungespeicherten Änderungen fragt nach, ob verworfen werden soll
+
+**Scope-Entscheidung (mit Nutzer geklärt, 2026-09-04):** Koordinaten-Bearbeitung gilt nur
+für Punkt-Aktionen mit einfachem `x`/`y` (`CLICK`, `MOUSE_DOWN`, `MOUSE_UP`). `DRAG`/`MOVE`
+tragen einen verdichteten `path[]` aus der Douglas-Peucker-Vereinfachung — den nur über
+UI-Endpunkte zu ändern würde einen inkonsistenten Pfad erzeugen. Dort bleibt nur `delay`
+editierbar; der Pfad ist bei Bedarf von Hand im JSON änderbar.
 
 Nicht enthalten (bewusst, `docs/plan.md` §19): Drag-and-drop, Mehrfachauswahl,
 Undo/Redo, Suchen/Ersetzen.
@@ -278,6 +299,9 @@ Auf der Entwicklungsmaschine (Wayland) nicht prüfbar. Quelle: `docs/plan.md` §
 | 17 | Geplanter Start zeigt Vorwarnfenster und lässt sich abbrechen | S8 | ⬜ |
 | 18 | Makro läuft nach Löschen des `.thumbs`-Ordners weiter | S7 | ⬜ |
 | 19 | Autostart-Häkchen legt den Eintrag an und entfernt ihn wieder | S8 | ⬜ |
+| 20 | Schritt bearbeiten (Delay, Text, X/Y je nach Typ), löschen, per Hoch/Runter verschieben — Schrittliste aktualisiert sich sofort | S6 | ✅ |
+| 21 | Sternchen im Titel erscheint bei Änderung, verschwindet nach „Speichern" | S6 | ✅ |
+| 22 | Makrowechsel im Baum bei ungespeicherten Änderungen fragt nach, Datei parallel im Texteditor geändert löst beim Speichern die Konfliktwarnung aus | S6 | ✅ |
 
 ---
 

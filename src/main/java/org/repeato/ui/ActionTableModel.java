@@ -12,22 +12,65 @@ import org.repeato.model.action.ScrollAction;
 import org.repeato.model.action.TypeTextAction;
 
 import javax.swing.table.AbstractTableModel;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Read-only Schrittliste rechts (`docs/plan.md` §14) — Bearbeiten kommt erst mit dem
- * Schritt-Editor in S6. Reine Anzeigeumformung, trifft keine Entscheidung.
+ * Schrittliste rechts (`docs/plan.md` §14). Hält die Aktionsliste veränderlich, damit der
+ * Schritt-Editor (S6) löschen, verschieben und (über {@link #getAction(int)} in-place)
+ * bearbeiten kann — Speichern bleibt trotzdem explizit über {@link #snapshot()}, kein
+ * Autosave.
  */
 public class ActionTableModel extends AbstractTableModel {
 
     private static final String[] COLUMNS = {"#", "Typ", "Delay (ms)", "Details"};
     private static final int DETAILS_MAX_LENGTH = 40;
 
-    private List<Action> actions = List.of();
+    private List<Action> actions = new ArrayList<>();
 
     public void setActions(List<Action> actions) {
-        this.actions = actions;
+        this.actions = new ArrayList<>(actions);
         fireTableDataChanged();
+    }
+
+    public Action getAction(int row) {
+        return actions.get(row);
+    }
+
+    public void delete(int row) {
+        actions.remove(row);
+        fireTableRowsDeleted(row, row);
+    }
+
+    public void moveUp(int row) {
+        if (row <= 0) {
+            return;
+        }
+        swap(row, row - 1);
+    }
+
+    public void moveDown(int row) {
+        if (row >= actions.size() - 1) {
+            return;
+        }
+        swap(row, row + 1);
+    }
+
+    private void swap(int rowA, int rowB) {
+        Action a = actions.get(rowA);
+        actions.set(rowA, actions.get(rowB));
+        actions.set(rowB, a);
+        fireTableRowsUpdated(Math.min(rowA, rowB), Math.max(rowA, rowB));
+    }
+
+    /** Nach dem Bearbeiten-Dialog aufrufen — der Dialog mutiert die {@link Action} in-place. */
+    public void fireRowChanged(int row) {
+        fireTableRowsUpdated(row, row);
+    }
+
+    /** Unabhängige Kopie der aktuellen Liste, zum Bau des zu speichernden {@code Macro}. */
+    public List<Action> snapshot() {
+        return new ArrayList<>(actions);
     }
 
     @Override

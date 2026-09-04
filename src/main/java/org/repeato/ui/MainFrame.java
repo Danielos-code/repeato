@@ -49,11 +49,13 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.JToolBar;
 import javax.swing.JTree;
+import javax.swing.ListSelectionModel;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import javax.swing.UIManager;
 import javax.swing.WindowConstants;
+import javax.swing.event.ListSelectionListener;
 import javax.swing.tree.DefaultTreeCellRenderer;
 import javax.swing.tree.TreePath;
 import javax.swing.tree.TreeSelectionModel;
@@ -72,10 +74,10 @@ import java.time.OffsetDateTime;
 import java.util.List;
 
 /**
- * Hauptfenster (`docs/plan.md` §14): Ordnerbaum links, Schrittliste rechts (nur Anzeige —
- * der bearbeitbare Schritt-Editor kommt erst mit S6), Werkzeugleiste oben, Statuszeile
- * unten. Verdrahtet die bereits vorhandenen Kerne aus S2/S3/S5 (Player, Recorder, Compactor,
- * {@code ControlCenter}) gegen die produktiven Backends (Robot, JNativeHook).
+ * Hauptfenster (`docs/plan.md` §14): Ordnerbaum links, Schrittliste mit Schritt-Editor
+ * rechts, Werkzeugleiste oben, Statuszeile unten. Verdrahtet die bereits vorhandenen Kerne
+ * aus S2/S3/S5 (Player, Recorder, Compactor, {@code ControlCenter}) gegen die produktiven
+ * Backends (Robot, JNativeHook).
  *
  * <p>Der globale Hook wird genau einmal für die Lebensdauer der App registriert
  * ({@link #installGlobalHook()}) — nicht mehr pro Aufnahme wie vor S5 — weil die drei
@@ -97,6 +99,7 @@ public class MainFrame extends JFrame {
     private final MacroTreeModel treeModel = new MacroTreeModel(List.of());
     private final ActionTableModel actionTableModel = new ActionTableModel();
     private final JTree tree = new JTree(treeModel);
+    private final JTable actionTable = new JTable(actionTableModel);
     private final JLabel headerLabel = new JLabel(" ");
     private final JLabel statusLabel = new JLabel("Bereit");
     private final JButton recordButton = new JButton("● Aufnahme");
@@ -107,9 +110,16 @@ public class MainFrame extends JFrame {
     private final JSpinner speedSpinner = new JSpinner(new SpinnerNumberModel(1.0, 0.25, 5.0, 0.25));
     private final JSpinner repeatSpinner = new JSpinner(new SpinnerNumberModel(1, 1, 999, 1));
     private final JCheckBox infiniteCheckBox = new JCheckBox("Endlos");
+    private final JButton editStepButton = new JButton("Bearbeiten…");
+    private final JButton deleteStepButton = new JButton("Löschen");
+    private final JButton moveStepUpButton = new JButton("▲");
+    private final JButton moveStepDownButton = new JButton("▼");
+    private final JButton saveStepsButton = new JButton("Speichern");
 
     private LoadedMacro currentLoaded;
     private TrayIconController tray;
+    private boolean dirty;
+    private boolean suppressTreeSelection;
 
     private Recorder recorder;
     private boolean recording;
@@ -233,13 +243,62 @@ public class MainFrame extends JFrame {
         JPanel rightPanel = new JPanel(new BorderLayout());
         headerLabel.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
         rightPanel.add(headerLabel, BorderLayout.NORTH);
-        JTable table = new JTable(actionTableModel);
-        table.setFillsViewportHeight(true);
-        rightPanel.add(new JScrollPane(table), BorderLayout.CENTER);
+        actionTable.setFillsViewportHeight(true);
+        actionTable.getSelectionModel().setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        actionTable.getSelectionModel().addListSelectionListener(updateStepButtonsListener());
+        actionTable.addMouseListener(editStepOnDoubleClickListener());
+        rightPanel.add(new JScrollPane(actionTable), BorderLayout.CENTER);
+        rightPanel.add(buildStepEditorToolBar(), BorderLayout.SOUTH);
 
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, treeScroll, rightPanel);
         split.setDividerLocation(220);
         return split;
+    }
+
+    private JToolBar buildStepEditorToolBar() {
+        JToolBar toolBar = new JToolBar();
+        toolBar.setFloatable(false);
+        editStepButton.addActionListener(e -> editSelectedStep());
+        deleteStepButton.addActionListener(e -> deleteSelectedStep());
+        moveStepUpButton.addActionListener(e -> moveSelectedStep(-1));
+        moveStepDownButton.addActionListener(e -> moveSelectedStep(1));
+        saveStepsButton.addActionListener(e -> saveSteps());
+        toolBar.add(editStepButton);
+        toolBar.add(deleteStepButton);
+        toolBar.add(moveStepUpButton);
+        toolBar.add(moveStepDownButton);
+        toolBar.addSeparator();
+        toolBar.add(saveStepsButton);
+        updateStepButtons();
+        return toolBar;
+    }
+
+    private ListSelectionListener updateStepButtonsListener() {
+        return e -> {
+            if (!e.getValueIsAdjusting()) {
+                updateStepButtons();
+            }
+        };
+    }
+
+    private MouseAdapter editStepOnDoubleClickListener() {
+        return new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() == 2 && actionTable.getSelectedRow() >= 0) {
+                    editSelectedStep();
+                }
+            }
+        };
+    }
+
+    private void updateStepButtons() {
+        int row = actionTable.getSelectedRow();
+        boolean hasSelection = row >= 0;
+        editStepButton.setEnabled(hasSelection);
+        deleteStepButton.setEnabled(hasSelection);
+        moveStepUpButton.setEnabled(hasSelection && row > 0);
+        moveStepDownButton.setEnabled(hasSelection && row < actionTableModel.getRowCount() - 1);
     }
 
     private DefaultTreeCellRenderer macroTreeCellRenderer() {
@@ -348,9 +407,17 @@ public class MainFrame extends JFrame {
     }
 
     private void onTreeSelectionChanged() {
+        if (suppressTreeSelection) {
+            return;
+        }
         Object selected = tree.getLastSelectedPathComponent();
         if (!(selected instanceof TreeEntry.MacroEntry entry)) {
             playButton.setEnabled(false);
+            return;
+        }
+        if (dirty && !confirmDiscardChanges()) {
+            // Auswahl auf das bisherige Makro zurücksetzen, ohne erneut diesen Listener auszulösen
+            selectMacroSilently(currentLoaded != null ? currentLoaded.relativePath() : null);
             return;
         }
         try {
@@ -359,10 +426,98 @@ public class MainFrame extends JFrame {
             headerLabel.setText(headerText(macro));
             actionTableModel.setActions(macro.actions);
             playButton.setEnabled(true);
+            setDirty(false);
             setStatus("Geladen: " + entry.name());
         } catch (IOException e) {
             setStatus("Makro konnte nicht geladen werden: " + e.getMessage());
         }
+    }
+
+    /** Fragt nach, wenn ungespeicherte Änderungen durch den Makrowechsel verworfen würden (§14). */
+    private boolean confirmDiscardChanges() {
+        int choice = JOptionPane.showConfirmDialog(this,
+                "Ungespeicherte Änderungen verwerfen?", "Ungespeicherte Änderungen",
+                JOptionPane.YES_NO_OPTION);
+        return choice == JOptionPane.YES_OPTION;
+    }
+
+    private void selectMacroSilently(Path relativePath) {
+        suppressTreeSelection = true;
+        try {
+            if (relativePath != null) {
+                selectMacro(relativePath);
+            } else {
+                tree.clearSelection();
+            }
+        } finally {
+            suppressTreeSelection = false;
+        }
+    }
+
+    // --- Schritt-Editor (S6) --------------------------------------------------------------
+
+    private void editSelectedStep() {
+        int row = actionTable.getSelectedRow();
+        if (row < 0) {
+            return;
+        }
+        Action action = actionTableModel.getAction(row);
+        if (ActionEditDialog.edit(this, action)) {
+            actionTableModel.fireRowChanged(row);
+            setDirty(true);
+        }
+    }
+
+    private void deleteSelectedStep() {
+        int row = actionTable.getSelectedRow();
+        if (row < 0) {
+            return;
+        }
+        actionTableModel.delete(row);
+        setDirty(true);
+        updateStepButtons();
+    }
+
+    private void moveSelectedStep(int direction) {
+        int row = actionTable.getSelectedRow();
+        if (row < 0) {
+            return;
+        }
+        if (direction < 0) {
+            actionTableModel.moveUp(row);
+            row = Math.max(0, row - 1);
+        } else {
+            actionTableModel.moveDown(row);
+            row = Math.min(actionTableModel.getRowCount() - 1, row + 1);
+        }
+        actionTable.getSelectionModel().setSelectionInterval(row, row);
+        setDirty(true);
+    }
+
+    private void saveSteps() {
+        if (currentLoaded == null) {
+            return;
+        }
+        Macro edited = currentLoaded.macro().copy();
+        edited.actions = actionTableModel.snapshot();
+
+        if (saveCurrent(edited)) {
+            setDirty(false);
+        }
+    }
+
+    private void setDirty(boolean dirty) {
+        this.dirty = dirty;
+        updateTitle();
+    }
+
+    private void updateTitle() {
+        if (currentLoaded == null) {
+            setTitle("Repeato");
+            return;
+        }
+        String name = currentLoaded.relativePath().getFileName().toString();
+        setTitle("Repeato — " + name + (dirty ? " *" : ""));
     }
 
     private String headerText(Macro macro) {
@@ -582,29 +737,37 @@ public class MainFrame extends JFrame {
 
     // --- Speichern mit Konflikterkennung --------------------------------------------------
 
-    /** Für den Schritt-Editor (S6) vorgesehen — hier schon gegen externe Änderungen abgesichert. */
-    void saveCurrent(Macro editedMacro) {
+    /**
+     * Speichert mit Konflikterkennung gegen externe Änderungen (§14) — von {@link #saveSteps()}
+     * genutzt. Liefert {@code true}, wenn die Datei tatsächlich geschrieben wurde.
+     */
+    private boolean saveCurrent(Macro editedMacro) {
         if (currentLoaded == null) {
-            return;
+            return false;
         }
         try {
             currentLoaded = store.save(new LoadedMacro(currentLoaded.relativePath(), editedMacro, currentLoaded.lastModified()));
             setStatus("Gespeichert: " + currentLoaded.relativePath());
+            return true;
         } catch (ExternalChangeException e) {
             int choice = JOptionPane.showConfirmDialog(this,
                     "Datei wurde extern geändert. Überschreiben?", "Externe Änderung",
                     JOptionPane.YES_NO_OPTION);
-            if (choice == JOptionPane.YES_OPTION) {
-                try {
-                    LoadedMacro reloaded = store.load(currentLoaded.relativePath());
-                    currentLoaded = store.save(new LoadedMacro(reloaded.relativePath(), editedMacro, reloaded.lastModified()));
-                    setStatus("Überschrieben: " + currentLoaded.relativePath());
-                } catch (IOException ex) {
-                    setStatus("Speichern fehlgeschlagen: ", ex);
-                }
+            if (choice != JOptionPane.YES_OPTION) {
+                return false;
+            }
+            try {
+                LoadedMacro reloaded = store.load(currentLoaded.relativePath());
+                currentLoaded = store.save(new LoadedMacro(reloaded.relativePath(), editedMacro, reloaded.lastModified()));
+                setStatus("Überschrieben: " + currentLoaded.relativePath());
+                return true;
+            } catch (IOException ex) {
+                setStatus("Speichern fehlgeschlagen: ", ex);
+                return false;
             }
         } catch (IOException e) {
             setStatus("Speichern fehlgeschlagen: ", e);
+            return false;
         }
     }
 

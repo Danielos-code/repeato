@@ -2,6 +2,7 @@ package org.repeato.ui;
 
 import org.junit.jupiter.api.Test;
 import org.repeato.model.MouseButton;
+import org.repeato.model.action.Action;
 import org.repeato.model.action.ClickAction;
 import org.repeato.model.action.HotkeyAction;
 import org.repeato.model.action.TypeTextAction;
@@ -10,6 +11,8 @@ import org.repeato.model.action.WaitAction;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ActionTableModelTest {
@@ -74,5 +77,78 @@ class ActionTableModelTest {
         assertEquals(1, model.getRowCount());
         model.setActions(List.of());
         assertEquals(0, model.getRowCount());
+    }
+
+    @Test
+    void deleteEntferntDieRichtigeZeile() {
+        WaitAction erste = new WaitAction();
+        WaitAction zweite = new WaitAction();
+        zweite.delay = 999;
+        model.setActions(List.of(erste, zweite));
+
+        model.delete(0);
+
+        assertEquals(1, model.getRowCount());
+        assertSame(zweite, model.getAction(0));
+    }
+
+    @Test
+    void moveUpTauschtMitVorheriger() {
+        WaitAction erste = new WaitAction();
+        WaitAction zweite = new WaitAction();
+        model.setActions(List.of(erste, zweite));
+
+        model.moveUp(1);
+
+        assertSame(zweite, model.getAction(0));
+        assertSame(erste, model.getAction(1));
+    }
+
+    @Test
+    void moveUpAnErsterZeileIstNoOp() {
+        WaitAction erste = new WaitAction();
+        WaitAction zweite = new WaitAction();
+        model.setActions(List.of(erste, zweite));
+
+        model.moveUp(0);
+
+        assertSame(erste, model.getAction(0));
+        assertSame(zweite, model.getAction(1));
+    }
+
+    @Test
+    void moveDownTauschtMitNaechster() {
+        WaitAction erste = new WaitAction();
+        WaitAction zweite = new WaitAction();
+        model.setActions(List.of(erste, zweite));
+
+        model.moveDown(0);
+
+        assertSame(zweite, model.getAction(0));
+        assertSame(erste, model.getAction(1));
+    }
+
+    @Test
+    void moveDownAnLetzterZeileIstNoOp() {
+        WaitAction erste = new WaitAction();
+        WaitAction zweite = new WaitAction();
+        model.setActions(List.of(erste, zweite));
+
+        model.moveDown(1);
+
+        assertSame(erste, model.getAction(0));
+        assertSame(zweite, model.getAction(1));
+    }
+
+    @Test
+    void snapshotLiefertUnabhaengigeKopie() {
+        WaitAction wait = new WaitAction();
+        model.setActions(List.of(wait));
+
+        List<Action> snapshot = model.snapshot();
+        snapshot.clear();
+
+        assertNotSame(snapshot, model.snapshot());
+        assertEquals(1, model.getRowCount());
     }
 }
