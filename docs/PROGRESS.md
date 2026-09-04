@@ -15,12 +15,12 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 
 | | |
 |---|---|
-| **Aktiver Slice** | S5 · Steuerung & Not-Aus |
+| **Aktiver Slice** | S5 · Steuerung & Not-Aus (implementiert, wartet auf manuelle Abnahme) |
 | **Zuletzt abgeschlossen** | S4 · Ablage & Oberfläche (vom Nutzer manuell abgenommen, 2026-09-03) |
-| **Nächster Schritt** | S5: globale Hotkeys, Echo-/Selbstfilterung, Geschwindigkeit, Wiederholungen, Pause/Fortsetzen, Not-Aus mit Cleanup, Countdown |
-| **Blockiert durch** | — |
+| **Nächster Schritt** | S5 manuell auf Xorg/Windows abnehmen (Abnahmepunkte 8, 11–15), danach S6: Schritt-Editor |
+| **Blockiert durch** | Manuelle Abnahme S5 (Wayland-Entwicklungsmaschine kann Hotkeys/Not-Aus nicht verifizieren) |
 
-**Gesamt:** 4 von 10 Slices abgeschlossen.
+**Gesamt:** 4 von 10 Slices abgeschlossen, S5 code-komplett.
 
 ---
 
@@ -37,7 +37,7 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 | S2 | Wiedergabe end-to-end | ✅ | Handgeschriebenes JSON steuert die echte Maus |
 | S3 | Aufnahme end-to-end | ✅ | Aufnehmen → speichern → abspielen ergibt dasselbe Ergebnis |
 | S4 | Ablage & Oberfläche | ✅ | Makros im Baum verwalten und per Knopf starten |
-| S5 | Steuerung & Not-Aus | ⬜ | `Pause` stoppt jederzeit, ohne hängende Tasten |
+| S5 | Steuerung & Not-Aus | 🟡 | `Pause` stoppt jederzeit, ohne hängende Tasten |
 | S6 | Schritt-Editor | ⬜ | Aufnahme in der UI nachbearbeiten und speichern |
 | S7 | Klick-Screenshots | ⬜ | Schrittliste zeigt, worauf geklickt wurde |
 | S8 | Zeitplan & Autostart | ⬜ | Makro startet zur geplanten Zeit mit Vorwarnung |
@@ -178,18 +178,38 @@ Kopfdaten + Schrittliste richtig befüllt.
 Speichern-Dialog, Wiedergabe über den Wiedergabe-Knopf, Tray-Icon-Verhalten, Dunkles-Thema-
 Umschalten, Umbenennen/Verschieben per Rechtsklick im Baum.
 
-## S5 · Steuerung & Not-Aus ⬜
+## S5 · Steuerung & Not-Aus 🟡
 
-- [ ] Globale Hotkeys `Strg+Alt+R` / `Strg+Alt+P` / `Pause`, konfigurierbar
-- [ ] **Echo-Unterdrückung** zwischen Player und Hook
-- [ ] **Selbstfilterung** der eigenen Steuertasten inkl. `KEY_UP`
-- [ ] Aufnahme und Wiedergabe gegenseitig gesperrt
-- [ ] Not-Aus: `volatile` Flag + `interrupt()` aus laufendem `sleep`
-- [ ] Geschwindigkeitsfaktor inkl. Untergrenze 5 ms
-- [ ] Wiederholungen fest/endlos, Pause dazwischen (Standard 500 ms)
-- [ ] Pausieren und Fortsetzen
-- [ ] Delay-Kappung
-- [ ] Countdown 3-2-1 vor Aufnahme und manueller Wiedergabe
+Implementiert und lint-frei, `mvn test` grün. Wartet auf manuelle Abnahme (Xorg/Windows) —
+siehe „Manuelle Abnahme" unten, Punkte 8, 11–15.
+
+- [x] Globale Hotkeys `Strg+Alt+R` / `Strg+Alt+P` / `Pause` — `org.repeato.control.HotkeyDispatcher`,
+  fest verdrahtet in `Main`; Konfigurierbarkeit über `settings.json` bleibt S9
+- [x] **Echo-Unterdrückung** zwischen Player und Hook — `EchoSuppressor` +
+  `EchoSuppressingInputSink` (Dekorator um `RobotInputSink`, `Player` selbst unverändert)
+- [x] **Selbstfilterung** der eigenen Steuertasten inkl. `KEY_UP` — `ControlCenter` entfernt
+  rückwirkend die bereits durchgereichten Chord-Tasten aus dem `Recorder`
+  (`Recorder.removeKeyDownEvents`) und unterdrückt die folgenden Loslass-Ereignisse; bewusst
+  kein proaktives Buffering (Begründung in `HotkeyDispatcher`-Klassendoc — hätte die
+  Aufnahme-Reihenfolge bei „Taste halten und klicken" verfälscht)
+- [x] Aufnahme und Wiedergabe gegenseitig gesperrt — `MainFrame`: `recording`/`playing`-Flags,
+  beide Richtungen sowohl über Knöpfe als auch über Hotkeys geprüft
+- [x] Not-Aus: `volatile` Flag + `interrupt()` aus laufendem `sleep`, wirkt jetzt zusätzlich
+  aus einer laufenden Pause (`Player.pauseLock.notifyAll()`)
+- [x] Geschwindigkeitsfaktor inkl. Untergrenze 5 ms — `Player.scaledWait`
+- [x] Wiederholungen fest/endlos, Pause dazwischen (Standard 500 ms) — äußere Schleife in `Player.play`
+- [x] Pausieren und Fortsetzen — `Player.requestPause/requestResume`, Wirkung zwischen Aktionen
+- [x] Delay-Kappung — `PlaybackOptions.delayCapMs`, vor der Geschwindigkeitsskalierung angewendet
+- [x] Countdown 3-2-1 vor Aufnahme und manueller Wiedergabe — `ui.CountdownRunner`, über
+  Stop-Knopf abbrechbar
+
+**Architektur-Notiz:** der globale JNativeHook wird jetzt einmalig für die App-Lebensdauer
+registriert (`MainFrame.installGlobalHook()`, aufgerufen aus `Main`), nicht mehr pro
+Aufnahme — sonst könnten die Hotkeys außerhalb einer Aufnahme nicht reagieren. Der einzige
+je übergebene Listener ist `org.repeato.control.ControlCenter`, der an Echo-Unterdrückung,
+Hotkey-Erkennung und einen optional laufenden `Recorder` auffächert. Neues Paket
+`org.repeato.control` (`EchoSuppressor`, `EchoSuppressingInputSink`, `HotkeyDispatcher`,
+`ControlCenter`), vollständig ohne Bildschirm testbar.
 
 ## S6 · Schritt-Editor ⬜
 

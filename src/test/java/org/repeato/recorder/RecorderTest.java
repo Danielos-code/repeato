@@ -5,6 +5,7 @@ import org.repeato.model.KeyLocation;
 import org.repeato.model.MouseButton;
 
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -87,5 +88,40 @@ class RecorderTest {
         recorder.reset();
 
         assertEquals(List.of(), recorder.events());
+    }
+
+    /**
+     * Selbstfilterung der eigenen Steuertasten (`docs/plan.md` §8, `CLAUDE.md`
+     * Korrektheitsfalle): der Hotkey feuert erst beim letzten Tastendruck des Chords, die
+     * vorherigen Tasten wurden bis dahin schon ganz normal aufgezeichnet — der Aufrufer
+     * (`ControlCenter`) muss sie rückwirkend entfernen können, ohne dazwischenliegende,
+     * unbeteiligte Ereignisse anzutasten.
+     */
+    @Test
+    void entferntRueckwirkendDieLetztenTastendruckeDerAngegebenenTasten() {
+        clock.set(0);
+        recorder.onKeyDown("CTRL", KeyLocation.STANDARD);
+        clock.advance(1);
+        recorder.onMouseMove(1, 1);
+        clock.advance(1);
+        recorder.onKeyDown("ALT", KeyLocation.STANDARD);
+        clock.advance(1);
+        recorder.onKeyDown("R", KeyLocation.STANDARD);
+
+        recorder.removeKeyDownEvents(Set.of("CTRL", "ALT", "R"));
+
+        assertEquals(List.of(new RawEvent.MouseMoveEvent(1, 1, 1)), recorder.events());
+    }
+
+    @Test
+    void entferntNurDieAngegebenenTastenUndLaesstAndereUnberuehrt() {
+        clock.set(0);
+        recorder.onKeyDown("CTRL", KeyLocation.STANDARD);
+        clock.advance(1);
+        recorder.onKeyDown("A", KeyLocation.STANDARD);
+
+        recorder.removeKeyDownEvents(Set.of("CTRL"));
+
+        assertEquals(List.of(new RawEvent.KeyDownEvent(1, "A", KeyLocation.STANDARD)), recorder.events());
     }
 }

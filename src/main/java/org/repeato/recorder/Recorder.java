@@ -4,7 +4,10 @@ import org.repeato.model.KeyLocation;
 import org.repeato.model.MouseButton;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.ListIterator;
+import java.util.Set;
 
 /**
  * Sammelt rohe Eingabeereignisse ein (`docs/plan.md` §8) — der Callback bleibt dumm und
@@ -37,6 +40,24 @@ public final class Recorder implements InputSource.Listener {
 
     public List<RawEvent> events() {
         return List.copyOf(events);
+    }
+
+    /**
+     * Entfernt rückwirkend die letzten {@code KeyDownEvent}s der angegebenen Tasten —
+     * Selbstfilterung der eigenen Steuertasten (`docs/plan.md` §8): der Hotkey-Chord feuert
+     * erst beim letzten Tastendruck, die vorherigen Tasten des Chords wurden bis dahin schon
+     * normal aufgezeichnet. Sucht rückwärts und entfernt gezielt, ohne dazwischenliegende,
+     * unbeteiligte Ereignisse anzutasten.
+     */
+    public void removeKeyDownEvents(Set<String> keys) {
+        Set<String> remaining = new HashSet<>(keys);
+        ListIterator<RawEvent> it = events.listIterator(events.size());
+        while (it.hasPrevious() && !remaining.isEmpty()) {
+            RawEvent e = it.previous();
+            if (e instanceof RawEvent.KeyDownEvent kd && remaining.remove(kd.key())) {
+                it.remove();
+            }
+        }
     }
 
     @Override

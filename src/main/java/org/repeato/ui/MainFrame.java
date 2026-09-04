@@ -5,6 +5,11 @@ import com.formdev.flatlaf.FlatLightLaf;
 import org.repeato.backend.AwtScreens;
 import org.repeato.backend.jnativehook.JNativeHookInputSource;
 import org.repeato.backend.robot.RobotInputSink;
+import org.repeato.control.ControlAction;
+import org.repeato.control.ControlCenter;
+import org.repeato.control.EchoSuppressingInputSink;
+import org.repeato.control.EchoSuppressor;
+import org.repeato.control.HotkeyDispatcher;
 import org.repeato.io.MacroCodec;
 import org.repeato.model.CoordinateMode;
 import org.repeato.model.Macro;
@@ -38,11 +43,13 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
+import javax.swing.JSpinner;
 import javax.swing.JSplitPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.JToolBar;
 import javax.swing.JTree;
+import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import javax.swing.UIManager;
@@ -67,15 +74,25 @@ import java.util.List;
 /**
  * Hauptfenster (`docs/plan.md` §14): Ordnerbaum links, Schrittliste rechts (nur Anzeige —
  * der bearbeitbare Schritt-Editor kommt erst mit S6), Werkzeugleiste oben, Statuszeile
- * unten. Verdrahtet die bereits vorhandenen Kerne aus S2/S3 (Player, Recorder, Compactor)
- * gegen die produktiven Backends (Robot, JNativeHook) — Geschwindigkeit, Wiederholungen,
- * globale Hotkeys und Not-Aus-Cleanup während des Sleepens kommen erst mit S5 oben drauf.
+ * unten. Verdrahtet die bereits vorhandenen Kerne aus S2/S3/S5 (Player, Recorder, Compactor,
+ * {@code ControlCenter}) gegen die produktiven Backends (Robot, JNativeHook).
+ *
+ * <p>Der globale Hook wird genau einmal für die Lebensdauer der App registriert
+ * ({@link #installGlobalHook()}) — nicht mehr pro Aufnahme wie vor S5 — weil die drei
+ * globalen Hotkeys auch außerhalb einer Aufnahme reagieren müssen (`docs/plan.md` §10). Der
+ * einzige je übergebene Listener ist der von {@link Main} gebaute {@code ControlCenter}; eine
+ * laufende Aufnahme klinkt sich nur noch über {@code controlCenter.setRecorder(...)} ein.
  */
 public class MainFrame extends JFrame {
 
     private static final Logger log = LoggerFactory.getLogger(MainFrame.class);
+    private static final int COUNTDOWN_SECONDS = 3;
 
     private final Store store;
+    private final JNativeHookInputSource globalHook;
+    private final ControlCenter controlCenter;
+    private final HotkeyDispatcher hotkeys;
+    private final EchoSuppressor echo;
 
     private final MacroTreeModel treeModel = new MacroTreeModel(List.of());
     private final ActionTableModel actionTableModel = new ActionTableModel();
@@ -85,20 +102,33 @@ public class MainFrame extends JFrame {
     private final JButton recordButton = new JButton("● Aufnahme");
     private final JButton playButton = new JButton("▶ Wiedergabe");
     private final JButton stopButton = new JButton("■ Stopp");
+    private final JButton pauseButton = new JButton("Pause");
     private final JCheckBox dryRunCheckBox = new JCheckBox("Dry-Run");
+    private final JSpinner speedSpinner = new JSpinner(new SpinnerNumberModel(1.0, 0.25, 5.0, 0.25));
+    private final JSpinner repeatSpinner = new JSpinner(new SpinnerNumberModel(1, 1, 999, 1));
+    private final JCheckBox infiniteCheckBox = new JCheckBox("Endlos");
 
     private LoadedMacro currentLoaded;
     private TrayIconController tray;
 
     private Recorder recorder;
-    private JNativeHookInputSource inputSource;
     private boolean recording;
+    private boolean globalHookActive;
+    private volatile boolean countdownCancelled;
 
     private Player player;
+    private boolean playing;
+    private boolean paused;
 
-    public MainFrame(Store store) {
+    public MainFrame(Store store, JNativeHookInputSource globalHook, ControlCenter controlCenter,
+                      HotkeyDispatcher hotkeys, EchoSuppressor echo) {
         super("Repeato");
         this.store = store;
+        this.globalHook = globalHook;
+        this.controlCenter = controlCenter;
+        this.hotkeys = hotkeys;
+        this.echo = echo;
+        registerHotkeyHandlers();
 
         setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         addWindowListener(new WindowAdapter() {
@@ -115,6 +145,7 @@ public class MainFrame extends JFrame {
 
         playButton.setEnabled(false);
         stopButton.setEnabled(false);
+        pauseButton.setEnabled(false);
 
         setSize(900, 600);
         setLocationRelativeTo(null);
@@ -124,6 +155,33 @@ public class MainFrame extends JFrame {
 
     public void installTray() {
         tray = TrayIconController.install(this, this::exitApplication).orElse(null);
+    }
+
+    /**
+     * Registriert den globalen Hook einmalig für die Lebensdauer der App (`docs/plan.md`
+     * §10) — auf der Wayland-Entwicklungsmaschine erwartungsgemäß nicht verfügbar, dann
+     * bleiben Hotkeys und Aufnahme aus, statt die App abstürzen zu lassen.
+     */
+    public void installGlobalHook() {
+        try {
+            globalHook.start(controlCenter);
+            globalHookActive = true;
+        } catch (IllegalStateException e) {
+            log.warn("Globaler Eingabe-Hook konnte nicht registriert werden", e);
+            setStatus("Globale Hotkeys/Aufnahme nicht verfügbar: " + e.getMessage());
+        }
+    }
+
+    /** Setzt Aufnahme-/Wiedergabe-Knöpfe zurück in den bereiten Zustand — an mehreren Stellen nötig, wenn weder Aufnahme noch Wiedergabe läuft. */
+    private void enableRecordAndPlayButtons() {
+        recordButton.setEnabled(true);
+        playButton.setEnabled(true);
+    }
+
+    private void registerHotkeyHandlers() {
+        hotkeys.on(ControlAction.TOGGLE_RECORDING, () -> SwingUtilities.invokeLater(this::toggleRecording));
+        hotkeys.on(ControlAction.START_PLAYBACK, () -> SwingUtilities.invokeLater(this::startPlayback));
+        hotkeys.on(ControlAction.STOP, () -> SwingUtilities.invokeLater(this::notAus));
     }
 
     // --- Aufbau -----------------------------------------------------------------------
@@ -143,10 +201,20 @@ public class MainFrame extends JFrame {
         toolBar.setFloatable(false);
         recordButton.addActionListener(e -> toggleRecording());
         playButton.addActionListener(e -> startPlayback());
-        stopButton.addActionListener(e -> stopPlayback());
+        stopButton.addActionListener(e -> onStopClicked());
+        pauseButton.addActionListener(e -> togglePause());
+        infiniteCheckBox.addActionListener(e -> repeatSpinner.setEnabled(!infiniteCheckBox.isSelected()));
         toolBar.add(recordButton);
         toolBar.add(playButton);
         toolBar.add(stopButton);
+        toolBar.add(pauseButton);
+        toolBar.addSeparator();
+        toolBar.add(new JLabel("Geschwindigkeit: "));
+        toolBar.add(speedSpinner);
+        toolBar.addSeparator();
+        toolBar.add(new JLabel("Wiederholungen: "));
+        toolBar.add(repeatSpinner);
+        toolBar.add(infiniteCheckBox);
         toolBar.addSeparator();
         toolBar.add(dryRunCheckBox);
         return toolBar;
@@ -308,22 +376,27 @@ public class MainFrame extends JFrame {
     private void toggleRecording() {
         if (recording) {
             stopRecording();
-        } else {
-            startRecording();
-        }
-    }
-
-    private void startRecording() {
-        recorder = new Recorder(new SystemClock());
-        inputSource = new JNativeHookInputSource();
-        try {
-            inputSource.start(recorder);
-        } catch (IllegalStateException e) {
-            log.warn("Aufnahme konnte nicht gestartet werden", e);
-            setStatus("Aufnahme konnte nicht gestartet werden: " + e.getMessage());
             return;
         }
+        if (playing) {
+            return;
+        }
+        if (!globalHookActive) {
+            setStatus("Aufnahme nicht möglich — globaler Eingabe-Hook nicht verfügbar");
+            return;
+        }
+        countdownCancelled = false;
+        recordButton.setEnabled(false);
+        playButton.setEnabled(false);
+        CountdownRunner.run(statusLabel, COUNTDOWN_SECONDS, () -> countdownCancelled, this::startRecordingNow,
+                this::enableRecordAndPlayButtons);
+    }
+
+    private void startRecordingNow() {
+        recorder = new Recorder(new SystemClock());
+        controlCenter.setRecorder(recorder);
         recording = true;
+        recordButton.setEnabled(true);
         recordButton.setText("■ Stopp Aufnahme");
         playButton.setEnabled(false);
         setState(TrayIconController.State.RECORDING);
@@ -331,13 +404,10 @@ public class MainFrame extends JFrame {
     }
 
     private void stopRecording() {
-        try {
-            inputSource.stop();
-        } catch (IllegalStateException e) {
-            log.warn("Aufnahme ließ sich nicht sauber beenden", e);
-        }
+        controlCenter.setRecorder(null);
         recording = false;
         recordButton.setText("● Aufnahme");
+        enableRecordAndPlayButtons();
         setState(TrayIconController.State.IDLE);
 
         List<RawEvent> events = recorder.events();
@@ -395,22 +465,42 @@ public class MainFrame extends JFrame {
     // --- Wiedergabe ---------------------------------------------------------------------
 
     private void startPlayback() {
-        if (currentLoaded == null || recording) {
+        if (currentLoaded == null || recording || playing) {
             return;
         }
+        countdownCancelled = false;
+        playButton.setEnabled(false);
+        recordButton.setEnabled(false);
+        stopButton.setEnabled(true);
+        CountdownRunner.run(statusLabel, COUNTDOWN_SECONDS, () -> countdownCancelled, this::startPlaybackNow,
+                () -> {
+                    enableRecordAndPlayButtons();
+                    stopButton.setEnabled(false);
+                });
+    }
+
+    private void startPlaybackNow() {
         if (player == null) {
             try {
-                player = new Player(new RobotInputSink(), new SystemTimeSource());
+                player = new Player(new EchoSuppressingInputSink(new RobotInputSink(), echo), new SystemTimeSource());
             } catch (AWTException e) {
                 setStatus("Wiedergabe nicht möglich (keine grafische Sitzung?): " + e.getMessage());
+                enableRecordAndPlayButtons();
+                stopButton.setEnabled(false);
                 return;
             }
         }
         Macro macro = currentLoaded.macro();
-        PlaybackOptions options = new PlaybackOptions(dryRunCheckBox.isSelected(), 15);
+        double speedFactor = (double) speedSpinner.getValue();
+        boolean infiniteRepeat = infiniteCheckBox.isSelected();
+        int repeatCount = (int) repeatSpinner.getValue();
+        PlaybackOptions options = new PlaybackOptions(
+                dryRunCheckBox.isSelected(), 15, speedFactor, infiniteRepeat, repeatCount, 500, 0);
 
-        recordButton.setEnabled(false);
-        playButton.setEnabled(false);
+        playing = true;
+        paused = false;
+        pauseButton.setText("Pause");
+        pauseButton.setEnabled(true);
         stopButton.setEnabled(true);
         setState(TrayIconController.State.PLAYING);
         setStatus("Wiedergabe läuft …");
@@ -423,9 +513,10 @@ public class MainFrame extends JFrame {
 
             @Override
             protected void done() {
-                recordButton.setEnabled(true);
-                playButton.setEnabled(true);
+                playing = false;
+                enableRecordAndPlayButtons();
                 stopButton.setEnabled(false);
+                pauseButton.setEnabled(false);
                 setState(TrayIconController.State.IDLE);
                 try {
                     setStatus(describe(get()));
@@ -438,7 +529,8 @@ public class MainFrame extends JFrame {
 
     private String describe(PlaybackResult result) {
         StringBuilder sb = new StringBuilder(result.status().toString())
-                .append(" — ").append(result.actionsExecuted()).append(" Schritte");
+                .append(" — ").append(result.actionsExecuted()).append(" Schritte, ")
+                .append(result.runsCompleted()).append(" Durchläufe");
         if (!result.warnings().isEmpty()) {
             sb.append(" — Warnungen: ").append(String.join("; ", result.warnings()));
         }
@@ -451,6 +543,40 @@ public class MainFrame extends JFrame {
     private void stopPlayback() {
         if (player != null) {
             player.requestStop();
+        }
+    }
+
+    private void togglePause() {
+        if (player == null || !playing) {
+            return;
+        }
+        if (paused) {
+            player.requestResume();
+            pauseButton.setText("Pause");
+        } else {
+            player.requestPause();
+            pauseButton.setText("Fortsetzen");
+        }
+        paused = !paused;
+    }
+
+    /** Stop-Knopf: bricht sowohl einen laufenden Countdown als auch eine laufende Wiedergabe ab. */
+    private void onStopClicked() {
+        countdownCancelled = true;
+        stopPlayback();
+    }
+
+    /**
+     * Der Not-Aus-Hotkey (`Pause`) hat je nach Situation dieselbe Bedeutung wie der
+     * Stopp-Knopf für Aufnahme oder Wiedergabe — „ein Knopf, kontextabhängige Bedeutung"
+     * (`docs/plan.md` §10).
+     */
+    private void notAus() {
+        countdownCancelled = true;
+        if (recording) {
+            stopRecording();
+        } else if (playing) {
+            stopPlayback();
         }
     }
 

@@ -30,9 +30,10 @@ import java.util.Set;
 
 /**
  * Spielt ein {@link Macro} gegen einen {@link InputSink} ab (`docs/plan.md` §9,
- * `docs/PROGRESS.md` S2). Geschwindigkeitsfaktor, Wiederholungen, Pause/Fortsetzen,
- * Delay-Kappung und Hotkey-Verdrahtung sind bewusst nicht Teil dieses Slices — die kommen
- * in S5 obendrauf, ohne dieses Fundament zu ändern.
+ * `docs/PROGRESS.md` S2/S5) — inklusive Geschwindigkeitsfaktor, Wiederholungen mit Pause
+ * dazwischen, Pausieren/Fortsetzen und Delay-Kappung. Hotkey-Verdrahtung und
+ * Echo-Unterdrückung sitzen bewusst außerhalb dieser Klasse (`org.repeato.control`) — der
+ * Player kennt weder Hotkeys noch, dass seine Ereignisse anderswo gefiltert werden.
  *
  * <p>Nicht threadsicher für überlappende {@code play()}-Aufrufe — ein {@code Player} spielt
  * jeweils ein Makro nach dem anderen ab, wie das Werkzeug selbst.
@@ -51,6 +52,8 @@ public final class Player {
 
     private volatile Thread runningThread;
     private volatile boolean stopRequested;
+    private volatile boolean paused;
+    private final Object pauseLock = new Object();
     private List<ScreenInfo> screensCache;
 
     public Player(InputSink sink, TimeSource timeSource) {
@@ -58,12 +61,27 @@ public final class Player {
         this.timeSource = timeSource;
     }
 
-    /** Von einem anderen Thread aufrufbar: signalisiert Not-Aus und weckt aus einem laufenden {@code sleep}. */
+    /** Von einem anderen Thread aufrufbar: signalisiert Not-Aus und weckt aus einem laufenden {@code sleep} oder einer Pause. */
     public void requestStop() {
         stopRequested = true;
+        synchronized (pauseLock) {
+            pauseLock.notifyAll();
+        }
         Thread t = runningThread;
         if (t != null) {
             t.interrupt();
+        }
+    }
+
+    /** Wirkt erst zwischen zwei Aktionen bzw. zwischen zwei Wiederholungs-Durchläufen — anders als Not-Aus kein {@code interrupt()} aus einem laufenden {@code sleep} (`docs/plan.md` §9). */
+    public void requestPause() {
+        paused = true;
+    }
+
+    public void requestResume() {
+        synchronized (pauseLock) {
+            paused = false;
+            pauseLock.notifyAll();
         }
     }
 
@@ -71,6 +89,7 @@ public final class Player {
         pressedKeys.clear();
         pressedButtons.clear();
         stopRequested = false;
+        paused = false;
         screensCache = null;
         runningThread = Thread.currentThread();
 
@@ -86,24 +105,35 @@ public final class Player {
         }
 
         int executed = 0;
+        int runsCompleted = 0;
         PlaybackStatus status = PlaybackStatus.COMPLETED;
         String errorMessage = null;
         try {
-            jumpToStartPoint(ctx);
-            for (Action action : macro.actions) {
+            runs:
+            for (int run = 0; options.infiniteRepeat() || run < options.repeatCount(); run++) {
+                if (run > 0) {
+                    timeSource.sleep(options.repeatPauseMs());
+                }
+                awaitIfPaused();
                 if (stopRequested) {
                     status = PlaybackStatus.ABORTED;
                     break;
                 }
-                try {
-                    waitDelay(action.delay);
+                jumpToStartPoint(ctx);
+                for (Action action : macro.actions) {
+                    awaitIfPaused();
+                    if (stopRequested) {
+                        status = PlaybackStatus.ABORTED;
+                        break runs;
+                    }
+                    waitDelay(action.delay, ctx);
                     executeAction(action, ctx);
                     executed++;
-                } catch (InterruptedException e) {
-                    status = PlaybackStatus.ABORTED;
-                    break;
                 }
+                runsCompleted++;
             }
+        } catch (InterruptedException e) {
+            status = PlaybackStatus.ABORTED;
         } catch (RuntimeException e) {
             status = PlaybackStatus.ERROR;
             errorMessage = e.getMessage();
@@ -118,13 +148,34 @@ public final class Player {
             }
             runningThread = null;
         }
-        return new PlaybackResult(status, executed, ctx.warnings(), ctx.log(), errorMessage);
+        return new PlaybackResult(status, executed, runsCompleted, ctx.warnings(), ctx.log(), errorMessage);
     }
 
-    private void waitDelay(int delay) throws InterruptedException {
-        if (delay > 0) {
-            timeSource.sleep(delay);
+    private void awaitIfPaused() throws InterruptedException {
+        synchronized (pauseLock) {
+            while (paused && !stopRequested) {
+                pauseLock.wait();
+            }
         }
+    }
+
+    private void waitDelay(int delay, PlaybackContext ctx) throws InterruptedException {
+        if (delay <= 0) {
+            return;
+        }
+        int capped = ctx.options().delayCapMs() > 0 ? Math.min(delay, ctx.options().delayCapMs()) : delay;
+        int wait = scaledWait(capped, ctx.options());
+        if (wait > 0) {
+            timeSource.sleep(wait);
+        }
+    }
+
+    /** Geschwindigkeitsfaktor mit Untergrenze 5 ms pro Wartezeit (`docs/plan.md` §7), {@code 0} bleibt {@code 0}. */
+    private static int scaledWait(int rawMs, PlaybackOptions options) {
+        if (rawMs <= 0) {
+            return 0;
+        }
+        return Math.max(5, (int) Math.round(rawMs / options.speedFactor()));
     }
 
     private void jumpToStartPoint(PlaybackContext ctx) {
@@ -243,7 +294,7 @@ public final class Player {
         for (int i = 0; i < a.text.length(); i++) {
             char c = a.text.charAt(i);
             if (i > 0 && interval > 0) {
-                timeSource.sleep(interval);
+                timeSource.sleep(scaledWait(interval, ctx.options()));
             }
             Optional<CharTyping.KeySequence> seq = CharTyping.resolve(c);
             if (seq.isPresent()) {
@@ -335,8 +386,9 @@ public final class Player {
         }
         int segmentDuration = duration / segments;
         for (int i = 1; i < points.size(); i++) {
-            if (segmentDuration > 0) {
-                timeSource.sleep(segmentDuration);
+            int wait = scaledWait(segmentDuration, ctx.options());
+            if (wait > 0) {
+                timeSource.sleep(wait);
             }
             moveTo(points.get(i), ctx);
         }

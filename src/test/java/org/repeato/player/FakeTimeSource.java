@@ -15,15 +15,26 @@ class FakeTimeSource implements TimeSource {
 
     private int interruptAtCall = -1;
     private Runnable onInterrupt;
+    private int runAtCall = -1;
+    private Runnable toRun;
 
     void interruptAtCall(int callIndex, Runnable onInterrupt) {
         this.interruptAtCall = callIndex;
         this.onInterrupt = onInterrupt;
     }
 
+    /** Wie {@link #interruptAtCall}, aber ohne die Wartezeit selbst abzubrechen — z. B. um mitten in der Wiedergabe {@code requestPause()} auszulösen. */
+    void runOnCall(int callIndex, Runnable toRun) {
+        this.runAtCall = callIndex;
+        this.toRun = toRun;
+    }
+
     @Override
     public void sleep(long millis) throws InterruptedException {
         sleeps.add(millis);
+        if (sleeps.size() == runAtCall) {
+            toRun.run();
+        }
         if (sleeps.size() == interruptAtCall) {
             if (onInterrupt != null) {
                 onInterrupt.run();

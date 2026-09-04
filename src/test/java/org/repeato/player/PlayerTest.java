@@ -348,7 +348,7 @@ class PlayerTest {
         wait.delay = 100;
 
         PlaybackResult result = player.play(
-                macro(CoordinateMode.ABSOLUTE, click, wait), new PlaybackOptions(true, 15));
+                macro(CoordinateMode.ABSOLUTE, click, wait), new PlaybackOptions(true, 15, 1.0, false, 1, 500, 0));
 
         assertEquals(PlaybackStatus.COMPLETED, result.status());
         assertTrue(sink.calls.isEmpty(), "Dry-Run darf keine echte Senke anfassen");
@@ -387,5 +387,133 @@ class PlayerTest {
         assertEquals(1, result.actionsExecuted());
         assertEquals(1, result.warnings().size());
         assertTrue(sink.calls.isEmpty());
+    }
+
+    // --- S5: Geschwindigkeit, Wiederholungen, Pause, Delay-Kappung -----------------------
+
+    @Test
+    void geschwindigkeitsfaktorHalbiertWartezeitenMitUntergrenzeFuenfMillisekunden() {
+        WaitAction w1 = new WaitAction();
+        w1.delay = 100;
+        WaitAction w2 = new WaitAction();
+        w2.delay = 6; // 6/8 würde unter die Untergrenze rutschen
+
+        PlaybackOptions options = new PlaybackOptions(false, 15, 8.0, false, 1, 500, 0);
+        player.play(macro(CoordinateMode.ABSOLUTE, w1, w2), options);
+
+        assertEquals(List.of(13L, 5L), time.sleeps);
+    }
+
+    @Test
+    void delayKappungBegrenztWartezeitVorDerSkalierung() {
+        WaitAction w = new WaitAction();
+        w.delay = 2000;
+
+        PlaybackOptions options = new PlaybackOptions(false, 15, 1.0, false, 1, 500, 500);
+        player.play(macro(CoordinateMode.ABSOLUTE, w), options);
+
+        assertEquals(List.of(500L), time.sleeps);
+    }
+
+    @Test
+    void wiederholtDieAktionsfolgeMitPauseDazwischen() {
+        ClickAction click = new ClickAction();
+        click.screen = 0;
+        click.x = 1;
+        click.y = 1;
+        click.button = MouseButton.LEFT;
+
+        PlaybackOptions options = new PlaybackOptions(false, 15, 1.0, false, 3, 250, 0);
+        PlaybackResult result = player.play(macro(CoordinateMode.ABSOLUTE, click), options);
+
+        assertEquals(PlaybackStatus.COMPLETED, result.status());
+        assertEquals(3, result.runsCompleted());
+        assertEquals(3, result.actionsExecuted());
+        assertEquals(3, sink.calls.stream().filter(c -> c.equals("mouseDown(LEFT)")).count());
+        assertEquals(List.of(250L, 250L), time.sleeps, "Pause nur zwischen, nicht nach dem letzten Durchlauf");
+    }
+
+    @Test
+    void endlosWiederholungLaesstSichPerRequestStopMittenImLaufBeenden() {
+        ClickAction click = new ClickAction();
+        click.screen = 0;
+        click.x = 1;
+        click.y = 1;
+        click.button = MouseButton.LEFT;
+
+        PlaybackOptions options = new PlaybackOptions(false, 15, 1.0, true, 1, 100, 0);
+        // erster sleep() ist die Wiederholungspause nach Durchlauf 1
+        time.interruptAtCall(1, player::requestStop);
+
+        PlaybackResult result = player.play(macro(CoordinateMode.ABSOLUTE, click), options);
+
+        assertEquals(PlaybackStatus.ABORTED, result.status());
+        assertEquals(1, result.runsCompleted());
+    }
+
+    /**
+     * Deterministisch statt über feste Wartezeiten: {@code requestPause()} wird synchron
+     * innerhalb des ersten (gefakten) {@code sleep()} ausgelöst — also garantiert, bevor die
+     * zweite Aktion an der Reihe ist. Dass der Wiedergabe-Thread danach tatsächlich blockiert
+     * (statt nur zufällig noch nicht so weit zu sein), wird über seinen echten
+     * {@code Thread.State} abgewartet, nicht über eine geratene Wartezeit.
+     */
+    @Test
+    void pauseHaeltVorDerNaechstenAktionAnUndFortsetzenLaeuftWeiter() throws InterruptedException {
+        WaitAction firstDelay = new WaitAction();
+        firstDelay.delay = 10; // erzwingt den sleep()-Aufruf, an den requestPause() gehängt wird
+        ClickAction second = new ClickAction();
+        second.screen = 0;
+        second.x = 2;
+        second.y = 2;
+        second.button = MouseButton.RIGHT;
+
+        time.runOnCall(1, player::requestPause);
+        Thread playbackThread = new Thread(() ->
+                player.play(macro(CoordinateMode.ABSOLUTE, firstDelay, second), PlaybackOptions.defaults()));
+        playbackThread.start();
+
+        awaitState(playbackThread, Thread.State.WAITING);
+        assertTrue(sink.calls.isEmpty(), "vor der zweiten Aktion pausiert, die darf noch nicht gesendet worden sein");
+
+        player.requestResume();
+        playbackThread.join(2000);
+
+        assertFalse(playbackThread.isAlive(), "Wiedergabe muss nach Fortsetzen zu Ende laufen");
+        assertEquals(List.of("moveMouse(2,2)", "mouseDown(RIGHT)", "mouseUp(RIGHT)"), sink.calls);
+    }
+
+    @Test
+    void notAusWeckSofortAusEinerLaufendenPause() throws InterruptedException {
+        WaitAction firstDelay = new WaitAction();
+        firstDelay.delay = 10;
+        ClickAction second = new ClickAction();
+        second.screen = 0;
+        second.x = 1;
+        second.y = 1;
+        second.button = MouseButton.LEFT;
+
+        time.runOnCall(1, player::requestPause);
+        Thread playbackThread = new Thread(() ->
+                player.play(macro(CoordinateMode.ABSOLUTE, firstDelay, second), PlaybackOptions.defaults()));
+        playbackThread.start();
+
+        awaitState(playbackThread, Thread.State.WAITING);
+
+        player.requestStop();
+        playbackThread.join(2000);
+
+        assertFalse(playbackThread.isAlive(), "Not-Aus muss auch aus einer Pause sofort greifen");
+        assertTrue(sink.calls.isEmpty(), "die pausierte Aktion darf nie gesendet worden sein");
+    }
+
+    private static void awaitState(Thread thread, Thread.State state) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + 2000;
+        while (thread.getState() != state) {
+            if (System.currentTimeMillis() > deadline) {
+                throw new AssertionError("Thread erreichte " + state + " nicht rechtzeitig, war " + thread.getState());
+            }
+            Thread.sleep(5);
+        }
     }
 }
