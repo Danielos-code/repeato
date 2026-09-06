@@ -285,6 +285,30 @@ Rand bleibt gleich groß und wandert nur. Prozentkoordinaten treffen dann danebe
 keine Umsetzungsschwäche, sondern eine Grenze des Ansatzes — sauber lösbar erst mit
 `WINDOW_RELATIVE` oder Bilderkennung. Als bekannte Einschränkung dokumentieren.
 
+### Windows-Bildschirmskalierung (DPI) — Nachtrag nach S5-Abnahme
+
+**Bug, gefunden 2026-09-06:** Bei Windows-Anzeigeskalierung ≠ 100 % meldet `JNativeHook`
+Mausereignisse in **physischen** Pixeln, während `java.awt.Robot`/`GraphicsDevice` (und
+damit die ursprüngliche `AwtScreens`-Implementierung) in Javas **logischen**, um den
+Skalierungsfaktor verkleinerten Pixeln arbeiten. Ohne Umrechnung driftet ein Klick am
+Bildschirmrand am stärksten weg vom aufgezeichneten Punkt — Symptom war ein Klick in der
+Taskleiste unten, der bei der Wiedergabe mittig-rechts landete. Nachgewiesen über eine
+reale Aufnahme: `recordedScreens` zeigte `1280×720` (Javas logische Größe bei 150 %),
+aufgezeichnete `SCREEN_RELATIVE`-Werte lagen aber über 1.0 (z. B. `y: 1.465`), was bei
+korrekter Umrechnung unmöglich ist.
+
+**Entscheidung:** `ScreenInfo`/`recordedScreens`/`currentScreens` beschreiben seit S6
+durchgängig **physische** Pixel (`AwtScreens.toPhysical`, Skalierungsfaktor je Monitor aus
+`GraphicsConfiguration.getDefaultTransform()`) — das ist der Koordinatenraum, den
+`JNativeHook` ohnehin meldet, `JNativeHookInputSource` brauchte deshalb keine Änderung.
+Einzig `RobotInputSink` muss vor jedem `Robot.mouseMove` zurück in Javas logischen Raum
+umrechnen (`backend.robot.DisplayScaling`, pro Zielmonitor mit dessen eigener Skalierung).
+
+**Bekannte Restgrenze:** Bei mehreren Monitoren mit **unterschiedlicher** Skalierung kann
+es direkt an der Monitorgrenze zu einem kleinen Rundungsversatz kommen — das ist, wie
+Windows selbst gemischte DPI zwischen Monitoren auflöst, keine Lücke dieser Umsetzung.
+Bei einem Monitor oder mehreren mit **gleicher** Skalierung ist die Umrechnung exakt.
+
 ---
 
 ## 7. Zeitmodell

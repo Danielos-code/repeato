@@ -302,6 +302,12 @@ Auf der Entwicklungsmaschine (Wayland) nicht prüfbar. Quelle: `docs/plan.md` §
 | 20 | Schritt bearbeiten (Delay, Text, X/Y je nach Typ), löschen, per Hoch/Runter verschieben — Schrittliste aktualisiert sich sofort | S6 | ✅ |
 | 21 | Sternchen im Titel erscheint bei Änderung, verschwindet nach „Speichern" | S6 | ✅ |
 | 22 | Makrowechsel im Baum bei ungespeicherten Änderungen fragt nach, Datei parallel im Texteditor geändert löst beim Speichern die Konfliktwarnung aus | S6 | ✅ |
+| 23 | Wiedergabe trifft bei Windows-Anzeigeskalierung ≠ 100 % (z. B. 150 %) — DPI-Fix nach Meldung vom 2026-09-06 | S6 | ✅ |
+| 24 | Wiedergabe trifft bei mehreren Monitoren mit unterschiedlicher Skalierung (bekannte Restgrenze an der Monitorgrenze, `plan.md` §6) | S6 | ⬜ |
+
+Hinweis zu #9/#10: Die dortige Abnahme fand vermutlich bei 100 % Skalierung statt — der
+DPI-Bug (#23) trat erst bei 150 % zutage. Kein Widerspruch, aber #23/#24 sind die genauere
+Nachprüfung.
 
 ---
 
@@ -325,7 +331,7 @@ Nachtrag-Status eintragen. Leer heißt: keine Abweichung.
 
 | Datum | Abweichung | Grund | In `plan.md` nachgezogen |
 |---|---|---|---|
-| — | — | — | — |
+| 2026-09-06 | `ScreenInfo`/`recordedScreens`/`currentScreens` beschreiben jetzt physische statt logische Pixel; `RobotInputSink` rechnet vor `Robot.mouseMove` in Javas logischen Raum um (`backend.robot.DisplayScaling`) | DPI-Bug: `JNativeHook` meldet physische, `Robot`/`GraphicsDevice` logische Pixel — bei Skalierung ≠ 100 % driftete jeder Klick | ✅ §6 |
 
 ---
 

@@ -13,6 +13,7 @@ import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.StringSelection;
 import java.awt.datatransfer.UnsupportedFlavorException;
 import java.awt.event.InputEvent;
+import java.awt.geom.Point2D;
 import java.io.IOException;
 import java.util.List;
 
@@ -38,7 +39,10 @@ public final class RobotInputSink implements InputSink {
 
     @Override
     public void moveMouse(int x, int y) {
-        robot.mouseMove(x, y);
+        // x/y sind physische Pixel (Koordinatenraum von JNativeHook, docs/plan.md §6);
+        // Robot erwartet Javas logische, DPI-skalierte Pixel.
+        Point2D.Double logical = DisplayScaling.currentToLogical(x, y);
+        robot.mouseMove((int) Math.round(logical.x), (int) Math.round(logical.y));
     }
 
     @Override
