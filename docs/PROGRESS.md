@@ -17,8 +17,8 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 |---|---|
 | **Aktiver Slice** | S7 · Klick-Screenshots |
 | **Zuletzt abgeschlossen** | S6 · Schritt-Editor (vom Nutzer manuell abgenommen, 2026-09-04) |
-| **Nächster Schritt** | S7: Klick-Screenshots |
-| **Blockiert durch** | — |
+| **Nächster Schritt** | S7: manuelle Abnahme (Punkte 16, 18) durch den Nutzer auf Windows/Xorg |
+| **Blockiert durch** | manuelle Abnahme S7 |
 
 **Gesamt:** 6 von 10 Slices abgeschlossen.
 
@@ -39,7 +39,7 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 | S4 | Ablage & Oberfläche | ✅ | Makros im Baum verwalten und per Knopf starten |
 | S5 | Steuerung & Not-Aus | ✅ | `Pause` stoppt jederzeit, ohne hängende Tasten |
 | S6 | Schritt-Editor | ✅ | Aufnahme in der UI nachbearbeiten und speichern |
-| S7 | Klick-Screenshots | ⬜ | Schrittliste zeigt, worauf geklickt wurde |
+| S7 | Klick-Screenshots | 🟡 | Schrittliste zeigt, worauf geklickt wurde |
 | S8 | Zeitplan & Autostart | ⬜ | Makro startet zur geplanten Zeit mit Vorwarnung |
 | S9 | Einstellungen, Logging, Abnahme | ⬜ | Manuelle Abnahmeliste vollständig durch |
 
@@ -244,13 +244,41 @@ editierbar; der Pfad ist bei Bedarf von Hand im JSON änderbar.
 Nicht enthalten (bewusst, `docs/plan.md` §19): Drag-and-drop, Mehrfachauswahl,
 Undo/Redo, Suchen/Ersetzen.
 
-## S7 · Klick-Screenshots ⬜
+## S7 · Klick-Screenshots 🟡
 
-- [ ] Ausschnitt (120×80) **vor** dem Klick aufnehmen
-- [ ] Ablage im Nebenordner `<makro>.thumbs/`, Referenz über `thumb`
-- [ ] Vorschau in der Schrittliste
-- [ ] Makro läuft weiter, wenn der Ordner fehlt
-- [ ] In den Einstellungen abschaltbar
+Implementiert, `mvn test` grün (159 Tests), lint-frei. Wartet auf manuelle Abnahme durch den
+Nutzer auf Windows/Xorg (Abnahmeliste unten, Punkte 16 und 18) — nur dann wird der Slice ✅.
+
+- [x] Ausschnitt (120×80) **vor** dem Klick aufnehmen — neue Schnittstelle
+  `org.repeato.recorder.ScreenCapture` (Architekturregel 2, analog `InputSource`/`InputSink`),
+  Implementierung `backend.robot.RobotScreenCapture` auf `Robot.createScreenCapture`. Erfassung
+  synchron in `Recorder.onMouseDown`, vor dem Einreihen des Ereignisses — einzig möglicher
+  Zeitpunkt, um die Klick-Reaktion nicht schon im Bild zu haben. `Recorder.thumbnails()` läuft
+  parallel zu `events()`. `Compactor` bekommt einen zweiten Overload
+  `compact(events, thumbnails, mode, screens, typeTextCompaction)` (der bestehende
+  4-Parameter-Overload bleibt unverändert, alle 22 S3-Testfälle unangetastet) und ordnet das
+  Bild über eine `IdentityHashMap<MouseDownEvent, BufferedImage>` (Objektidentität, keine
+  Kollisionsgefahr bei wertgleichen Down-Events) der entstehenden `ClickAction`/`DragAction`/
+  `MouseDownAction` zu. Bei Doppelklick-Merge bewusst das Bild des **ersten** Klicks.
+- [x] Ablage im Nebenordner `<makro>.thumbs/`, Referenz über `thumb` — `Store.createNew`
+  schreibt jede `Action.capturedThumbnail` (neues, nie serialisiertes `@JsonIgnore`-Feld auf
+  `Action`) als `%04d.png` (1-basierter Index in der Aktionsliste, passend zum Beispiel in
+  `plan.md` §11) und setzt `thumb`; der Ordner wird nur bei mindestens einem Screenshot
+  angelegt. `Store.rename`/`Store.move` verschieben einen vorhandenen `.thumbs`-Ordner jetzt
+  mit (vorheriger TODO-Kommentar im Code aufgelöst) — kein Fehler, wenn keiner existiert.
+- [x] Vorschau in der Schrittliste — `ActionTableModel` bekommt eine fünfte Spalte
+  (`getColumnClass` liefert `Icon.class`, JTables Standardrenderer für Icons reicht, keine
+  eigene `TableCellRenderer`-Klasse nötig), lädt/skaliert (60×40) und cached pro Dateiname
+  über `thumbnailIcon(row)`; `MainFrame` setzt beim Laden `setThumbsDir(store.thumbsDir(...))`.
+- [x] Makro läuft weiter, wenn der Ordner fehlt — `thumbnailIcon` fängt `IOException`/fehlende
+  Datei ab und liefert `null` (leere Zelle), kein Absturz; Playback selbst liest `thumb`
+  ohnehin nie (nur Anzeige).
+- [x] In den Einstellungen abschaltbar — Toolbar-Checkbox „Screenshots" (Standard an), gleiches
+  Muster wie `Dry-Run`/`Endlos`; echte Persistenz in `settings.json` folgt erst mit S9.
+
+**Neue Tests:** `RecorderTest` (2), `CompactorTest` (5), `StoreTest` (5), `ActionTableModelTest`
+(5) — alle gegen Attrappen/Testbilder, ohne Bildschirm. `RobotScreenCapture` selbst ist wie
+`RobotInputSink` **nur manuell verifizierbar** (`docs/plan.md` §18).
 
 ## S8 · Zeitplan & Autostart ⬜
 

@@ -1,8 +1,11 @@
 package org.repeato.model.action;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import org.repeato.model.CoordinateMode;
+
+import java.awt.image.BufferedImage;
 
 /**
  * Basistyp der offenen Aktions-Registry (`docs/plan.md` §5, Architekturregel 3). Neue
@@ -34,4 +37,12 @@ public abstract class Action {
 
     /** Dateiname des Klick-Screenshots im `.thumbs`-Nebenordner, falls vorhanden. */
     public String thumb;
+
+    /**
+     * Vom {@code Compactor} aus der Aufnahme übernommenes Bild, bevor es einen Dateinamen
+     * hat (`docs/plan.md` §11) — reiner Transportkanal bis zum {@code Store}, der es als PNG
+     * ablegt und dabei {@link #thumb} setzt. Nie serialisiert.
+     */
+    @JsonIgnore
+    public BufferedImage capturedThumbnail;
 }

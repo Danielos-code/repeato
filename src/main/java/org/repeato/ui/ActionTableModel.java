@@ -11,9 +11,18 @@ import org.repeato.model.action.MoveAction;
 import org.repeato.model.action.ScrollAction;
 import org.repeato.model.action.TypeTextAction;
 
+import javax.imageio.ImageIO;
+import javax.swing.Icon;
+import javax.swing.ImageIcon;
 import javax.swing.table.AbstractTableModel;
+import java.awt.Image;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Schrittliste rechts (`docs/plan.md` §14). Hält die Aktionsliste veränderlich, damit der
@@ -23,14 +32,25 @@ import java.util.List;
  */
 public class ActionTableModel extends AbstractTableModel {
 
-    private static final String[] COLUMNS = {"#", "Typ", "Delay (ms)", "Details"};
+    private static final String[] COLUMNS = {"#", "Typ", "Delay (ms)", "Details", "Vorschau"};
     private static final int DETAILS_MAX_LENGTH = 40;
+    private static final int PREVIEW_WIDTH = 60;
+    private static final int PREVIEW_HEIGHT = 40;
 
     private List<Action> actions = new ArrayList<>();
+    private Path thumbsDir;
+    private final Map<String, Icon> thumbnailCache = new HashMap<>();
 
     public void setActions(List<Action> actions) {
         this.actions = new ArrayList<>(actions);
+        thumbnailCache.clear();
         fireTableDataChanged();
+    }
+
+    /** Absoluter `.thumbs`-Ordner des aktuellen Makros (`docs/plan.md` §11), für die Vorschauspalte. */
+    public void setThumbsDir(Path thumbsDir) {
+        this.thumbsDir = thumbsDir;
+        thumbnailCache.clear();
     }
 
     public Action getAction(int row) {
@@ -89,6 +109,11 @@ public class ActionTableModel extends AbstractTableModel {
     }
 
     @Override
+    public Class<?> getColumnClass(int columnIndex) {
+        return columnIndex == 4 ? Icon.class : super.getColumnClass(columnIndex);
+    }
+
+    @Override
     public Object getValueAt(int row, int column) {
         Action action = actions.get(row);
         return switch (column) {
@@ -96,8 +121,36 @@ public class ActionTableModel extends AbstractTableModel {
             case 1 -> typeLabel(action);
             case 2 -> action.delay;
             case 3 -> describe(action);
+            case 4 -> thumbnailIcon(row);
             default -> "";
         };
+    }
+
+    /**
+     * Kleine Vorschau für die Vorschauspalte (`docs/plan.md` §11), pro Dateiname gecached.
+     * Liefert {@code null} — keine Ausnahme —, wenn die Aktion keinen Screenshot hat, kein
+     * `.thumbs`-Ordner bekannt ist, oder die Datei fehlt: Screenshots sind entbehrlich, ein
+     * gelöschter `.thumbs`-Ordner darf die Schrittliste nicht zum Absturz bringen.
+     */
+    public Icon thumbnailIcon(int row) {
+        Action action = actions.get(row);
+        if (action.thumb == null || thumbsDir == null) {
+            return null;
+        }
+        return thumbnailCache.computeIfAbsent(action.thumb, this::loadScaledIcon);
+    }
+
+    private Icon loadScaledIcon(String filename) {
+        try {
+            BufferedImage image = ImageIO.read(thumbsDir.resolve(filename).toFile());
+            if (image == null) {
+                return null;
+            }
+            Image scaled = image.getScaledInstance(PREVIEW_WIDTH, PREVIEW_HEIGHT, Image.SCALE_SMOOTH);
+            return new ImageIcon(scaled);
+        } catch (IOException e) {
+            return null;
+        }
     }
 
     private String typeLabel(Action action) {

@@ -2,7 +2,9 @@ package org.repeato.store;
 
 import org.repeato.io.MacroCodec;
 import org.repeato.model.Macro;
+import org.repeato.model.action.Action;
 
+import javax.imageio.ImageIO;
 import java.io.IOException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
@@ -87,8 +89,49 @@ public class Store {
     public LoadedMacro createNew(Path relativePath, Macro macro) throws IOException {
         Path absolute = macrosRoot.resolve(relativePath);
         Files.createDirectories(absolute.getParent());
+        writeThumbnails(relativePath, macro.actions);
         codec.write(absolute, macro);
         return new LoadedMacro(relativePath, macro, Files.getLastModifiedTime(absolute));
+    }
+
+    /**
+     * Schreibt die während der Aufnahme erfassten Klick-Screenshots (`docs/plan.md` §11) als
+     * PNG in den `.thumbs`-Nebenordner und setzt dabei {@link Action#thumb}. Der Ordner wird
+     * nur angelegt, wenn tatsächlich mindestens ein Screenshot vorhanden ist — Screenshots
+     * sind entbehrlich, ein Makro ohne sie bekommt keinen leeren `.thumbs`-Ordner.
+     */
+    private void writeThumbnails(Path relativePath, List<Action> actions) throws IOException {
+        Path thumbsDir = null;
+        int index = 0;
+        for (Action action : actions) {
+            index++;
+            if (action.capturedThumbnail == null) {
+                continue;
+            }
+            if (thumbsDir == null) {
+                thumbsDir = thumbsDir(relativePath);
+                Files.createDirectories(thumbsDir);
+            }
+            String filename = String.format("%04d.png", index);
+            ImageIO.write(action.capturedThumbnail, "png", thumbsDir.resolve(filename).toFile());
+            action.thumb = filename;
+        }
+    }
+
+    /**
+     * Leitet aus dem Makro-Pfad den absoluten Pfad seines `.thumbs`-Nebenordners ab
+     * (`docs/plan.md` §11) — auch für die UI (Vorschauspalte), deshalb öffentlich.
+     */
+    public Path thumbsDir(Path relativePath) {
+        String fileName = relativePath.getFileName().toString();
+        String baseName = fileName.endsWith(MACRO_EXTENSION)
+                ? fileName.substring(0, fileName.length() - MACRO_EXTENSION.length())
+                : fileName;
+        Path parent = relativePath.getParent();
+        Path relativeThumbsDir = parent != null
+                ? parent.resolve(baseName + THUMBS_SUFFIX)
+                : Path.of(baseName + THUMBS_SUFFIX);
+        return macrosRoot.resolve(relativeThumbsDir);
     }
 
     /**
@@ -107,20 +150,19 @@ public class Store {
         return new LoadedMacro(loaded.relativePath(), loaded.macro(), Files.getLastModifiedTime(absolute));
     }
 
-    /**
-     * Benennt ein Makro innerhalb seiner Kategorie um. Verschiebt (noch) keinen
-     * `.thumbs`-Nebenordner mit — der kommt erst mit S7 dazu.
-     */
+    /** Benennt ein Makro innerhalb seiner Kategorie um — verschiebt einen vorhandenen `.thumbs`-Nebenordner mit. */
     public Path rename(Path relativePath, String newBaseName) throws IOException {
         Path newRelativePath = relativePath.resolveSibling(newBaseName + MACRO_EXTENSION);
         moveFile(relativePath, newRelativePath);
+        moveThumbsDirIfPresent(relativePath, newRelativePath);
         return newRelativePath;
     }
 
-    /** Verschiebt ein Makro in eine andere (ggf. neue) Kategorie. */
+    /** Verschiebt ein Makro in eine andere (ggf. neue) Kategorie — inklusive `.thumbs`-Nebenordner, falls vorhanden. */
     public Path move(Path relativePath, Path newCategoryRelativeDir) throws IOException {
         Path newRelativePath = newCategoryRelativeDir.resolve(relativePath.getFileName());
         moveFile(relativePath, newRelativePath);
+        moveThumbsDirIfPresent(relativePath, newRelativePath);
         return newRelativePath;
     }
 
@@ -129,5 +171,16 @@ public class Store {
         Path to = macrosRoot.resolve(toRelative);
         Files.createDirectories(to.getParent());
         Files.move(from, to);
+    }
+
+    /** Kein Fehler, wenn kein `.thumbs`-Ordner existiert — Makros ohne Screenshots bleiben unberührt. */
+    private void moveThumbsDirIfPresent(Path oldRelativePath, Path newRelativePath) throws IOException {
+        Path oldThumbsDir = thumbsDir(oldRelativePath);
+        if (!Files.isDirectory(oldThumbsDir)) {
+            return;
+        }
+        Path newThumbsDir = thumbsDir(newRelativePath);
+        Files.createDirectories(newThumbsDir.getParent());
+        Files.move(oldThumbsDir, newThumbsDir);
     }
 }

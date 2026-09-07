@@ -3,7 +3,9 @@ package org.repeato.recorder;
 import org.repeato.model.KeyLocation;
 import org.repeato.model.MouseButton;
 
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.ListIterator;
@@ -20,9 +22,13 @@ public final class Recorder implements InputSource.Listener {
 
     private static final long MIN_SAMPLE_INTERVAL_MS = 15;
     private static final int MIN_SAMPLE_DISTANCE_PX = 5;
+    private static final int THUMB_WIDTH = 120;
+    private static final int THUMB_HEIGHT = 80;
 
     private final Clock clock;
+    private final ScreenCapture screenCapture;
     private final List<RawEvent> events = new ArrayList<>();
+    private final List<BufferedImage> thumbnails = new ArrayList<>();
 
     private boolean hasLastSample;
     private long lastSampleTime;
@@ -30,16 +36,36 @@ public final class Recorder implements InputSource.Listener {
     private int lastSampleY;
 
     public Recorder(Clock clock) {
+        this(clock, ScreenCapture.NONE);
+    }
+
+    /**
+     * Screenshots (`docs/plan.md` §11) müssen vor der Klick-Reaktion aufgenommen werden —
+     * einzig möglicher Zeitpunkt ist synchron in {@link #onMouseDown}, deshalb hier
+     * injiziert statt erst beim {@link Compactor}.
+     */
+    public Recorder(Clock clock, ScreenCapture screenCapture) {
         this.clock = clock;
+        this.screenCapture = screenCapture;
     }
 
     public void reset() {
         events.clear();
+        thumbnails.clear();
         hasLastSample = false;
     }
 
     public List<RawEvent> events() {
         return List.copyOf(events);
+    }
+
+    /**
+     * Parallel zu {@link #events()}: das erfasste Bild an jedem Mouse-Down-Index, sonst
+     * {@code null} — {@code List.copyOf} verträgt keine {@code null}-Elemente, deshalb hier
+     * bewusst {@link Collections#unmodifiableList}.
+     */
+    public List<BufferedImage> thumbnails() {
+        return Collections.unmodifiableList(new ArrayList<>(thumbnails));
     }
 
     /**
@@ -53,9 +79,11 @@ public final class Recorder implements InputSource.Listener {
         Set<String> remaining = new HashSet<>(keys);
         ListIterator<RawEvent> it = events.listIterator(events.size());
         while (it.hasPrevious() && !remaining.isEmpty()) {
+            int index = it.previousIndex();
             RawEvent e = it.previous();
             if (e instanceof RawEvent.KeyDownEvent kd && remaining.remove(kd.key())) {
                 it.remove();
+                thumbnails.remove(index);
             }
         }
     }
@@ -74,38 +102,44 @@ public final class Recorder implements InputSource.Listener {
         lastSampleTime = now;
         lastSampleX = x;
         lastSampleY = y;
-        events.add(new RawEvent.MouseMoveEvent(now, x, y));
+        addEvent(new RawEvent.MouseMoveEvent(now, x, y), null);
     }
 
     @Override
     public void onMouseDown(int x, int y, MouseButton button) {
-        events.add(new RawEvent.MouseDownEvent(clock.millis(), x, y, button));
+        BufferedImage thumbnail = screenCapture.capture(x, y, THUMB_WIDTH, THUMB_HEIGHT);
+        addEvent(new RawEvent.MouseDownEvent(clock.millis(), x, y, button), thumbnail);
         hasLastSample = false;
     }
 
     @Override
     public void onMouseUp(int x, int y, MouseButton button) {
-        events.add(new RawEvent.MouseUpEvent(clock.millis(), x, y, button));
+        addEvent(new RawEvent.MouseUpEvent(clock.millis(), x, y, button), null);
         hasLastSample = false;
     }
 
     @Override
     public void onScroll(int amount, boolean horizontal) {
-        events.add(new RawEvent.ScrollEvent(clock.millis(), amount, horizontal));
+        addEvent(new RawEvent.ScrollEvent(clock.millis(), amount, horizontal), null);
     }
 
     @Override
     public void onKeyDown(String key, KeyLocation location) {
-        events.add(new RawEvent.KeyDownEvent(clock.millis(), key, location));
+        addEvent(new RawEvent.KeyDownEvent(clock.millis(), key, location), null);
     }
 
     @Override
     public void onKeyUp(String key, KeyLocation location) {
-        events.add(new RawEvent.KeyUpEvent(clock.millis(), key, location));
+        addEvent(new RawEvent.KeyUpEvent(clock.millis(), key, location), null);
     }
 
     @Override
     public void onKeyTyped(char character) {
-        events.add(new RawEvent.KeyTypedEvent(clock.millis(), character));
+        addEvent(new RawEvent.KeyTypedEvent(clock.millis(), character), null);
+    }
+
+    private void addEvent(RawEvent event, BufferedImage thumbnail) {
+        events.add(event);
+        thumbnails.add(thumbnail);
     }
 }

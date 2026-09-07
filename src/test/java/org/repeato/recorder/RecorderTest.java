@@ -4,10 +4,13 @@ import org.junit.jupiter.api.Test;
 import org.repeato.model.KeyLocation;
 import org.repeato.model.MouseButton;
 
+import java.awt.image.BufferedImage;
 import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 /** Nur die Maus-Abtastschwelle (`docs/plan.md` §8) — Verdichtung ist Sache des {@link Compactor}. */
 class RecorderTest {
@@ -123,5 +126,42 @@ class RecorderTest {
         recorder.removeKeyDownEvents(Set.of("CTRL"));
 
         assertEquals(List.of(new RawEvent.KeyDownEvent(1, "A", KeyLocation.STANDARD)), recorder.events());
+    }
+
+    /**
+     * Screenshots (`docs/plan.md` §11) müssen vor der Klick-Reaktion aufgenommen werden —
+     * einzig möglicher Zeitpunkt ist synchron in {@code onMouseDown}. {@code thumbnails()}
+     * läuft parallel zu {@code events()}: an jedem Mouse-Down-Index steht das Ergebnis von
+     * {@link ScreenCapture#capture}, sonst {@code null}.
+     */
+    @Test
+    void erfasstScreenshotBeiMouseDownParallelZuDenEreignissen() {
+        BufferedImage image = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
+        ScreenCapture capture = (centerX, centerY, width, height) -> {
+            assertEquals(50, centerX);
+            assertEquals(60, centerY);
+            assertEquals(120, width);
+            assertEquals(80, height);
+            return image;
+        };
+        Recorder recorder = new Recorder(clock, capture);
+        clock.set(0);
+
+        recorder.onMouseDown(50, 60, MouseButton.LEFT);
+        clock.advance(1);
+        recorder.onMouseUp(50, 60, MouseButton.LEFT);
+
+        assertEquals(2, recorder.events().size());
+        assertEquals(2, recorder.thumbnails().size());
+        assertSame(image, recorder.thumbnails().get(0));
+        assertNull(recorder.thumbnails().get(1));
+    }
+
+    @Test
+    void ohneInjizierteScreenCaptureBleibenAlleThumbnailsLeer() {
+        clock.set(0);
+        recorder.onMouseDown(1, 1, MouseButton.LEFT);
+
+        assertEquals(java.util.Collections.singletonList(null), recorder.thumbnails());
     }
 }

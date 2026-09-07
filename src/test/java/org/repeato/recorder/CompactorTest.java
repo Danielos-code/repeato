@@ -22,10 +22,14 @@ import org.repeato.recorder.RawEvent.MouseDownEvent;
 import org.repeato.recorder.RawEvent.MouseMoveEvent;
 import org.repeato.recorder.RawEvent.MouseUpEvent;
 
+import java.awt.image.BufferedImage;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Das Herzstück von S3 — reine Funktion gegen handgeschriebene {@link RawEvent}-Folgen (`docs/plan.md` §18). */
@@ -381,5 +385,74 @@ class CompactorTest {
 
         assertEquals(0, actions.get(0).delay);
         assertEquals(190, actions.get(1).delay);
+    }
+
+    // ------------------------------------------------------------------ Screenshots (S7)
+
+    private static BufferedImage image() {
+        return new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
+    }
+
+    @Test
+    void uebernimmtScreenshotDesMouseDownsInDieClickAction() {
+        List<RawEvent> events = click(0, 10, 5, 5, MouseButton.LEFT);
+        BufferedImage thumbnail = image();
+        List<BufferedImage> thumbnails = Arrays.asList(thumbnail, null);
+
+        List<Action> actions = Compactor.compact(events, thumbnails, CoordinateMode.ABSOLUTE, List.of(), true);
+
+        ClickAction click = assertInstanceOf(ClickAction.class, actions.get(0));
+        assertSame(thumbnail, click.capturedThumbnail);
+    }
+
+    @Test
+    void uebernimmtScreenshotDesMouseDownsInDieDragAction() {
+        List<RawEvent> events = List.of(
+                new MouseDownEvent(0, 0, 0, MouseButton.LEFT),
+                new MouseMoveEvent(10, 10, 0),
+                new MouseMoveEvent(20, 20, 0),
+                new MouseUpEvent(30, 30, 0, MouseButton.LEFT));
+        BufferedImage thumbnail = image();
+        List<BufferedImage> thumbnails = Arrays.asList(thumbnail, null, null, null);
+
+        List<Action> actions = Compactor.compact(events, thumbnails, CoordinateMode.ABSOLUTE, List.of(), true);
+
+        DragAction drag = assertInstanceOf(DragAction.class, actions.get(0));
+        assertSame(thumbnail, drag.capturedThumbnail);
+    }
+
+    @Test
+    void uebernimmtScreenshotDesMouseDownsOhnePassendesMouseUpAlsNotausgang() {
+        List<RawEvent> events = List.of(new MouseDownEvent(0, 5, 5, MouseButton.LEFT));
+        BufferedImage thumbnail = image();
+        List<BufferedImage> thumbnails = Arrays.asList(thumbnail);
+
+        List<Action> actions = Compactor.compact(events, thumbnails, CoordinateMode.ABSOLUTE, List.of(), true);
+
+        MouseDownAction down = assertInstanceOf(MouseDownAction.class, actions.get(0));
+        assertSame(thumbnail, down.capturedThumbnail);
+    }
+
+    @Test
+    void behaeltBeiDoppelklickDenScreenshotDesErstenKlicks() {
+        List<RawEvent> events = new java.util.ArrayList<>();
+        events.addAll(click(0, 10, 100, 100, MouseButton.LEFT));
+        events.addAll(click(100, 110, 100, 100, MouseButton.LEFT));
+        BufferedImage firstThumbnail = image();
+        BufferedImage secondThumbnail = image();
+        List<BufferedImage> thumbnails = Arrays.asList(firstThumbnail, null, secondThumbnail, null);
+
+        List<Action> actions = Compactor.compact(events, thumbnails, CoordinateMode.ABSOLUTE, List.of(), true);
+
+        ClickAction click = assertInstanceOf(ClickAction.class, actions.get(0));
+        assertEquals(2, click.count);
+        assertSame(firstThumbnail, click.capturedThumbnail);
+    }
+
+    @Test
+    void vierParameterUeberladungLiefertKeineScreenshots() {
+        List<Action> actions = compact(click(0, 10, 5, 5, MouseButton.LEFT));
+
+        assertNull(actions.get(0).capturedThumbnail);
     }
 }

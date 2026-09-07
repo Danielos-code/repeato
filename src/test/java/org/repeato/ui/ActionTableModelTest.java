@@ -1,6 +1,7 @@
 package org.repeato.ui;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.repeato.model.MouseButton;
 import org.repeato.model.action.Action;
 import org.repeato.model.action.ClickAction;
@@ -8,10 +9,18 @@ import org.repeato.model.action.HotkeyAction;
 import org.repeato.model.action.TypeTextAction;
 import org.repeato.model.action.WaitAction;
 
+import javax.imageio.ImageIO;
+import javax.swing.Icon;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -22,7 +31,7 @@ class ActionTableModelTest {
     @Test
     void leeresModellHatKeineZeilen() {
         assertEquals(0, model.getRowCount());
-        assertEquals(4, model.getColumnCount());
+        assertEquals(5, model.getColumnCount());
     }
 
     @Test
@@ -150,5 +159,51 @@ class ActionTableModelTest {
 
         assertNotSame(snapshot, model.snapshot());
         assertEquals(1, model.getRowCount());
+    }
+
+    // ------------------------------------------------------------------ Vorschau (S7)
+
+    @Test
+    void spaltenklasseDerVorschauspalteIstIcon() {
+        assertEquals(Icon.class, model.getColumnClass(4));
+    }
+
+    @Test
+    void ohneThumbFeldGibtEsKeineVorschau() {
+        WaitAction wait = new WaitAction();
+        model.setActions(List.of(wait));
+
+        assertNull(model.thumbnailIcon(0));
+    }
+
+    @Test
+    void mitThumbFeldAberOhneGesetztenThumbsOrdnerGibtEsKeineVorschau() {
+        ClickAction click = new ClickAction();
+        click.thumb = "0001.png";
+        model.setActions(List.of(click));
+
+        assertNull(model.thumbnailIcon(0));
+    }
+
+    @Test
+    void fehlendeThumbDateiFuehrtNichtZumAbsturz(@TempDir Path tmp) {
+        ClickAction click = new ClickAction();
+        click.thumb = "0001.png";
+        model.setActions(List.of(click));
+        model.setThumbsDir(tmp);
+
+        assertNull(model.thumbnailIcon(0));
+    }
+
+    @Test
+    void ladeVorhandeneThumbDateiAlsIcon(@TempDir Path tmp) throws IOException {
+        Files.createDirectories(tmp);
+        ImageIO.write(new BufferedImage(4, 3, BufferedImage.TYPE_INT_ARGB), "png", tmp.resolve("0001.png").toFile());
+        ClickAction click = new ClickAction();
+        click.thumb = "0001.png";
+        model.setActions(List.of(click));
+        model.setThumbsDir(tmp);
+
+        assertNotNull(model.thumbnailIcon(0));
     }
 }

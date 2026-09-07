@@ -5,6 +5,7 @@ import com.formdev.flatlaf.FlatLightLaf;
 import org.repeato.backend.AwtScreens;
 import org.repeato.backend.jnativehook.JNativeHookInputSource;
 import org.repeato.backend.robot.RobotInputSink;
+import org.repeato.backend.robot.RobotScreenCapture;
 import org.repeato.control.ControlAction;
 import org.repeato.control.ControlCenter;
 import org.repeato.control.EchoSuppressingInputSink;
@@ -22,6 +23,7 @@ import org.repeato.player.SystemTimeSource;
 import org.repeato.recorder.Compactor;
 import org.repeato.recorder.RawEvent;
 import org.repeato.recorder.Recorder;
+import org.repeato.recorder.ScreenCapture;
 import org.repeato.recorder.SystemClock;
 import org.repeato.store.ExternalChangeException;
 import org.repeato.store.LoadedMacro;
@@ -107,6 +109,7 @@ public class MainFrame extends JFrame {
     private final JButton stopButton = new JButton("■ Stopp");
     private final JButton pauseButton = new JButton("Pause");
     private final JCheckBox dryRunCheckBox = new JCheckBox("Dry-Run");
+    private final JCheckBox screenshotsCheckBox = new JCheckBox("Screenshots", true);
     private final JSpinner speedSpinner = new JSpinner(new SpinnerNumberModel(1.0, 0.25, 5.0, 0.25));
     private final JSpinner repeatSpinner = new JSpinner(new SpinnerNumberModel(1, 1, 999, 1));
     private final JCheckBox infiniteCheckBox = new JCheckBox("Endlos");
@@ -227,6 +230,7 @@ public class MainFrame extends JFrame {
         toolBar.add(infiniteCheckBox);
         toolBar.addSeparator();
         toolBar.add(dryRunCheckBox);
+        toolBar.add(screenshotsCheckBox);
         return toolBar;
     }
 
@@ -244,6 +248,7 @@ public class MainFrame extends JFrame {
         headerLabel.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
         rightPanel.add(headerLabel, BorderLayout.NORTH);
         actionTable.setFillsViewportHeight(true);
+        actionTable.setRowHeight(44); // Platz für die Vorschauspalte (`docs/plan.md` §11)
         actionTable.getSelectionModel().setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         actionTable.getSelectionModel().addListSelectionListener(updateStepButtonsListener());
         actionTable.addMouseListener(editStepOnDoubleClickListener());
@@ -424,6 +429,7 @@ public class MainFrame extends JFrame {
             currentLoaded = store.load(entry.relativePath());
             Macro macro = currentLoaded.macro();
             headerLabel.setText(headerText(macro));
+            actionTableModel.setThumbsDir(store.thumbsDir(entry.relativePath()));
             actionTableModel.setActions(macro.actions);
             playButton.setEnabled(true);
             setDirty(false);
@@ -548,7 +554,7 @@ public class MainFrame extends JFrame {
     }
 
     private void startRecordingNow() {
-        recorder = new Recorder(new SystemClock());
+        recorder = new Recorder(new SystemClock(), screenCaptureForRecording());
         controlCenter.setRecorder(recorder);
         recording = true;
         recordButton.setEnabled(true);
@@ -571,8 +577,26 @@ public class MainFrame extends JFrame {
             return;
         }
         List<ScreenInfo> screens = AwtScreens.current();
-        List<Action> actions = Compactor.compact(events, CoordinateMode.SCREEN_RELATIVE, screens, true);
+        List<Action> actions = Compactor.compact(
+                events, recorder.thumbnails(), CoordinateMode.SCREEN_RELATIVE, screens, true);
         promptAndSaveNewMacro(actions, screens);
+    }
+
+    /**
+     * `docs/plan.md` §11: Klick-Screenshots sind abschaltbar. Ein Fehlschlag beim Aufbau von
+     * {@code Robot} (z. B. keine grafische Sitzung) darf die Aufnahme nicht verhindern —
+     * Screenshots sind entbehrlich, dann läuft die Aufnahme einfach ohne sie weiter.
+     */
+    private ScreenCapture screenCaptureForRecording() {
+        if (!screenshotsCheckBox.isSelected()) {
+            return ScreenCapture.NONE;
+        }
+        try {
+            return new RobotScreenCapture();
+        } catch (AWTException e) {
+            log.warn("Klick-Screenshots nicht verfügbar (keine grafische Sitzung?)", e);
+            return ScreenCapture.NONE;
+        }
     }
 
     private void promptAndSaveNewMacro(List<Action> actions, List<ScreenInfo> screens) {

@@ -4,9 +4,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.repeato.model.CoordinateMode;
 import org.repeato.model.Macro;
+import org.repeato.model.MouseButton;
 import org.repeato.model.ScreenInfo;
+import org.repeato.model.action.Action;
+import org.repeato.model.action.ClickAction;
 import org.repeato.model.action.WaitAction;
 
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -14,6 +18,7 @@ import java.nio.file.attribute.FileTime;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
+import javax.imageio.ImageIO;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -169,6 +174,87 @@ class StoreTest {
         assertEquals(Path.of("Archiv", "2026", "rechnung.macro.json"), neuerPfad);
         assertFalse(Files.exists(store.macrosRoot().resolve(relativePath)));
         assertTrue(Files.exists(store.macrosRoot().resolve(neuerPfad)));
+    }
+
+    // ------------------------------------------------------------------ Screenshots (S7)
+
+    private Macro macroWithThumbnail(String description) {
+        Macro macro = macro(description);
+        ClickAction click = new ClickAction();
+        click.button = MouseButton.LEFT;
+        click.x = 0.5;
+        click.y = 0.5;
+        click.capturedThumbnail = new BufferedImage(4, 3, BufferedImage.TYPE_INT_ARGB);
+        macro.actions = List.of(click);
+        return macro;
+    }
+
+    @Test
+    void schreibtScreenshotAlsPngInThumbsOrdnerUndSetztThumbFeld(@TempDir Path tmp) throws IOException {
+        Store store = new Store(tmp.resolve(".repeato"));
+        store.ensureInitialized();
+        Path relativePath = Path.of("Buchhaltung", "rechnung-anlegen.macro.json");
+
+        store.createNew(relativePath, macroWithThumbnail("mit Screenshot"));
+
+        Path thumbFile = store.macrosRoot().resolve("Buchhaltung").resolve("rechnung-anlegen.thumbs").resolve("0001.png");
+        assertTrue(Files.exists(thumbFile));
+        assertEquals(4, ImageIO.read(thumbFile.toFile()).getWidth());
+
+        Action loadedAction = store.load(relativePath).macro().actions.get(0);
+        assertEquals("0001.png", loadedAction.thumb);
+    }
+
+    @Test
+    void legtKeinenThumbsOrdnerAnWennKeineAktionEinenScreenshotHat(@TempDir Path tmp) throws IOException {
+        Store store = new Store(tmp.resolve(".repeato"));
+        store.ensureInitialized();
+        Path relativePath = Path.of("login-flow.macro.json");
+
+        store.createNew(relativePath, macro("ohne Screenshot"));
+
+        assertFalse(Files.isDirectory(store.macrosRoot().resolve("login-flow.thumbs")));
+    }
+
+    @Test
+    void benennenVerschiebtVorhandenenThumbsOrdnerMit(@TempDir Path tmp) throws IOException {
+        Store store = new Store(tmp.resolve(".repeato"));
+        store.ensureInitialized();
+        Path relativePath = Path.of("Buchhaltung", "alt.macro.json");
+        store.createNew(relativePath, macroWithThumbnail("Original"));
+
+        Path neuerPfad = store.rename(relativePath, "neu");
+
+        assertFalse(Files.isDirectory(store.macrosRoot().resolve("Buchhaltung").resolve("alt.thumbs")));
+        assertTrue(Files.exists(
+                store.macrosRoot().resolve("Buchhaltung").resolve("neu.thumbs").resolve("0001.png")));
+        assertEquals(Path.of("Buchhaltung", "neu.macro.json"), neuerPfad);
+    }
+
+    @Test
+    void verschiebenInAndereKategorieVerschiebtVorhandenenThumbsOrdnerMit(@TempDir Path tmp) throws IOException {
+        Store store = new Store(tmp.resolve(".repeato"));
+        store.ensureInitialized();
+        Path relativePath = Path.of("Buchhaltung", "rechnung.macro.json");
+        store.createNew(relativePath, macroWithThumbnail("Original"));
+
+        Path neuerPfad = store.move(relativePath, Path.of("Archiv", "2026"));
+
+        assertTrue(Files.exists(
+                store.macrosRoot().resolve("Archiv").resolve("2026").resolve("rechnung.thumbs").resolve("0001.png")));
+        assertEquals(Path.of("Archiv", "2026", "rechnung.macro.json"), neuerPfad);
+    }
+
+    @Test
+    void benennenOhneVorhandenenThumbsOrdnerWirftKeinenFehler(@TempDir Path tmp) throws IOException {
+        Store store = new Store(tmp.resolve(".repeato"));
+        store.ensureInitialized();
+        Path relativePath = Path.of("alt.macro.json");
+        store.createNew(relativePath, macro("Original"));
+
+        Path neuerPfad = store.rename(relativePath, "neu");
+
+        assertEquals(Path.of("neu.macro.json"), neuerPfad);
     }
 
     private static void assumeSupportsPosixPermissions() {

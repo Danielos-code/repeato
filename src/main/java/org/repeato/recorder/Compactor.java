@@ -20,8 +20,12 @@ import org.repeato.model.action.PointerAction;
 import org.repeato.model.action.ScrollAction;
 import org.repeato.model.action.TypeTextAction;
 
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -51,12 +55,41 @@ public final class Compactor {
 
     public static List<Action> compact(List<RawEvent> events, CoordinateMode mode,
                                         List<ScreenInfo> screens, boolean typeTextCompaction) {
+        return compact(events, Collections.emptyList(), mode, screens, typeTextCompaction);
+    }
+
+    /**
+     * Wie {@link #compact(List, CoordinateMode, List, boolean)}, zusätzlich mit den während
+     * der Aufnahme erfassten Klick-Screenshots (`docs/plan.md` §11) — {@code thumbnails}
+     * läuft parallel zu {@code events} (siehe {@code Recorder#thumbnails()}). Bleibt trotzdem
+     * eine reine Funktion: dieselben Eingaben liefern dieselbe Ausgabe.
+     */
+    public static List<Action> compact(List<RawEvent> events, List<BufferedImage> thumbnails, CoordinateMode mode,
+                                        List<ScreenInfo> screens, boolean typeTextCompaction) {
+        Map<RawEvent.MouseDownEvent, BufferedImage> thumbnailsByDown = indexThumbnailsByMouseDown(events, thumbnails);
         List<Unit> units = foldHotkeys(events);
         units = foldTypeText(units, typeTextCompaction);
-        units = foldMouseGestures(units);
+        units = foldMouseGestures(units, thumbnailsByDown);
         units = foldRemainingKeys(units);
         units = resolveMouseCoordinates(units, mode, screens);
         return assignDelaysAndCollect(units);
+    }
+
+    /**
+     * Ordnet jedem {@code MouseDownEvent} sein Screenshot-Bild über Objektidentität zu (nicht
+     * Wertgleichheit) — vermeidet Kollisionen zwischen zwei wertgleichen Down-Events an
+     * derselben Position.
+     */
+    private static Map<RawEvent.MouseDownEvent, BufferedImage> indexThumbnailsByMouseDown(
+            List<RawEvent> events, List<BufferedImage> thumbnails) {
+        Map<RawEvent.MouseDownEvent, BufferedImage> map = new IdentityHashMap<>();
+        for (int i = 0; i < events.size(); i++) {
+            if (events.get(i) instanceof RawEvent.MouseDownEvent down && i < thumbnails.size()
+                    && thumbnails.get(i) != null) {
+                map.put(down, thumbnails.get(i));
+            }
+        }
+        return map;
     }
 
     // ---------------------------------------------------------------- Stufe 1: Hotkeys
@@ -273,13 +306,14 @@ public final class Compactor {
 
     // ------------------------------------------------------------------ Stufe 3: Maus
 
-    private static List<Unit> foldMouseGestures(List<Unit> units) {
+    private static List<Unit> foldMouseGestures(List<Unit> units, Map<RawEvent.MouseDownEvent, BufferedImage> thumbnailsByDown) {
         List<Unit> result = new ArrayList<>();
         ClickGesture previousClick = null;
         int i = 0;
         while (i < units.size()) {
             Unit u = units.get(i);
             if (u instanceof RawUnit(RawEvent.MouseDownEvent down)) {
+                BufferedImage thumbnail = thumbnailsByDown.get(down);
                 int j = i + 1;
                 List<int[]> path = new ArrayList<>();
                 path.add(new int[]{down.x(), down.y()});
@@ -297,7 +331,7 @@ public final class Compactor {
                             previousClick = merged;
                         } else {
                             ClickGesture click = new ClickGesture(
-                                    down.timestamp(), up.timestamp(), down.x(), down.y(), down.button(), 1);
+                                    down.timestamp(), up.timestamp(), down.x(), down.y(), down.button(), 1, thumbnail);
                             result.add(new GestureUnit(click));
                             previousClick = click;
                         }
@@ -307,12 +341,12 @@ public final class Compactor {
                         int[] first = path.get(0);
                         int[] last = path.get(path.size() - 1);
                         result.add(new GestureUnit(new DragGesture(down.timestamp(), up.timestamp(),
-                                first[0], first[1], last[0], last[1], simplified, down.button())));
+                                first[0], first[1], last[0], last[1], simplified, down.button(), thumbnail)));
                     }
                     i = j + 1;
                 } else {
                     previousClick = null;
-                    result.add(new GestureUnit(new MouseDownGesture(down.timestamp(), down.x(), down.y(), down.button())));
+                    result.add(new GestureUnit(new MouseDownGesture(down.timestamp(), down.x(), down.y(), down.button(), thumbnail)));
                     i++;
                 }
             } else if (u instanceof RawUnit(RawEvent.MouseUpEvent up)) {
@@ -356,7 +390,9 @@ public final class Compactor {
         if (distance(down.x(), down.y(), previous.x, previous.y) > DOUBLE_CLICK_DISTANCE_PX) {
             return null;
         }
-        return new ClickGesture(previous.start, up.timestamp(), previous.x, previous.y, previous.button, 2);
+        // Bewusst das Bild des ERSTEN Klicks: der früheste Screenshot, bevor irgendeine
+        // Reaktion auf der Oberfläche sichtbar wurde (`docs/plan.md` §11).
+        return new ClickGesture(previous.start, up.timestamp(), previous.x, previous.y, previous.button, 2, previous.thumbnail);
     }
 
     private static double maxDistanceFromFirst(List<int[]> path) {
@@ -375,17 +411,18 @@ public final class Compactor {
     private sealed interface Gesture {
     }
 
-    private record ClickGesture(long start, long end, int x, int y, MouseButton button, int count) implements Gesture {
+    private record ClickGesture(long start, long end, int x, int y, MouseButton button, int count,
+                                 BufferedImage thumbnail) implements Gesture {
     }
 
     private record DragGesture(long start, long end, int fromX, int fromY, int toX, int toY,
-                                List<int[]> path, MouseButton button) implements Gesture {
+                                List<int[]> path, MouseButton button, BufferedImage thumbnail) implements Gesture {
     }
 
     private record MoveGesture(long start, long end, List<int[]> path) implements Gesture {
     }
 
-    private record MouseDownGesture(long start, int x, int y, MouseButton button) implements Gesture {
+    private record MouseDownGesture(long start, int x, int y, MouseButton button, BufferedImage thumbnail) implements Gesture {
     }
 
     private record MouseUpGesture(long start, int x, int y, MouseButton button) implements Gesture {
@@ -473,6 +510,7 @@ public final class Compactor {
                 ClickAction action = new ClickAction();
                 action.button = c.button();
                 action.count = c.count();
+                action.capturedThumbnail = c.thumbnail();
                 assignPoint(action, mode, c.x(), c.y(), screens);
                 yield new ActionUnit(action, c.start(), c.end());
             }
@@ -480,6 +518,7 @@ public final class Compactor {
                 DragAction action = new DragAction();
                 action.button = d.button();
                 action.duration = (int) (d.end() - d.start());
+                action.capturedThumbnail = d.thumbnail();
                 RelativePoint from = CoordinateConverter.toRelative(mode, d.fromX(), d.fromY(), screens);
                 RelativePoint to = CoordinateConverter.toRelative(mode, d.toX(), d.toY(), screens);
                 action.from = new double[]{from.x(), from.y()};
@@ -499,6 +538,7 @@ public final class Compactor {
             case MouseDownGesture md -> {
                 MouseDownAction action = new MouseDownAction();
                 action.button = md.button();
+                action.capturedThumbnail = md.thumbnail();
                 assignPoint(action, mode, md.x(), md.y(), screens);
                 yield new ActionUnit(action, md.start(), md.start());
             }
