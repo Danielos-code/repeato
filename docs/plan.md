@@ -863,7 +863,10 @@ Vom Nutzer auf Windows bzw. in einer Linux-Xorg-Sitzung durchzuführen:
 
 1. **Paketname und Projektname im Code.** Vorschlag `org.repeato` — vom Nutzer zu
    bestätigen.
-2. **Lizenz.** Nicht besprochen.
+2. **Lizenz.** MIT, entschieden am 2026-09-08 im Hinblick auf eine spätere
+   Veröffentlichung auf GitHub — permissiv, kompatibel mit den verwendeten
+   Abhängigkeiten (Jackson/FlatLaf: Apache-2.0, Logback: EPL/LGPL,
+   JNativeHook: LGPL-3.0). Siehe `LICENSE` im Projektwurzelverzeichnis.
 3. **Verhalten, wenn der Nutzer während der Wiedergabe selbst die Maus bewegt.** MVP: das
    Makro läuft stur weiter. Ob ein automatischer Abbruch bei erkannter Nutzerbewegung
    sinnvoll wäre, hängt an der Echo-Unterdrückung und ist erst nach ersten Praxiserfahrungen

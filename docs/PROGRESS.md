@@ -15,12 +15,12 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 
 | | |
 |---|---|
-| **Aktiver Slice** | S9 · Einstellungen, Logging, Abnahme |
-| **Zuletzt abgeschlossen** | S6 · Schritt-Editor (vom Nutzer manuell abgenommen, 2026-09-04) |
-| **Nächster Schritt** | Manuelle Abnahme S7 (Punkte 16, 18), S8 (Punkte 17, 19) und S9 (Punkte 25–28) durch den Nutzer auf Windows/Xorg |
-| **Blockiert durch** | manuelle Abnahme S7, S8 und S9 |
+| **Aktiver Slice** | — (alle 10 Slices abgeschlossen) |
+| **Zuletzt abgeschlossen** | S9 · Einstellungen, Logging, Abnahme (vom Nutzer manuell abgenommen, 2026-09-08) |
+| **Nächster Schritt** | Offen bleibt nur Punkt 24 (Mehrmonitor-Skalierung, S6) sowie Entscheidung #2 „Lizenz" |
+| **Blockiert durch** | nichts |
 
-**Gesamt:** 6 von 10 Slices abgeschlossen, S7, S8 und S9 implementiert und warten auf manuelle Abnahme.
+**Gesamt:** 10 von 10 Slices abgeschlossen. Punkt 24 der Abnahmeliste (Mehrmonitor-Skalierung) steht noch aus, blockiert aber keinen Slice.
 
 ---
 
@@ -39,9 +39,9 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 | S4 | Ablage & Oberfläche | ✅ | Makros im Baum verwalten und per Knopf starten |
 | S5 | Steuerung & Not-Aus | ✅ | `Pause` stoppt jederzeit, ohne hängende Tasten |
 | S6 | Schritt-Editor | ✅ | Aufnahme in der UI nachbearbeiten und speichern |
-| S7 | Klick-Screenshots | 🟡 | Schrittliste zeigt, worauf geklickt wurde |
-| S8 | Zeitplan & Autostart | ⬜ | Makro startet zur geplanten Zeit mit Vorwarnung |
-| S9 | Einstellungen, Logging, Abnahme | 🟡 | Manuelle Abnahmeliste vollständig durch |
+| S7 | Klick-Screenshots | ✅ | Schrittliste zeigt, worauf geklickt wurde |
+| S8 | Zeitplan & Autostart | ✅ | Makro startet zur geplanten Zeit mit Vorwarnung |
+| S9 | Einstellungen, Logging, Abnahme | ✅ | Manuelle Abnahmeliste vollständig durch |
 
 ---
 
@@ -244,10 +244,10 @@ editierbar; der Pfad ist bei Bedarf von Hand im JSON änderbar.
 Nicht enthalten (bewusst, `docs/plan.md` §19): Drag-and-drop, Mehrfachauswahl,
 Undo/Redo, Suchen/Ersetzen.
 
-## S7 · Klick-Screenshots 🟡
+## S7 · Klick-Screenshots ✅
 
-Implementiert, `mvn test` grün (159 Tests), lint-frei. Wartet auf manuelle Abnahme durch den
-Nutzer auf Windows/Xorg (Abnahmeliste unten, Punkte 16 und 18) — nur dann wird der Slice ✅.
+Implementiert, `mvn test` grün (159 Tests), lint-frei. ✅ **Vom Nutzer auf Windows/Xorg manuell
+abgenommen (2026-09-08)** (Abnahmeliste unten, Punkte 16 und 18).
 
 - [x] Ausschnitt (120×80) **vor** dem Klick aufnehmen — neue Schnittstelle
   `org.repeato.recorder.ScreenCapture` (Architekturregel 2, analog `InputSource`/`InputSink`),
@@ -280,11 +280,10 @@ Nutzer auf Windows/Xorg (Abnahmeliste unten, Punkte 16 und 18) — nur dann wird
 (5) — alle gegen Attrappen/Testbilder, ohne Bildschirm. `RobotScreenCapture` selbst ist wie
 `RobotInputSink` **nur manuell verifizierbar** (`docs/plan.md` §18).
 
-## S8 · Zeitplan & Autostart 🟡
+## S8 · Zeitplan & Autostart ✅
 
-Implementiert, `mvn test` grün (189 Tests), `mvn package` baut. Wartet auf manuelle Abnahme
-durch den Nutzer auf Windows/Xorg (Abnahmeliste unten, Punkte 17 und 19) — nur dann wird der
-Slice ✅.
+Implementiert, `mvn test` grün (189 Tests), `mvn package` baut. ✅ **Vom Nutzer auf
+Windows/Xorg manuell abgenommen (2026-09-08)** (Abnahmeliste unten, Punkte 17 und 19).
 
 - [x] `~/.repeato/schedule.json`, getrennt von den Makrodateien — neues Paket
   `org.repeato.schedule` (Kern, kein Swing): `ScheduleEntry` als **geschlossene** (`sealed`,
@@ -336,11 +335,11 @@ der Abweichungen-Tabelle, da Ergänzung statt Abweichung.
 `WindowsAutostartInstaller` sind wie `ActionEditDialog`/`RobotInputSink` **nur manuell
 verifizierbar** (`docs/plan.md` §18).
 
-## S9 · Einstellungen, Logging, Abnahme 🟡
+## S9 · Einstellungen, Logging, Abnahme ✅
 
 Implementiert, `mvn test` grün (200 Tests), `mvn package` baut ein ausführbares Fat-JAR.
-Wartet auf manuelle Abnahme durch den Nutzer auf Windows/Xorg (Abnahmeliste unten, Punkte
-25–28) — nur dann wird der Slice ✅.
+✅ **Vom Nutzer auf Windows/Xorg manuell abgenommen (2026-09-08)** (Abnahmeliste unten,
+Punkte 25–28).
 
 - [x] `~/.repeato/settings.json` mit allen Feldern aus `docs/plan.md` §15 — `Settings` um alle
   restlichen Felder erweitert (Arbeitsverzeichnis, drei Hotkey-Bindungen, Standard-
@@ -387,8 +386,8 @@ Wartet auf manuelle Abnahme durch den Nutzer auf Windows/Xorg (Abnahmeliste unte
   aber ohne Classpath/Main-Class lief `java -jar target/repeato-*.jar` (`CLAUDE.md`) nicht.
   Geprüft: `unzip -p target/repeato-*.jar META-INF/MANIFEST.MF` zeigt die Main-Class,
   `logback.xml` liegt im JAR.
-- [ ] Manuelle Abnahmeliste vollständig durch (siehe unten, Punkte 25–28 sind S9-spezifisch;
-  16–19, 24 aus S7/S8 stehen ebenfalls noch aus)
+- [x] Manuelle Abnahmeliste S7/S8/S9 vollständig durch (siehe unten, Punkte 16–19, 25–28);
+  Punkt 24 (Mehrmonitor-Skalierung, S6) steht weiterhin aus, betrifft aber keinen dieser Slices
 
 **Neue Tests:** `SettingsStoreTest` (+1, inkl. Alt-Datei-Kompatibilität), `HotkeyDispatcherTest`
 (+1, `rebind`), `StoreTest` (+1, getrenntes Makroverzeichnis), `RecorderTest` (+2,
@@ -420,19 +419,19 @@ Auf der Entwicklungsmaschine (Wayland) nicht prüfbar. Quelle: `docs/plan.md` §
 | 13 | Not-Aus während langer `WAIT`-Aktion greift sofort | S5 | ✅ |
 | 14 | Endloswiedergabe lässt sich mit `Pause` beenden | S5 | ✅ |
 | 15 | Geschwindigkeit 0,25× und 5× verhalten sich plausibel | S5 | ✅ |
-| 16 | Klick-Screenshots zeigen den Zustand **vor** dem Klick | S7 | ⬜ |
-| 17 | Geplanter Start zeigt Vorwarnfenster und lässt sich abbrechen | S8 | ⬜ |
-| 18 | Makro läuft nach Löschen des `.thumbs`-Ordners weiter | S7 | ⬜ |
-| 19 | Autostart-Häkchen legt den Eintrag an und entfernt ihn wieder | S8 | ⬜ |
+| 16 | Klick-Screenshots zeigen den Zustand **vor** dem Klick | S7 | ✅ |
+| 17 | Geplanter Start zeigt Vorwarnfenster und lässt sich abbrechen | S8 | ✅ |
+| 18 | Makro läuft nach Löschen des `.thumbs`-Ordners weiter | S7 | ✅ |
+| 19 | Autostart-Häkchen legt den Eintrag an und entfernt ihn wieder | S8 | ✅ |
 | 20 | Schritt bearbeiten (Delay, Text, X/Y je nach Typ), löschen, per Hoch/Runter verschieben — Schrittliste aktualisiert sich sofort | S6 | ✅ |
 | 21 | Sternchen im Titel erscheint bei Änderung, verschwindet nach „Speichern" | S6 | ✅ |
 | 22 | Makrowechsel im Baum bei ungespeicherten Änderungen fragt nach, Datei parallel im Texteditor geändert löst beim Speichern die Konfliktwarnung aus | S6 | ✅ |
 | 23 | Wiedergabe trifft bei Windows-Anzeigeskalierung ≠ 100 % (z. B. 150 %) — DPI-Fix nach Meldung vom 2026-09-06 | S6 | ✅ |
 | 24 | Wiedergabe trifft bei mehreren Monitoren mit unterschiedlicher Skalierung (bekannte Restgrenze an der Monitorgrenze, `plan.md` §6) | S6 | ⬜ |
-| 25 | Einstellungen-Dialog: Hotkeys umbelegen wirkt sofort (alte Kombination reagiert nicht mehr, neue schon), ungültige Eingabe wird abgewiesen | S9 | ⬜ |
-| 26 | Dunkles Thema bleibt nach Neustart erhalten (aus `settings.json` gelesen) | S9 | ⬜ |
-| 27 | Einmaliger Hinweis erscheint beim allerersten Start und danach nicht mehr | S9 | ⬜ |
-| 28 | Nach Wiedergabe/Aufnahme steht ein neuer Eintrag in `~/.repeato/logs/repeato.log` | S9 | ⬜ |
+| 25 | Einstellungen-Dialog: Hotkeys umbelegen wirkt sofort (alte Kombination reagiert nicht mehr, neue schon), ungültige Eingabe wird abgewiesen | S9 | ✅ |
+| 26 | Dunkles Thema bleibt nach Neustart erhalten (aus `settings.json` gelesen) | S9 | ✅ |
+| 27 | Einmaliger Hinweis erscheint beim allerersten Start und danach nicht mehr | S9 | ✅ |
+| 28 | Nach Wiedergabe/Aufnahme steht ein neuer Eintrag in `~/.repeato/logs/repeato.log` | S9 | ✅ |
 
 Hinweis zu #9/#10: Die dortige Abnahme fand vermutlich bei 100 % Skalierung statt — der
 DPI-Bug (#23) trat erst bei 150 % zutage. Kein Widerspruch, aber #23/#24 sind die genauere
@@ -447,7 +446,7 @@ Aus `docs/plan.md` §20. Erledigte hierher nachtragen, nicht in `plan.md` verste
 | # | Frage | Fällig bis | Status |
 |---|---|---|---|
 | 1 | Paketname im Code (Vorschlag `org.repeato`) | S0 | ✅ `org.repeato` bestätigt |
-| 2 | Lizenz | vor Veröffentlichung | ⬜ |
+| 2 | Lizenz | vor Veröffentlichung | ✅ MIT, `LICENSE`-Datei angelegt (2026-09-08) |
 | 3 | Abbruch bei Nutzer-Mausbewegung während der Wiedergabe? | nach Praxiserfahrung | ⏸️ |
 | 4 | Versionen der Abhängigkeiten prüfen (v. a. JNativeHook) | S0 | ✅ siehe S0-Notiz — JNativeHook weiterhin 2.2.2, keine neueren Releases |
 
