@@ -1,0 +1,48 @@
+package org.repeato.autostart;
+
+import java.net.URISyntaxException;
+import java.nio.file.Path;
+import java.util.Locale;
+import java.util.Optional;
+
+/**
+ * Wählt den passenden {@link AutostartInstaller} für die aktuelle Plattform
+ * (`docs/plan.md` §13) — leer, wenn weder Windows noch Linux erkannt wird (z. B. macOS, für
+ * das §13 keinen Autostart-Weg vorsieht).
+ */
+public final class AutostartInstallers {
+
+    private AutostartInstallers() {
+    }
+
+    public static Optional<AutostartInstaller> forCurrentPlatform() {
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        String jarPath = runningJarPath();
+        if (os.contains("win")) {
+            String appData = System.getenv("APPDATA");
+            if (appData == null) {
+                return Optional.empty();
+            }
+            Path startupFolder = Path.of(appData, "Microsoft", "Windows", "Start Menu", "Programs", "Startup");
+            return Optional.of(new WindowsAutostartInstaller(startupFolder, jarPath));
+        }
+        if (os.contains("nux") || os.contains("nix")) {
+            Path home = Path.of(System.getProperty("user.home"));
+            return Optional.of(new LinuxAutostartInstaller(home, jarPath));
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Pfad des laufenden Jars über die {@code CodeSource} der eigenen Klasse — bekannte
+     * Einschränkung: verschiebt sich das Jar, muss Autostart neu aktiviert werden.
+     */
+    private static String runningJarPath() {
+        try {
+            return Path.of(AutostartInstallers.class.getProtectionDomain().getCodeSource()
+                    .getLocation().toURI()).toString();
+        } catch (URISyntaxException | NullPointerException e) {
+            return "repeato.jar";
+        }
+    }
+}

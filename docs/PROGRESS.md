@@ -15,12 +15,12 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 
 | | |
 |---|---|
-| **Aktiver Slice** | S7 · Klick-Screenshots |
+| **Aktiver Slice** | S8 · Zeitplan & Autostart |
 | **Zuletzt abgeschlossen** | S6 · Schritt-Editor (vom Nutzer manuell abgenommen, 2026-09-04) |
-| **Nächster Schritt** | S7: manuelle Abnahme (Punkte 16, 18) durch den Nutzer auf Windows/Xorg |
-| **Blockiert durch** | manuelle Abnahme S7 |
+| **Nächster Schritt** | Manuelle Abnahme S7 (Punkte 16, 18) und S8 (Punkte 17, 19) durch den Nutzer auf Windows/Xorg |
+| **Blockiert durch** | manuelle Abnahme S7 und S8 |
 
-**Gesamt:** 6 von 10 Slices abgeschlossen.
+**Gesamt:** 6 von 10 Slices abgeschlossen, S7 und S8 implementiert und warten auf manuelle Abnahme.
 
 ---
 
@@ -280,16 +280,61 @@ Nutzer auf Windows/Xorg (Abnahmeliste unten, Punkte 16 und 18) — nur dann wird
 (5) — alle gegen Attrappen/Testbilder, ohne Bildschirm. `RobotScreenCapture` selbst ist wie
 `RobotInputSink` **nur manuell verifizierbar** (`docs/plan.md` §18).
 
-## S8 · Zeitplan & Autostart ⬜
+## S8 · Zeitplan & Autostart 🟡
 
-- [ ] `~/.repeato/schedule.json`, getrennt von den Makrodateien
-- [ ] Einmalig / täglich / wöchentlich (keine Cron-Syntax)
-- [ ] Berechnung des nächsten Ausführungszeitpunkts, gegen einspeisbare Uhr getestet
-- [ ] Verpasste Läufe protokollieren und **überspringen**, nicht nachholen
-- [ ] Verwaiste Einträge beim Start sichtbar markieren
-- [ ] **Vorwarnfenster** 10 s, immer im Vordergrund, abbrechbar auch per `Pause`
-- [ ] Autostart Windows (Autostart-Ordner) und Linux (`~/.config/autostart/`)
-- [ ] Option „minimiert im Tray starten", beide Häkchen standardmäßig aus
+Implementiert, `mvn test` grün (189 Tests), `mvn package` baut. Wartet auf manuelle Abnahme
+durch den Nutzer auf Windows/Xorg (Abnahmeliste unten, Punkte 17 und 19) — nur dann wird der
+Slice ✅.
+
+- [x] `~/.repeato/schedule.json`, getrennt von den Makrodateien — neues Paket
+  `org.repeato.schedule` (Kern, kein Swing): `ScheduleEntry` als **geschlossene** (`sealed`,
+  anders als `Action`s offene Registry) Hierarchie `OnceSchedule`/`DailySchedule`/
+  `WeeklySchedule`, `ScheduleCodec` (Jackson-Setup 1:1 aus `MacroCodec` übernommen),
+  `ScheduleStore` liest/schreibt immer die ganze Liste, wie `Store` es für Makros tut.
+- [x] Einmalig / täglich / wöchentlich (keine Cron-Syntax) — siehe oben.
+- [x] Berechnung des nächsten Ausführungszeitpunkts, gegen einspeisbare Uhr getestet —
+  `ScheduleCalculator` (reine Funktion) plus ein drittes, eigenes Zeit-Interface
+  `ScheduleClock` (`ZonedDateTime now()`), bewusst getrennt von `player.TimeSource`
+  (sleep-basiert) und `recorder.Clock` (`long millis()`).
+- [x] Verpasste Läufe protokollieren und **überspringen**, nicht nachholen — `Scheduler.tick()`
+  vergleicht bei jedem Aufruf den zuletzt gespeicherten Prüfzeitpunkt (`lastCheckedAt`, eigene
+  Datei `schedule-state.json`, getrennt von `schedule.json` um Read-Modify-Write-Kollisionen
+  zwischen UI- und Scheduler-Thread zu vermeiden) gegen `clock.now()`: normale Tick-Abstände
+  lösen `onDue` aus, große Lücken (App war zu, Rechner hat geschlafen) lösen `onMissed` aus,
+  ohne den Lauf nachzuholen. Ein `ScheduledExecutorService` in `Main` tickt alle 20s.
+- [x] Verwaiste Einträge beim Start sichtbar markieren — reine Anzeige-Prüfung (kein
+  Scheduler-Ereignis) in `ScheduleTableModel`; zusätzlich löst ein fälliger, aber verwaister
+  Eintrag im `Scheduler` `onOrphaned` statt `onDue` aus (Makro könnte während der Laufzeit
+  gelöscht worden sein).
+- [x] **Vorwarnfenster** 10 s, immer im Vordergrund, abbrechbar auch per `Pause` —
+  `ScheduledStartWindow` (eigenes `JDialog`, `alwaysOnTop`), bewusst **kein** erzwungenes
+  Teilen von Code mit `CountdownRunner` (andere Anforderungen: eigenes Fenster statt
+  Label-Update). Hängt sich in `MainFrame.notAus()` ein — derselbe `STOP`-Hotkey (`Pause`),
+  keine neue Hotkey-Infrastruktur. `MainFrame.startPlaybackNow()` wurde in `playMacro(Macro,
+  PlaybackOptions)` extrahiert, damit ein geplanter Lauf ohne Baumauswahl starten kann;
+  Scheduler-Läufe nutzen feste Standard-`PlaybackOptions` (kein Dry-Run, Speed 1×, ein
+  Durchlauf), keine Wiedergabeparameter pro Zeitplan-Eintrag.
+- [x] Autostart Windows (Autostart-Ordner) und Linux (`~/.config/autostart/`) — neues Paket
+  `org.repeato.autostart`: `LinuxAutostartInstaller` (Datei-I/O, automatisiert testbar, auch
+  auf der Wayland-Maschine) und `WindowsAutostartInstaller` (`.bat` mit `javaw` statt `java`,
+  kein `.lnk` nötig — Windows führt jede Datei im Autostart-Ordner aus, **nur manuell
+  prüfbar**). `AutostartInstallers.forCurrentPlatform()` wählt anhand `os.name`.
+- [x] Option „minimiert im Tray starten", beide Häkchen standardmäßig aus — beide als
+  `JCheckBoxMenuItem` im neuen Menü "Zeitplan" in `MainFrame`.
+
+**Vorgriff auf §15 (Einstellungen):** `settings.json` ist eigentlich vollständig S9-Scope,
+aber Autostart/Tray-Minimierung sind ohne Persistenz nutzlos. Neues, bewusst schlankes Paket
+`org.repeato.settings` (`Settings` mit genau den zwei Feldern `autostartEnabled`/
+`startMinimizedToTray`, `SettingsStore` für `~/.repeato/settings.json`) — S9 erweitert diese
+Klasse um die übrigen §15-Felder, gleicher Dateipfad, gleiches Codec-Muster. Kein Eintrag in
+der Abweichungen-Tabelle, da Ergänzung statt Abweichung.
+
+**Neue Tests:** `ScheduleCalculatorTest` (7), `SchedulerTest` (6), `ScheduleCodecTest` (2),
+`ScheduleStoreTest` (4), `SettingsStoreTest` (2), `LinuxAutostartInstallerTest` (3),
+`ScheduleTableModelTest` (6) — alle gegen Attrappen/Testverzeichnisse, ohne Bildschirm.
+`ScheduleDialog`, `ScheduleEntryEditDialog`, `ScheduledStartWindow` und
+`WindowsAutostartInstaller` sind wie `ActionEditDialog`/`RobotInputSink` **nur manuell
+verifizierbar** (`docs/plan.md` §18).
 
 ## S9 · Einstellungen, Logging, Abnahme ⬜
 

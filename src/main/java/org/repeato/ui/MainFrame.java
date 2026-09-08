@@ -16,6 +16,7 @@ import org.repeato.model.CoordinateMode;
 import org.repeato.model.Macro;
 import org.repeato.model.ScreenInfo;
 import org.repeato.model.action.Action;
+import org.repeato.autostart.AutostartInstaller;
 import org.repeato.player.PlaybackOptions;
 import org.repeato.player.PlaybackResult;
 import org.repeato.player.Player;
@@ -25,6 +26,10 @@ import org.repeato.recorder.RawEvent;
 import org.repeato.recorder.Recorder;
 import org.repeato.recorder.ScreenCapture;
 import org.repeato.recorder.SystemClock;
+import org.repeato.schedule.ScheduleStore;
+import org.repeato.schedule.Scheduler;
+import org.repeato.settings.Settings;
+import org.repeato.settings.SettingsStore;
 import org.repeato.store.ExternalChangeException;
 import org.repeato.store.LoadedMacro;
 import org.repeato.store.Store;
@@ -74,6 +79,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Hauptfenster (`docs/plan.md` §14): Ordnerbaum links, Schrittliste mit Schritt-Editor
@@ -133,14 +139,30 @@ public class MainFrame extends JFrame {
     private boolean playing;
     private boolean paused;
 
+    private final ScheduleStore scheduleStore;
+    private final Scheduler scheduler;
+    private final SettingsStore settingsStore;
+    private final Optional<AutostartInstaller> autostartInstaller;
+    private Settings settings;
+    private ScheduledStartWindow activeScheduledStartWindow;
+
+    private static final PlaybackOptions SCHEDULED_PLAYBACK_OPTIONS = PlaybackOptions.defaults();
+
     public MainFrame(Store store, JNativeHookInputSource globalHook, ControlCenter controlCenter,
-                      HotkeyDispatcher hotkeys, EchoSuppressor echo) {
+                      HotkeyDispatcher hotkeys, EchoSuppressor echo, ScheduleStore scheduleStore,
+                      Scheduler scheduler, SettingsStore settingsStore, Optional<AutostartInstaller> autostartInstaller,
+                      Settings settings) {
         super("Repeato");
         this.store = store;
         this.globalHook = globalHook;
         this.controlCenter = controlCenter;
         this.hotkeys = hotkeys;
         this.echo = echo;
+        this.scheduleStore = scheduleStore;
+        this.scheduler = scheduler;
+        this.settingsStore = settingsStore;
+        this.autostartInstaller = autostartInstaller;
+        this.settings = settings;
         registerHotkeyHandlers();
 
         setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
@@ -206,7 +228,51 @@ public class MainFrame extends JFrame {
         darkTheme.addActionListener(e -> applyTheme(darkTheme.isSelected()));
         viewMenu.add(darkTheme);
         menuBar.add(viewMenu);
+        menuBar.add(buildScheduleMenu());
         return menuBar;
+    }
+
+    /** Autostart/Tray-Häkchen (`docs/plan.md` §13, §15) — beide standardmäßig aus. */
+    private JMenu buildScheduleMenu() {
+        JMenu scheduleMenu = new JMenu("Zeitplan");
+
+        JCheckBoxMenuItem autostartItem = new JCheckBoxMenuItem("Autostart einrichten", settings.autostartEnabled);
+        autostartItem.setEnabled(autostartInstaller.isPresent());
+        autostartItem.addActionListener(e -> onAutostartToggled(autostartItem));
+        scheduleMenu.add(autostartItem);
+
+        JCheckBoxMenuItem minimizedItem = new JCheckBoxMenuItem("Minimiert im Tray starten", settings.startMinimizedToTray);
+        minimizedItem.addActionListener(e -> onStartMinimizedToggled(minimizedItem));
+        scheduleMenu.add(minimizedItem);
+
+        return scheduleMenu;
+    }
+
+    private void onAutostartToggled(JCheckBoxMenuItem item) {
+        boolean enable = item.isSelected();
+        try {
+            if (enable) {
+                autostartInstaller.orElseThrow().enable();
+            } else {
+                autostartInstaller.orElseThrow().disable();
+            }
+            settings.autostartEnabled = enable;
+            settingsStore.save(settings);
+        } catch (IOException e) {
+            log.warn("Autostart konnte nicht {} werden", enable ? "eingerichtet" : "entfernt", e);
+            item.setSelected(!enable);
+            JOptionPane.showMessageDialog(this, "Autostart konnte nicht geändert werden: " + e.getMessage(),
+                    "Fehler", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void onStartMinimizedToggled(JCheckBoxMenuItem item) {
+        settings.startMinimizedToTray = item.isSelected();
+        try {
+            settingsStore.save(settings);
+        } catch (IOException e) {
+            log.warn("Einstellungen konnten nicht gespeichert werden", e);
+        }
     }
 
     private JToolBar buildToolBar() {
@@ -349,8 +415,11 @@ public class MainFrame extends JFrame {
         rename.addActionListener(e -> renameMacro(entry));
         JMenuItem move = new JMenuItem("Verschieben…");
         move.addActionListener(e -> moveMacro(entry));
+        JMenuItem schedule = new JMenuItem("Zeitplan…");
+        schedule.addActionListener(e -> new ScheduleDialog(this, entry, scheduleStore, store, scheduler).setVisible(true));
         menu.add(rename);
         menu.add(move);
+        menu.add(schedule);
         menu.show(tree, x, y);
     }
 
@@ -659,23 +728,39 @@ public class MainFrame extends JFrame {
     }
 
     private void startPlaybackNow() {
-        if (player == null) {
-            try {
-                player = new Player(new EchoSuppressingInputSink(new RobotInputSink(), echo), new SystemTimeSource());
-            } catch (AWTException e) {
-                setStatus("Wiedergabe nicht möglich (keine grafische Sitzung?): " + e.getMessage());
-                enableRecordAndPlayButtons();
-                stopButton.setEnabled(false);
-                return;
-            }
-        }
         Macro macro = currentLoaded.macro();
         double speedFactor = (double) speedSpinner.getValue();
         boolean infiniteRepeat = infiniteCheckBox.isSelected();
         int repeatCount = (int) repeatSpinner.getValue();
         PlaybackOptions options = new PlaybackOptions(
                 dryRunCheckBox.isSelected(), 15, speedFactor, infiniteRepeat, repeatCount, 500, 0);
+        playMacro(macro, options);
+    }
 
+    private boolean ensurePlayer() {
+        if (player != null) {
+            return true;
+        }
+        try {
+            player = new Player(new EchoSuppressingInputSink(new RobotInputSink(), echo), new SystemTimeSource());
+            return true;
+        } catch (AWTException e) {
+            setStatus("Wiedergabe nicht möglich (keine grafische Sitzung?): " + e.getMessage());
+            enableRecordAndPlayButtons();
+            stopButton.setEnabled(false);
+            return false;
+        }
+    }
+
+    /**
+     * Startet eine Wiedergabe unabhängig von der Baumauswahl (`docs/plan.md` §13) — vom
+     * Play-Knopf ({@link #startPlaybackNow()}) ebenso genutzt wie von einem fälligen
+     * Zeitplan-Lauf ({@link #triggerScheduledRun}), der ohne Baumauswahl startet.
+     */
+    void playMacro(Macro macro, PlaybackOptions options) {
+        if (!ensurePlayer()) {
+            return;
+        }
         playing = true;
         paused = false;
         pauseButton.setText("Pause");
@@ -752,11 +837,38 @@ public class MainFrame extends JFrame {
      */
     private void notAus() {
         countdownCancelled = true;
-        if (recording) {
+        if (activeScheduledStartWindow != null) {
+            activeScheduledStartWindow.cancel();
+        } else if (recording) {
             stopRecording();
         } else if (playing) {
             stopPlayback();
         }
+    }
+
+    // --- Zeitplan (`docs/plan.md` §13) ----------------------------------------------------
+
+    /**
+     * Reagiert auf einen fälligen Zeitplan-Lauf ({@link Scheduler.Listener#onDue}) — vom
+     * Scheduler-Hintergrundthread aus `Main` aufgerufen, deshalb der Sprung auf den EDT.
+     */
+    public void triggerScheduledRun(Macro macro, String description) {
+        SwingUtilities.invokeLater(() -> {
+            if (activeScheduledStartWindow != null) {
+                return; // überlappende geplante Läufe sind nicht vorgesehen
+            }
+            activeScheduledStartWindow = ScheduledStartWindow.show(this, description,
+                    () -> {
+                        activeScheduledStartWindow = null;
+                        playMacro(macro, SCHEDULED_PLAYBACK_OPTIONS);
+                    },
+                    () -> activeScheduledStartWindow = null);
+        });
+    }
+
+    /** Für verpasste/verwaiste Zeitplan-Läufe (`docs/plan.md` §13, §16) — sichtbar neben der Konsolen-Log-Zeile. */
+    public void reportScheduleNotice(String text) {
+        SwingUtilities.invokeLater(() -> setStatus(text));
     }
 
     // --- Speichern mit Konflikterkennung --------------------------------------------------

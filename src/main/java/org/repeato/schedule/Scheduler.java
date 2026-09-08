@@ -1,0 +1,106 @@
+package org.repeato.schedule;
+
+import org.repeato.store.Store;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZonedDateTime;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Kernlogik des Zeitplans (`docs/plan.md` §13) — komplett ohne Swing (Architekturregel 1).
+ * Entscheidet bei jedem {@link #tick()}, ob ein Eintrag fällig, verpasst oder verwaist ist.
+ * Die Unterscheidung fällig/verpasst hängt allein davon ab, wie lange der letzte Tick her ist
+ * ({@code lastCheckedAt}, persistiert über {@link ScheduleStore}) — normale Tick-Abstände
+ * (Sekunden) sind fällig, große Lücken (App war zu, Rechner hat geschlafen) sind verpasst und
+ * werden **nicht** nachgeholt, nur einmalig gemeldet.
+ */
+public class Scheduler {
+
+    private static final Logger log = LoggerFactory.getLogger(Scheduler.class);
+
+    /** Reagiert auf Scheduler-Ereignisse — von der UI implementiert (Vorwarnfenster, Logging). */
+    public interface Listener {
+        void onDue(ScheduleEntry entry, Path macroRelativePath);
+
+        void onMissed(ScheduleEntry entry, ZonedDateTime scheduledFor);
+
+        void onOrphaned(ScheduleEntry entry);
+    }
+
+    private final ScheduleStore scheduleStore;
+    private final Store macroStore;
+    private final ScheduleClock clock;
+    private final Listener listener;
+    private final Duration missedThreshold;
+    private final ScheduleCalculator calculator = new ScheduleCalculator();
+
+    private List<ScheduleEntry> entries = List.of();
+    private Instant lastCheckedAt;
+
+    public Scheduler(ScheduleStore scheduleStore, Store macroStore, ScheduleClock clock,
+                      Listener listener, Duration missedThreshold) {
+        this.scheduleStore = scheduleStore;
+        this.macroStore = macroStore;
+        this.clock = clock;
+        this.listener = listener;
+        this.missedThreshold = missedThreshold;
+    }
+
+    /** Liest den Zeitplan neu ein — beim Start und nach jeder Änderung im {@code ScheduleDialog}. */
+    public synchronized void reload() throws IOException {
+        entries = scheduleStore.load();
+        lastCheckedAt = scheduleStore.loadLastCheckedAt().orElse(null);
+    }
+
+    /**
+     * Einmal aufzurufen pro Prüfintervall. Kein interner Thread — der Aufrufer (in `Main`) treibt
+     * die Taktung über einen einfachen {@code ScheduledExecutorService}.
+     */
+    public synchronized void tick() {
+        ZonedDateTime now = clock.now();
+        if (lastCheckedAt != null) {
+            ZonedDateTime from = lastCheckedAt.atZone(now.getZone());
+            for (ScheduleEntry entry : entries) {
+                checkEntry(entry, from, now);
+            }
+        }
+        lastCheckedAt = now.toInstant();
+        try {
+            scheduleStore.saveLastCheckedAt(lastCheckedAt);
+        } catch (IOException e) {
+            log.warn("Zeitstempel des letzten Zeitplan-Checks konnte nicht gespeichert werden", e);
+        }
+    }
+
+    private void checkEntry(ScheduleEntry entry, ZonedDateTime from, ZonedDateTime now) {
+        Optional<ZonedDateTime> occurrence = calculator.nextOccurrence(entry, from);
+        if (occurrence.isEmpty() || occurrence.get().isAfter(now)) {
+            return;
+        }
+        ZonedDateTime scheduledFor = occurrence.get();
+        if (!macroExists(entry)) {
+            log.warn("Zeitplan-Eintrag {} verweist auf ein fehlendes Makro: {}", entry.id, entry.macroPath);
+            listener.onOrphaned(entry);
+            return;
+        }
+        Duration gap = Duration.between(scheduledFor, now);
+        if (gap.compareTo(missedThreshold) > 0) {
+            log.info("Verpasster Zeitplan-Lauf {} (geplant für {}) wird übersprungen, nicht nachgeholt",
+                    entry.id, scheduledFor);
+            listener.onMissed(entry, scheduledFor);
+        } else {
+            listener.onDue(entry, Path.of(entry.macroPath));
+        }
+    }
+
+    private boolean macroExists(ScheduleEntry entry) {
+        return Files.exists(macroStore.macrosRoot().resolve(entry.macroPath));
+    }
+}

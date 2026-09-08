@@ -1,0 +1,38 @@
+package org.repeato.schedule;
+
+import java.time.DayOfWeek;
+import java.time.ZonedDateTime;
+import java.util.Optional;
+
+/**
+ * Berechnet den nächsten Ausführungszeitpunkt eines {@link ScheduleEntry} ab einem
+ * gegebenen Zeitpunkt (`docs/plan.md` §13, §18) — reine Funktion, kein Zustand.
+ */
+public class ScheduleCalculator {
+
+    public Optional<ZonedDateTime> nextOccurrence(ScheduleEntry entry, ZonedDateTime from) {
+        return switch (entry) {
+            case OnceSchedule once -> {
+                ZonedDateTime at = from.with(once.date).with(once.time);
+                yield at.isBefore(from) ? Optional.empty() : Optional.of(at);
+            }
+            case DailySchedule daily -> {
+                ZonedDateTime today = from.with(daily.time);
+                yield Optional.of(today.isBefore(from) ? today.plusDays(1) : today);
+            }
+            case WeeklySchedule weekly -> Optional.of(nextWeeklyOccurrence(weekly, from));
+        };
+    }
+
+    private ZonedDateTime nextWeeklyOccurrence(WeeklySchedule weekly, ZonedDateTime from) {
+        ZonedDateTime candidate = from.with(weekly.time);
+        for (int offset = 0; offset <= 7; offset++) {
+            ZonedDateTime day = candidate.plusDays(offset);
+            DayOfWeek dayOfWeek = day.getDayOfWeek();
+            if (weekly.daysOfWeek.contains(dayOfWeek) && !day.isBefore(from)) {
+                return day;
+            }
+        }
+        throw new IllegalStateException("Kein Wochentag in daysOfWeek ausgewählt");
+    }
+}
