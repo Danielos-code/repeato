@@ -28,8 +28,17 @@ public class Store {
     private final MacroCodec codec = new MacroCodec();
 
     public Store(Path root) {
+        this(root, root.resolve("macros"));
+    }
+
+    /**
+     * Konfigurierbares Arbeitsverzeichnis für Makros (`docs/plan.md` §15, S9) — unabhängig
+     * vom festen {@code root} für {@code settings.json}/{@code schedule.json}/{@code logs/}.
+     * {@code macrosRoot} muss nicht unter {@code root} liegen.
+     */
+    public Store(Path root, Path macrosRoot) {
         this.root = root;
-        this.macrosRoot = root.resolve("macros");
+        this.macrosRoot = macrosRoot;
     }
 
     public static Path defaultRoot() {
@@ -41,15 +50,21 @@ public class Store {
     }
 
     /**
-     * Legt das Wurzelverzeichnis samt Makroordner an, falls noch nicht vorhanden, und
-     * schränkt es dabei auf den Besitzer ein ({@link DirectoryPermissions}). Rührt die
-     * Rechte eines bereits vorhandenen Verzeichnisses nicht an.
+     * Legt Wurzel- und Makroverzeichnis an, falls noch nicht vorhanden, und schränkt jedes
+     * davon dabei auf den Besitzer ein ({@link DirectoryPermissions}) — bei getrenntem
+     * Makroverzeichnis (S9) beide unabhängig voneinander. Rührt die Rechte eines bereits
+     * vorhandenen Verzeichnisses nicht an.
      */
     public void ensureInitialized() throws IOException {
-        boolean existedBefore = Files.exists(root);
+        boolean rootExistedBefore = Files.exists(root);
+        boolean macrosRootExistedBefore = Files.exists(macrosRoot);
+        Files.createDirectories(root);
         Files.createDirectories(macrosRoot);
-        if (!existedBefore) {
+        if (!rootExistedBefore) {
             DirectoryPermissions.restrictToOwner(root);
+        }
+        if (!macrosRootExistedBefore && !macrosRoot.equals(root.resolve("macros"))) {
+            DirectoryPermissions.restrictToOwner(macrosRoot);
         }
     }
 

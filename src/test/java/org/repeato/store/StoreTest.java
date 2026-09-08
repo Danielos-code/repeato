@@ -62,6 +62,24 @@ class StoreTest {
                 Files.getPosixFilePermissions(root)));
     }
 
+    /** Konfigurierbares Arbeitsverzeichnis für Makros (S9, `docs/plan.md` §15). */
+    @Test
+    void getrenntesMakroverzeichnisWirdEigenstaendigAngelegtUndEingeschraenkt(@TempDir Path tmp) throws IOException {
+        assumeSupportsPosixPermissions();
+        Path root = tmp.resolve(".repeato");
+        Path customMacrosRoot = tmp.resolve("woanders/meine-makros");
+        Store store = new Store(root, customMacrosRoot);
+
+        store.ensureInitialized();
+
+        assertTrue(Files.isDirectory(customMacrosRoot));
+        assertEquals(customMacrosRoot, store.macrosRoot());
+        assertEquals("rwx------", java.nio.file.attribute.PosixFilePermissions.toString(
+                Files.getPosixFilePermissions(root)));
+        assertEquals("rwx------", java.nio.file.attribute.PosixFilePermissions.toString(
+                Files.getPosixFilePermissions(customMacrosRoot)));
+    }
+
     @Test
     void ruehrtRechteEinesSchonVorhandenenWurzelverzeichnissesNichtAn(@TempDir Path tmp) throws IOException {
         assumeSupportsPosixPermissions();

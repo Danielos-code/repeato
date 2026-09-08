@@ -15,12 +15,12 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 
 | | |
 |---|---|
-| **Aktiver Slice** | S8 · Zeitplan & Autostart |
+| **Aktiver Slice** | S9 · Einstellungen, Logging, Abnahme |
 | **Zuletzt abgeschlossen** | S6 · Schritt-Editor (vom Nutzer manuell abgenommen, 2026-09-04) |
-| **Nächster Schritt** | Manuelle Abnahme S7 (Punkte 16, 18) und S8 (Punkte 17, 19) durch den Nutzer auf Windows/Xorg |
-| **Blockiert durch** | manuelle Abnahme S7 und S8 |
+| **Nächster Schritt** | Manuelle Abnahme S7 (Punkte 16, 18), S8 (Punkte 17, 19) und S9 (Punkte 25–28) durch den Nutzer auf Windows/Xorg |
+| **Blockiert durch** | manuelle Abnahme S7, S8 und S9 |
 
-**Gesamt:** 6 von 10 Slices abgeschlossen, S7 und S8 implementiert und warten auf manuelle Abnahme.
+**Gesamt:** 6 von 10 Slices abgeschlossen, S7, S8 und S9 implementiert und warten auf manuelle Abnahme.
 
 ---
 
@@ -41,7 +41,7 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 | S6 | Schritt-Editor | ✅ | Aufnahme in der UI nachbearbeiten und speichern |
 | S7 | Klick-Screenshots | 🟡 | Schrittliste zeigt, worauf geklickt wurde |
 | S8 | Zeitplan & Autostart | ⬜ | Makro startet zur geplanten Zeit mit Vorwarnung |
-| S9 | Einstellungen, Logging, Abnahme | ⬜ | Manuelle Abnahmeliste vollständig durch |
+| S9 | Einstellungen, Logging, Abnahme | 🟡 | Manuelle Abnahmeliste vollständig durch |
 
 ---
 
@@ -336,13 +336,65 @@ der Abweichungen-Tabelle, da Ergänzung statt Abweichung.
 `WindowsAutostartInstaller` sind wie `ActionEditDialog`/`RobotInputSink` **nur manuell
 verifizierbar** (`docs/plan.md` §18).
 
-## S9 · Einstellungen, Logging, Abnahme ⬜
+## S9 · Einstellungen, Logging, Abnahme 🟡
 
-- [ ] `~/.repeato/settings.json` mit allen Feldern aus `docs/plan.md` §15
-- [ ] Rollierendes Log unter `~/.repeato/logs/`
-- [ ] Einmaliger Klartext-Hinweis zu Passwörtern (`docs/plan.md` §17)
-- [ ] Ausführbares JAR baut sauber
-- [ ] Manuelle Abnahmeliste vollständig durch
+Implementiert, `mvn test` grün (200 Tests), `mvn package` baut ein ausführbares Fat-JAR.
+Wartet auf manuelle Abnahme durch den Nutzer auf Windows/Xorg (Abnahmeliste unten, Punkte
+25–28) — nur dann wird der Slice ✅.
+
+- [x] `~/.repeato/settings.json` mit allen Feldern aus `docs/plan.md` §15 — `Settings` um alle
+  restlichen Felder erweitert (Arbeitsverzeichnis, drei Hotkey-Bindungen, Standard-
+  Koordinatenmodus, Screenshot an/aus + Ausschnittmaße, Tippintervall, Mausabtastschwellen,
+  Wiederholungspause, Delay-Kappung an/aus + Maximalwert, Countdown-Dauern manuell/geplant,
+  Theme). Feldinitialisierer statt `defaults()`-Fabrik, damit eine ältere Zwei-Felder-Datei
+  aus S8 beim Laden automatisch sinnvolle Defaults für die neuen Felder bekommt (getestet:
+  `SettingsStoreTest.alteZweiFelderDateiBekommtDefaultsFuerNeueFelder`).
+- [x] Neuer Einstellungen-Dialog (`ui.SettingsDialog`, Menü „Einstellungen" → „Einstellungen…")
+  nach dem `ActionEditDialog`-Muster (in-place-Mutation bei OK). Hotkeys als Textfeld,
+  kommagetrennte kanonische Tastennamen (z. B. `CTRL,ALT,R`) — bewusste Entscheidung gegen
+  Live-Aufnahme per Tastendruck (einfacher, mit `settings.HotkeyText` als reinem, testbarem
+  Parser gegen `player.KeyCodes` validiert, statt eine zweite Namenstabelle zu pflegen).
+  Theme bewusst **nicht** im Dialog — der bestehende „Dunkles Thema"-Menüpunkt bleibt der
+  alleinige Schalter dafür (jetzt aus `settings.theme` initialisiert und persistierend), ein
+  zweites Steuerelement für denselben Wert hätte nur auseinanderlaufen können.
+- [x] Verbraucher umgestellt: `HotkeyDispatcher.rebind()` (neu, ersetzt Bindungen zur
+  Laufzeit ohne Neuaufbau von `ControlCenter`/globalem Hook), `Recorder` nimmt jetzt einen
+  `RecorderConfig`-Record (Abtastschwelle, Ausschnittmaße — analog `PlaybackOptions`) statt
+  fester Konstanten, `Store` hat einen zweiten Konstruktor `Store(root, macrosRoot)` für ein
+  vom `~/.repeato`-Root entkoppeltes Makro-Arbeitsverzeichnis (wirkt erst nach Neustart —
+  `Main` lädt `Settings` deshalb jetzt vor `Store`/`HotkeyDispatcher`, umgekehrte Reihenfolge
+  zu vorher), `ScheduledStartWindow.show()` nimmt die Countdown-Sekunden als Parameter statt
+  fester Konstante, `MainFrame.startPlaybackNow()`/`scheduledPlaybackOptions()` lesen
+  Tippintervall/Wiederholungspause/Delay-Kappung aus `settings` statt hartcodierter Literale.
+- [x] Rollierendes Log unter `~/.repeato/logs/` — `src/main/resources/logback.xml`
+  (`SizeAndTimeBasedRollingPolicy`, täglich, 10 MB/Datei, 14 Tage, 200 MB Gesamtobergrenze;
+  Details in `docs/plan.md` §16). `Player.play()` loggt jetzt Start (Beschreibung,
+  Schrittzahl), Ende (Status, Schritte, Durchläufe, Fehler) und jede Warnung (u. a. den
+  Bildschirm-Fallback aus `CoordinateConverter`, der bisher nur in der Statuszeile landete)
+  über SLF4J; `Scheduler` loggte verpasste/verwaiste Läufe bereits vorher und profitiert ohne
+  Codeänderung vom neuen Datei-Appender. `src/test/resources/logback-test.xml` überschreibt
+  das für Testläufe auf konsolen-only — sonst hätte `mvn test` in den echten
+  `~/.repeato/logs/` des Entwicklers geschrieben (beim ersten Anlauf dieses Slices tatsächlich
+  passiert und wieder aufgeräumt).
+- [x] Einmaliger Klartext-Hinweis zu Passwörtern (`docs/plan.md` §17) — `Main` zeigt beim
+  allerersten Start (vor `frame.setVisible(true)`, gated über `settings.firstRunHintShown`)
+  einen kombinierten Hinweis für Passwörter im Klartext **und** Klick-Screenshots in einem
+  `JOptionPane` (bewusst ein Dialog statt zwei getrennter — deckt denselben Zweck einfacher
+  ab). Wortlaut 1:1 aus §17 für den Passwort-Teil.
+- [x] Ausführbares JAR baut sauber — `maven-shade-plugin` (neu in `pom.xml`) bündelt alle
+  Laufzeitabhängigkeiten (Jackson, JNativeHook, FlatLaf, SLF4J/Logback) in ein Fat-JAR und
+  setzt `Main-Class: org.repeato.Main` im Manifest — vorher baute `mvn package` zwar ein JAR,
+  aber ohne Classpath/Main-Class lief `java -jar target/repeato-*.jar` (`CLAUDE.md`) nicht.
+  Geprüft: `unzip -p target/repeato-*.jar META-INF/MANIFEST.MF` zeigt die Main-Class,
+  `logback.xml` liegt im JAR.
+- [ ] Manuelle Abnahmeliste vollständig durch (siehe unten, Punkte 25–28 sind S9-spezifisch;
+  16–19, 24 aus S7/S8 stehen ebenfalls noch aus)
+
+**Neue Tests:** `SettingsStoreTest` (+1, inkl. Alt-Datei-Kompatibilität), `HotkeyDispatcherTest`
+(+1, `rebind`), `StoreTest` (+1, getrenntes Makroverzeichnis), `RecorderTest` (+2,
+`RecorderConfig`), `HotkeyTextTest` (neu, 6) — alle gegen Attrappen/Testverzeichnisse, ohne
+Bildschirm. `mvn test`: 200 Tests, grün. `SettingsDialog` ist wie `ActionEditDialog`/
+`ScheduleEntryEditDialog` **nur manuell verifizierbar** (`docs/plan.md` §18).
 
 ---
 
@@ -377,6 +429,10 @@ Auf der Entwicklungsmaschine (Wayland) nicht prüfbar. Quelle: `docs/plan.md` §
 | 22 | Makrowechsel im Baum bei ungespeicherten Änderungen fragt nach, Datei parallel im Texteditor geändert löst beim Speichern die Konfliktwarnung aus | S6 | ✅ |
 | 23 | Wiedergabe trifft bei Windows-Anzeigeskalierung ≠ 100 % (z. B. 150 %) — DPI-Fix nach Meldung vom 2026-09-06 | S6 | ✅ |
 | 24 | Wiedergabe trifft bei mehreren Monitoren mit unterschiedlicher Skalierung (bekannte Restgrenze an der Monitorgrenze, `plan.md` §6) | S6 | ⬜ |
+| 25 | Einstellungen-Dialog: Hotkeys umbelegen wirkt sofort (alte Kombination reagiert nicht mehr, neue schon), ungültige Eingabe wird abgewiesen | S9 | ⬜ |
+| 26 | Dunkles Thema bleibt nach Neustart erhalten (aus `settings.json` gelesen) | S9 | ⬜ |
+| 27 | Einmaliger Hinweis erscheint beim allerersten Start und danach nicht mehr | S9 | ⬜ |
+| 28 | Nach Wiedergabe/Aufnahme steht ein neuer Eintrag in `~/.repeato/logs/repeato.log` | S9 | ⬜ |
 
 Hinweis zu #9/#10: Die dortige Abnahme fand vermutlich bei 100 % Skalierung statt — der
 DPI-Bug (#23) trat erst bei 150 % zutage. Kein Widerspruch, aber #23/#24 sind die genauere

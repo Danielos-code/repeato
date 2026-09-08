@@ -20,6 +20,8 @@ import org.repeato.model.action.MoveAction;
 import org.repeato.model.action.ScrollAction;
 import org.repeato.model.action.TypeTextAction;
 import org.repeato.model.action.WaitAction;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.awt.event.KeyEvent;
 import java.util.ArrayList;
@@ -39,6 +41,8 @@ import java.util.Set;
  * jeweils ein Makro nach dem anderen ab, wie das Werkzeug selbst.
  */
 public final class Player {
+
+    private static final Logger log = LoggerFactory.getLogger(Player.class);
 
     /** Tastenkürzel für den Zwischenablage-Rückfall von TYPE_TEXT (`docs/plan.md` §5). */
     private static final int PASTE_MODIFIER = KeyEvent.VK_CONTROL;
@@ -92,6 +96,10 @@ public final class Player {
         paused = false;
         screensCache = null;
         runningThread = Thread.currentThread();
+
+        String macroLabel = macro.description != null ? macro.description : "(ohne Beschreibung)";
+        log.info("Wiedergabe gestartet: {} ({} Schritte{})", macroLabel, macro.actions.size(),
+                options.dryRun() ? ", Dry-Run" : "");
 
         PlaybackContext ctx = new PlaybackContext(macro, options, new ArrayList<>(), new ArrayList<>());
         Thread shutdownHook = null;
@@ -147,6 +155,16 @@ public final class Player {
                 }
             }
             runningThread = null;
+        }
+        for (String warning : ctx.warnings()) {
+            log.warn("Wiedergabe-Warnung ({}): {}", macroLabel, warning);
+        }
+        if (status == PlaybackStatus.ERROR) {
+            log.error("Wiedergabe beendet mit Fehler: {} — {} Schritte, {} Durchläufe, Fehler: {}",
+                    macroLabel, executed, runsCompleted, errorMessage);
+        } else {
+            log.info("Wiedergabe beendet: {} — Status {}, {} Schritte, {} Durchläufe",
+                    macroLabel, status, executed, runsCompleted);
         }
         return new PlaybackResult(status, executed, runsCompleted, ctx.warnings(), ctx.log(), errorMessage);
     }

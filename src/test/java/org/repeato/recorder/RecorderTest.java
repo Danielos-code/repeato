@@ -164,4 +164,34 @@ class RecorderTest {
 
         assertEquals(java.util.Collections.singletonList(null), recorder.thumbnails());
     }
+
+    /** Konfigurierbare Abtastschwelle und Ausschnittgröße (S9, `docs/plan.md` §15). */
+    @Test
+    void konfigurierteAbtastschwelleWirdVerwendet() {
+        RecorderConfig config = new RecorderConfig(50, 20, 120, 80);
+        Recorder recorder = new Recorder(clock, ScreenCapture.NONE, config);
+        clock.set(0);
+        recorder.onMouseMove(100, 100);
+        clock.advance(30);
+        recorder.onMouseMove(110, 100); // <50ms UND <20px -> mit Standardschwelle (15/5) waere das aufgezeichnet, hier verworfen
+
+        assertEquals(List.of(new RawEvent.MouseMoveEvent(0, 100, 100)), recorder.events());
+    }
+
+    @Test
+    void konfigurierteAusschnittgroesseWirdAnScreenCaptureUebergeben() {
+        BufferedImage image = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
+        ScreenCapture capture = (centerX, centerY, width, height) -> {
+            assertEquals(200, width);
+            assertEquals(150, height);
+            return image;
+        };
+        RecorderConfig config = new RecorderConfig(15, 5, 200, 150);
+        Recorder recorder = new Recorder(clock, capture, config);
+        clock.set(0);
+
+        recorder.onMouseDown(50, 60, MouseButton.LEFT);
+
+        assertSame(image, recorder.thumbnails().get(0));
+    }
 }

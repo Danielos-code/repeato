@@ -12,7 +12,6 @@ import org.repeato.control.EchoSuppressingInputSink;
 import org.repeato.control.EchoSuppressor;
 import org.repeato.control.HotkeyDispatcher;
 import org.repeato.io.MacroCodec;
-import org.repeato.model.CoordinateMode;
 import org.repeato.model.Macro;
 import org.repeato.model.ScreenInfo;
 import org.repeato.model.action.Action;
@@ -24,6 +23,7 @@ import org.repeato.player.SystemTimeSource;
 import org.repeato.recorder.Compactor;
 import org.repeato.recorder.RawEvent;
 import org.repeato.recorder.Recorder;
+import org.repeato.recorder.RecorderConfig;
 import org.repeato.recorder.ScreenCapture;
 import org.repeato.recorder.SystemClock;
 import org.repeato.schedule.ScheduleStore;
@@ -96,7 +96,6 @@ import java.util.Optional;
 public class MainFrame extends JFrame {
 
     private static final Logger log = LoggerFactory.getLogger(MainFrame.class);
-    private static final int COUNTDOWN_SECONDS = 3;
 
     private final Store store;
     private final JNativeHookInputSource globalHook;
@@ -146,8 +145,6 @@ public class MainFrame extends JFrame {
     private Settings settings;
     private ScheduledStartWindow activeScheduledStartWindow;
 
-    private static final PlaybackOptions SCHEDULED_PLAYBACK_OPTIONS = PlaybackOptions.defaults();
-
     public MainFrame(Store store, JNativeHookInputSource globalHook, ControlCenter controlCenter,
                       HotkeyDispatcher hotkeys, EchoSuppressor echo, ScheduleStore scheduleStore,
                       Scheduler scheduler, SettingsStore settingsStore, Optional<AutostartInstaller> autostartInstaller,
@@ -163,6 +160,7 @@ public class MainFrame extends JFrame {
         this.settingsStore = settingsStore;
         this.autostartInstaller = autostartInstaller;
         this.settings = settings;
+        screenshotsCheckBox.setSelected(settings.screenshotsEnabled);
         registerHotkeyHandlers();
 
         setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
@@ -224,12 +222,36 @@ public class MainFrame extends JFrame {
     private JMenuBar buildMenuBar() {
         JMenuBar menuBar = new JMenuBar();
         JMenu viewMenu = new JMenu("Ansicht");
-        JCheckBoxMenuItem darkTheme = new JCheckBoxMenuItem("Dunkles Thema");
-        darkTheme.addActionListener(e -> applyTheme(darkTheme.isSelected()));
+        JCheckBoxMenuItem darkTheme = new JCheckBoxMenuItem("Dunkles Thema", "DARK".equals(settings.theme));
+        darkTheme.addActionListener(e -> onThemeToggled(darkTheme.isSelected()));
         viewMenu.add(darkTheme);
         menuBar.add(viewMenu);
         menuBar.add(buildScheduleMenu());
+        menuBar.add(buildSettingsMenu());
         return menuBar;
+    }
+
+    private JMenu buildSettingsMenu() {
+        JMenu menu = new JMenu("Einstellungen");
+        JMenuItem openSettings = new JMenuItem("Einstellungen…");
+        openSettings.addActionListener(e -> openSettingsDialog());
+        menu.add(openSettings);
+        return menu;
+    }
+
+    /** Öffnet den Einstellungen-Dialog (S9, `docs/plan.md` §15) und wendet gültige Änderungen sofort an. */
+    private void openSettingsDialog() {
+        if (!SettingsDialog.edit(this, settings)) {
+            return;
+        }
+        try {
+            settingsStore.save(settings);
+        } catch (IOException e) {
+            log.warn("Einstellungen konnten nicht gespeichert werden", e);
+        }
+        screenshotsCheckBox.setSelected(settings.screenshotsEnabled);
+        hotkeys.rebind(settings.hotkeyBindings());
+        setStatus("Einstellungen gespeichert");
     }
 
     /** Autostart/Tray-Häkchen (`docs/plan.md` §13, §15) — beide standardmäßig aus. */
@@ -618,12 +640,14 @@ public class MainFrame extends JFrame {
         countdownCancelled = false;
         recordButton.setEnabled(false);
         playButton.setEnabled(false);
-        CountdownRunner.run(statusLabel, COUNTDOWN_SECONDS, () -> countdownCancelled, this::startRecordingNow,
-                this::enableRecordAndPlayButtons);
+        CountdownRunner.run(statusLabel, settings.countdownSecondsManual, () -> countdownCancelled,
+                this::startRecordingNow, this::enableRecordAndPlayButtons);
     }
 
     private void startRecordingNow() {
-        recorder = new Recorder(new SystemClock(), screenCaptureForRecording());
+        RecorderConfig config = new RecorderConfig(settings.mouseSampleIntervalMs, settings.mouseSampleDistancePx,
+                settings.screenshotWidth, settings.screenshotHeight);
+        recorder = new Recorder(new SystemClock(), screenCaptureForRecording(), config);
         controlCenter.setRecorder(recorder);
         recording = true;
         recordButton.setEnabled(true);
@@ -647,7 +671,7 @@ public class MainFrame extends JFrame {
         }
         List<ScreenInfo> screens = AwtScreens.current();
         List<Action> actions = Compactor.compact(
-                events, recorder.thumbnails(), CoordinateMode.SCREEN_RELATIVE, screens, true);
+                events, recorder.thumbnails(), settings.defaultCoordinateMode, screens, true);
         promptAndSaveNewMacro(actions, screens);
     }
 
@@ -696,7 +720,7 @@ public class MainFrame extends JFrame {
         Macro macro = new Macro();
         macro.formatVersion = MacroCodec.CURRENT_FORMAT_VERSION;
         macro.createdAt = OffsetDateTime.now();
-        macro.coordinateMode = CoordinateMode.SCREEN_RELATIVE;
+        macro.coordinateMode = settings.defaultCoordinateMode;
         macro.recordedScreens = screens;
         macro.actions = actions;
 
@@ -720,8 +744,8 @@ public class MainFrame extends JFrame {
         playButton.setEnabled(false);
         recordButton.setEnabled(false);
         stopButton.setEnabled(true);
-        CountdownRunner.run(statusLabel, COUNTDOWN_SECONDS, () -> countdownCancelled, this::startPlaybackNow,
-                () -> {
+        CountdownRunner.run(statusLabel, settings.countdownSecondsManual, () -> countdownCancelled,
+                this::startPlaybackNow, () -> {
                     enableRecordAndPlayButtons();
                     stopButton.setEnabled(false);
                 });
@@ -732,8 +756,8 @@ public class MainFrame extends JFrame {
         double speedFactor = (double) speedSpinner.getValue();
         boolean infiniteRepeat = infiniteCheckBox.isSelected();
         int repeatCount = (int) repeatSpinner.getValue();
-        PlaybackOptions options = new PlaybackOptions(
-                dryRunCheckBox.isSelected(), 15, speedFactor, infiniteRepeat, repeatCount, 500, 0);
+        PlaybackOptions options = new PlaybackOptions(dryRunCheckBox.isSelected(), settings.typeTextIntervalMs,
+                speedFactor, infiniteRepeat, repeatCount, settings.repeatPauseMs, effectiveDelayCapMs());
         playMacro(macro, options);
     }
 
@@ -857,13 +881,29 @@ public class MainFrame extends JFrame {
             if (activeScheduledStartWindow != null) {
                 return; // überlappende geplante Läufe sind nicht vorgesehen
             }
-            activeScheduledStartWindow = ScheduledStartWindow.show(this, description,
+            activeScheduledStartWindow = ScheduledStartWindow.show(this, description, settings.countdownSecondsScheduled,
                     () -> {
                         activeScheduledStartWindow = null;
-                        playMacro(macro, SCHEDULED_PLAYBACK_OPTIONS);
+                        playMacro(macro, scheduledPlaybackOptions());
                     },
                     () -> activeScheduledStartWindow = null);
         });
+    }
+
+    /**
+     * Feste Wiedergabeparameter für Zeitplan-Läufe (`docs/plan.md` §13: "keine
+     * Wiedergabeparameter pro Zeitplan-Eintrag") — nur Tippintervall/Pause/Delay-Kappung
+     * kommen aus den aktuellen Einstellungen, damit ein geplanter Lauf sich nicht anders
+     * verhält als eine manuelle Wiedergabe mit Standardwerten.
+     */
+    private PlaybackOptions scheduledPlaybackOptions() {
+        return new PlaybackOptions(false, settings.typeTextIntervalMs, 1.0, false, 1,
+                settings.repeatPauseMs, effectiveDelayCapMs());
+    }
+
+    /** {@code 0} = keine Kappung — {@link PlaybackOptions} kennt "aus" nicht separat. */
+    private int effectiveDelayCapMs() {
+        return settings.delayCapEnabled ? settings.delayCapMs : 0;
     }
 
     /** Für verpasste/verwaiste Zeitplan-Läufe (`docs/plan.md` §13, §16) — sichtbar neben der Konsolen-Log-Zeile. */
@@ -939,6 +979,16 @@ public class MainFrame extends JFrame {
 
     private void setStatus(String prefix, IOException e) {
         setStatus(prefix + e.getMessage());
+    }
+
+    private void onThemeToggled(boolean dark) {
+        applyTheme(dark);
+        settings.theme = dark ? "DARK" : "LIGHT";
+        try {
+            settingsStore.save(settings);
+        } catch (IOException e) {
+            log.warn("Einstellungen konnten nicht gespeichert werden", e);
+        }
     }
 
     private void applyTheme(boolean dark) {

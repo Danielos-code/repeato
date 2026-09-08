@@ -103,4 +103,29 @@ class HotkeyDispatcherTest {
 
         assertEquals(List.of(ControlAction.TOGGLE_RECORDING, ControlAction.START_PLAYBACK), fired);
     }
+
+    /** Einstellungen-Dialog (S9, `docs/plan.md` §15) ändert Bindungen zur Laufzeit. */
+    @Test
+    void rebindErsetztBindungenSofort() {
+        HotkeyDispatcher d = dispatcher();
+
+        d.rebind(Map.of(
+                ControlAction.TOGGLE_RECORDING, Set.of("CTRL", "ALT", "T"),
+                ControlAction.START_PLAYBACK, Set.of("CTRL", "ALT", "P"),
+                ControlAction.STOP, Set.of("PAUSE")));
+
+        d.onKeyDown("CTRL");
+        d.onKeyDown("ALT");
+        Optional<Set<String>> oldChordResult = d.onKeyDown("R");
+        assertTrue(fired.isEmpty());
+        assertTrue(oldChordResult.isEmpty());
+
+        d.onKeyUp("R");
+        d.onKeyUp("ALT");
+        d.onKeyUp("CTRL");
+        d.onKeyDown("CTRL");
+        d.onKeyDown("ALT");
+        d.onKeyDown("T");
+        assertEquals(List.of(ControlAction.TOGGLE_RECORDING), fired);
+    }
 }

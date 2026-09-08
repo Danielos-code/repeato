@@ -20,7 +20,7 @@ import java.util.Set;
  */
 public final class HotkeyDispatcher {
 
-    private final Map<ControlAction, Set<String>> bindings;
+    private Map<ControlAction, Set<String>> bindings;
     private final Map<ControlAction, Runnable> handlers = new EnumMap<>(ControlAction.class);
     private final Set<String> held = new LinkedHashSet<>();
 
@@ -30,6 +30,15 @@ public final class HotkeyDispatcher {
 
     public void on(ControlAction action, Runnable handler) {
         handlers.put(action, handler);
+    }
+
+    /**
+     * Ersetzt die Bindungen zur Laufzeit (Einstellungen-Dialog, `docs/plan.md` §15) — bereits
+     * gehaltene Tasten bleiben unangetastet, ein noch offener Chord auf den alten Bindungen
+     * feuert danach also nicht mehr nach.
+     */
+    public void rebind(Map<ControlAction, Set<String>> bindings) {
+        this.bindings = Map.copyOf(bindings);
     }
 
     /**

@@ -731,6 +731,17 @@ endete, sowie Warnungen zur Bildschirmzuordnung und übersprungene Zeitplan-Läu
 Keine Lauf-Historie mit Statistiken in der UI (→ Future). Aber ohne Log steht man bei „das
 Makro hat gestern etwas Komisches gemacht" völlig im Dunkeln.
 
+**Ergänzung (S9-Umsetzung): konkrete Rotationsparameter.** Dieser Abschnitt nennt bewusst
+keine Zahlen, nur „rollierend". Bei der S9-Umsetzung festgelegt (Logback
+`SizeAndTimeBasedRollingPolicy`, `src/main/resources/logback.xml`): täglicher Rollover, 10 MB
+je Datei, 14 Tage Aufbewahrung, 200 MB Gesamtobergrenze. Pfad `${user.home}/.repeato/logs/`
+ist statisch — unabhängig vom seit S9 konfigurierbaren Makro-Arbeitsverzeichnis
+(`Settings.macrosDirectory`, §15), weil `logback.xml` beim JVM-Start geladen wird, bevor
+`settings.json` gelesen werden kann. `Player` und `Scheduler` loggen über SLF4J; ein
+`logback-test.xml` unter `src/test/resources/` überschreibt das für Testläufe auf
+konsolen-only, damit `mvn test` nicht in den echten `~/.repeato/logs/` des Entwicklers
+schreibt.
+
 ---
 
 ## 17. Sicherheit & Datenschutz

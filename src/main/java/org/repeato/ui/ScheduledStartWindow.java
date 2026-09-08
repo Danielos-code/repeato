@@ -27,14 +27,13 @@ import java.awt.event.WindowEvent;
  */
 final class ScheduledStartWindow extends JDialog {
 
-    private static final int COUNTDOWN_SECONDS = 10;
-
     private final Runnable onProceed;
     private final Runnable onCancel;
     private final Timer timer;
     private boolean finished;
 
-    private ScheduledStartWindow(Frame owner, String macroDescription, Runnable onProceed, Runnable onCancel) {
+    private ScheduledStartWindow(Frame owner, String macroDescription, int countdownSeconds,
+                                  Runnable onProceed, Runnable onCancel) {
         super(owner, "Geplanter Start", false);
         this.onProceed = onProceed;
         this.onCancel = onCancel;
@@ -49,7 +48,7 @@ final class ScheduledStartWindow extends JDialog {
         });
 
         JLabel messageLabel = new JLabel("Geplanter Start: " + macroDescription, SwingConstants.CENTER);
-        JLabel countdownLabel = new JLabel(countdownText(COUNTDOWN_SECONDS), SwingConstants.CENTER);
+        JLabel countdownLabel = new JLabel(countdownText(countdownSeconds), SwingConstants.CENTER);
         countdownLabel.setFont(countdownLabel.getFont().deriveFont(Font.BOLD, 20f));
         JButton cancelButton = new JButton("Abbrechen");
         cancelButton.addActionListener(e -> cancel());
@@ -61,7 +60,7 @@ final class ScheduledStartWindow extends JDialog {
         panel.add(cancelButton, BorderLayout.SOUTH);
         add(panel);
 
-        int[] remaining = {COUNTDOWN_SECONDS};
+        int[] remaining = {countdownSeconds};
         timer = new Timer(1000, e -> {
             remaining[0]--;
             if (remaining[0] <= 0) {
@@ -80,8 +79,9 @@ final class ScheduledStartWindow extends JDialog {
     }
 
     /** Zeigt das Fenster und startet den Countdown. */
-    static ScheduledStartWindow show(Frame owner, String macroDescription, Runnable onProceed, Runnable onCancel) {
-        ScheduledStartWindow window = new ScheduledStartWindow(owner, macroDescription, onProceed, onCancel);
+    static ScheduledStartWindow show(Frame owner, String macroDescription, int countdownSeconds,
+                                      Runnable onProceed, Runnable onCancel) {
+        ScheduledStartWindow window = new ScheduledStartWindow(owner, macroDescription, countdownSeconds, onProceed, onCancel);
         window.setVisible(true);
         window.timer.start();
         return window;

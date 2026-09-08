@@ -20,13 +20,9 @@ import java.util.Set;
  */
 public final class Recorder implements InputSource.Listener {
 
-    private static final long MIN_SAMPLE_INTERVAL_MS = 15;
-    private static final int MIN_SAMPLE_DISTANCE_PX = 5;
-    private static final int THUMB_WIDTH = 120;
-    private static final int THUMB_HEIGHT = 80;
-
     private final Clock clock;
     private final ScreenCapture screenCapture;
+    private final RecorderConfig config;
     private final List<RawEvent> events = new ArrayList<>();
     private final List<BufferedImage> thumbnails = new ArrayList<>();
 
@@ -45,8 +41,14 @@ public final class Recorder implements InputSource.Listener {
      * injiziert statt erst beim {@link Compactor}.
      */
     public Recorder(Clock clock, ScreenCapture screenCapture) {
+        this(clock, screenCapture, RecorderConfig.defaults());
+    }
+
+    /** Konfigurierbare Abtastschwelle und Ausschnittgröße aus {@code settings.json} (S9, `docs/plan.md` §15). */
+    public Recorder(Clock clock, ScreenCapture screenCapture, RecorderConfig config) {
         this.clock = clock;
         this.screenCapture = screenCapture;
+        this.config = config;
     }
 
     public void reset() {
@@ -94,7 +96,7 @@ public final class Recorder implements InputSource.Listener {
         if (hasLastSample) {
             long elapsed = now - lastSampleTime;
             double distance = Math.hypot(x - lastSampleX, y - lastSampleY);
-            if (elapsed < MIN_SAMPLE_INTERVAL_MS && distance <= MIN_SAMPLE_DISTANCE_PX) {
+            if (elapsed < config.sampleIntervalMs() && distance <= config.sampleDistancePx()) {
                 return;
             }
         }
@@ -107,7 +109,7 @@ public final class Recorder implements InputSource.Listener {
 
     @Override
     public void onMouseDown(int x, int y, MouseButton button) {
-        BufferedImage thumbnail = screenCapture.capture(x, y, THUMB_WIDTH, THUMB_HEIGHT);
+        BufferedImage thumbnail = screenCapture.capture(x, y, config.thumbWidth(), config.thumbHeight());
         addEvent(new RawEvent.MouseDownEvent(clock.millis(), x, y, button), thumbnail);
         hasLastSample = false;
     }

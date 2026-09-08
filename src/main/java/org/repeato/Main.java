@@ -1,10 +1,10 @@
 package org.repeato;
 
+import com.formdev.flatlaf.FlatDarkLaf;
 import com.formdev.flatlaf.FlatLightLaf;
 import org.repeato.autostart.AutostartInstaller;
 import org.repeato.autostart.AutostartInstallers;
 import org.repeato.backend.jnativehook.JNativeHookInputSource;
-import org.repeato.control.ControlAction;
 import org.repeato.control.ControlCenter;
 import org.repeato.control.EchoSuppressor;
 import org.repeato.control.HotkeyDispatcher;
@@ -21,15 +21,14 @@ import org.repeato.ui.MainFrame;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.ZonedDateTime;
-import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -44,31 +43,30 @@ public final class Main {
     }
 
     public static void main(String[] args) {
+        // Einstellungen zuerst laden (S9, `docs/plan.md` §15) — Arbeitsverzeichnis und
+        // Hotkey-Belegung müssen feststehen, bevor Store bzw. HotkeyDispatcher gebaut werden.
+        SettingsStore settingsStore = new SettingsStore(Store.defaultRoot());
+        Settings settings = loadSettingsForStartup(settingsStore);
+
         try {
-            UIManager.setLookAndFeel(new FlatLightLaf());
+            UIManager.setLookAndFeel("DARK".equals(settings.theme) ? new FlatDarkLaf() : new FlatLightLaf());
         } catch (Exception e) {
             log.warn("FlatLaf konnte nicht gesetzt werden, nutze Standard-L&F", e);
         }
 
-        Store store = new Store(Store.defaultRoot());
+        Store store = new Store(Store.defaultRoot(), macrosRoot(settings));
         try {
             store.ensureInitialized();
         } catch (IOException e) {
             log.error("Makroverzeichnis konnte nicht angelegt werden", e);
         }
 
-        // Standardbelegung der drei globalen Hotkeys (`docs/plan.md` §10) — Konfigurierbarkeit
-        // über `settings.json` ist S9, hier vorerst fest verdrahtet.
-        HotkeyDispatcher hotkeys = new HotkeyDispatcher(Map.of(
-                ControlAction.TOGGLE_RECORDING, Set.of("CTRL", "ALT", "R"),
-                ControlAction.START_PLAYBACK, Set.of("CTRL", "ALT", "P"),
-                ControlAction.STOP, Set.of("PAUSE")));
+        HotkeyDispatcher hotkeys = new HotkeyDispatcher(settings.hotkeyBindings());
         EchoSuppressor echo = new EchoSuppressor(System::currentTimeMillis, 500);
         ControlCenter controlCenter = new ControlCenter(echo, hotkeys);
         JNativeHookInputSource globalHook = new JNativeHookInputSource();
 
         ScheduleStore scheduleStore = new ScheduleStore(Store.defaultRoot());
-        SettingsStore settingsStore = new SettingsStore(Store.defaultRoot());
         Optional<AutostartInstaller> autostartInstaller = AutostartInstallers.forCurrentPlatform();
 
         AtomicReference<MainFrame> frameRef = new AtomicReference<>();
@@ -81,18 +79,47 @@ public final class Main {
         }
         startSchedulerTicking(scheduler);
 
-        Settings settings = loadSettingsForStartup(settingsStore);
-
         SwingUtilities.invokeLater(() -> {
             MainFrame frame = new MainFrame(store, globalHook, controlCenter, hotkeys, echo,
                     scheduleStore, scheduler, settingsStore, autostartInstaller, settings);
             frameRef.set(frame);
             frame.installGlobalHook();
             frame.installTray();
+            showFirstRunHintIfNeeded(frame, settingsStore, settings);
             if (!settings.startMinimizedToTray) {
                 frame.setVisible(true);
             }
         });
+    }
+
+    /** {@code null}/leer = Standard {@code ~/.repeato/macros} (`docs/plan.md` §15). */
+    private static Path macrosRoot(Settings settings) {
+        if (settings.macrosDirectory == null || settings.macrosDirectory.isBlank()) {
+            return Store.defaultRoot().resolve("macros");
+        }
+        return Path.of(settings.macrosDirectory);
+    }
+
+    /**
+     * Einmaliger Klartext-Hinweis (`docs/plan.md` §17) beim allerersten Start — deckt sowohl
+     * Passwörter im Klartext als auch Klick-Screenshots ab, statt zwei separate Dialoge zu
+     * zeigen. Läuft auf dem EDT, nachdem der Frame gebaut, aber bevor er sichtbar ist.
+     */
+    private static void showFirstRunHintIfNeeded(MainFrame frame, SettingsStore settingsStore, Settings settings) {
+        if (settings.firstRunHintShown) {
+            return;
+        }
+        JOptionPane.showMessageDialog(frame,
+                "Aufnahmen können sensible Eingaben wie Passwörter im Klartext enthalten. "
+                        + "Bitte die Dateien entsprechend schützen.\n\n"
+                        + "Klick-Screenshots (abschaltbar) legen Bildschirminhalt als Bilddatei ab.",
+                "Hinweis zu Repeato", JOptionPane.INFORMATION_MESSAGE);
+        settings.firstRunHintShown = true;
+        try {
+            settingsStore.save(settings);
+        } catch (IOException e) {
+            log.warn("Einstellungen konnten nicht gespeichert werden", e);
+        }
     }
 
     /** Alle 20s ein Tick — genügend Auflösung fürs 10s-Vorwarnfenster, ohne unnötig oft zu prüfen. */
