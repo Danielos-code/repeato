@@ -1,0 +1,798 @@
+@startuml Repeato-ClassDiagram
+
+!pragma layout smetana
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+
+title Repeato — Klassendiagramm (Stand 2026-09-09)
+
+' ============================================================ model
+package model {
+
+    enum CoordinateMode {
+        ABSOLUTE
+        SCREEN_RELATIVE
+    }
+
+    enum MouseButton {
+        LEFT
+        RIGHT
+        MIDDLE
+    }
+
+    enum KeyLocation {
+        STANDARD
+        LEFT
+        RIGHT
+        NUMPAD
+    }
+
+    class ScreenInfo <<record>> {
+        +index: int
+        +primary: boolean
+        +x: int
+        +y: int
+        +width: int
+        +height: int
+    }
+
+    class Macro {
+        +formatVersion: int
+        +description: String
+        +createdAt: OffsetDateTime
+        +coordinateMode: CoordinateMode
+        +typeTextCompaction: boolean
+        +recordedScreens: List<ScreenInfo>
+        +actions: List<Action>
+        +copy(): Macro
+    }
+
+    package action {
+
+        abstract class Action {
+            +delay: int
+            +coordinateMode: CoordinateMode
+            +thumb: String
+            +capturedThumbnail: BufferedImage
+        }
+        note top of Action
+          Offene Aktions-Registry (Architekturregel 3):
+          @JsonTypeInfo über "type"-Feld, Jackson löst
+          polymorph auf. Neue Typen kommen additiv dazu.
+        end note
+
+        abstract class PointerAction {
+            +x: double
+            +y: double
+            +screen: int
+            +button: MouseButton
+        }
+        abstract class KeyAction {
+            +key: String
+            +location: KeyLocation
+        }
+
+        class ClickAction {
+            +count: int = 1
+        }
+        class MouseDownAction
+        class MouseUpAction
+        class DragAction {
+            +from: double[]
+            +to: double[]
+            +path: List<double[]>
+            +duration: int
+            +screen: int
+            +button: MouseButton
+        }
+        class MoveAction {
+            +duration: int
+            +screen: int
+            +path: List<double[]>
+        }
+        class ScrollAction {
+            +amount: int
+            +horizontal: Boolean
+        }
+        class HotkeyAction {
+            +keys: List<String>
+        }
+        class KeyPressAction
+        class KeyDownAction
+        class KeyUpAction
+        class TypeTextAction {
+            +text: String
+            +charInterval: Integer
+        }
+        class WaitAction
+
+        Action <|-- PointerAction
+        Action <|-- KeyAction
+        Action <|-- DragAction
+        Action <|-- MoveAction
+        Action <|-- ScrollAction
+        Action <|-- HotkeyAction
+        Action <|-- TypeTextAction
+        Action <|-- WaitAction
+        PointerAction <|-- ClickAction
+        PointerAction <|-- MouseDownAction
+        PointerAction <|-- MouseUpAction
+        KeyAction <|-- KeyPressAction
+        KeyAction <|-- KeyDownAction
+        KeyAction <|-- KeyUpAction
+    }
+
+    Macro "1" o-- "*" Action : actions
+    Macro "1" o-- "*" ScreenInfo : recordedScreens
+    Action --> CoordinateMode
+    PointerAction --> MouseButton
+    KeyAction --> KeyLocation
+}
+
+' ============================================================ coordinates
+package coordinates {
+
+    class AbsolutePoint <<record>> {
+        +x: int
+        +y: int
+    }
+    class RelativePoint <<record>> {
+        +screenIndex: int
+        +x: double
+        +y: double
+    }
+    class ResolvedScreen <<record>> {
+        +screen: ScreenInfo
+        +fallbackToPrimary: boolean
+    }
+    class CoordinateConverter <<utility>> {
+        +{static} resolveScreen(recordedIndex, recordedScreens, currentScreens): ResolvedScreen
+        +{static} toAbsolute(mode, screenIndex, x, y, recordedScreens, currentScreens): AbsolutePoint
+        +{static} toRelative(mode, absX, absY, screens): RelativePoint
+    }
+
+    CoordinateConverter ..> AbsolutePoint : erzeugt
+    CoordinateConverter ..> RelativePoint : erzeugt
+    CoordinateConverter ..> ResolvedScreen : erzeugt
+    ResolvedScreen --> ScreenInfo
+}
+
+' ============================================================ recorder (Kern — Aufnahme)
+package recorder {
+
+    interface Clock {
+        +millis(): long
+    }
+    class SystemClock implements Clock
+
+    interface ScreenCapture {
+        +capture(centerX, centerY, width, height): BufferedImage
+        +{static} NONE: ScreenCapture
+    }
+
+    interface InputSource {
+        +start(listener: Listener): void
+        +stop(): void
+        +currentScreens(): List<ScreenInfo>
+    }
+    interface "InputSource.Listener" as InputSourceListener {
+        +onMouseMove(x, y): void
+        +onMouseDown(x, y, button): void
+        +onMouseUp(x, y, button): void
+        +onScroll(amount, horizontal): void
+        +onKeyDown(key, location): void
+        +onKeyUp(key, location): void
+        +onKeyTyped(character): void
+    }
+    InputSource +-- InputSourceListener
+
+    class RawEvent <<sealed interface>> {
+        +timestamp(): long
+        .. Records ..
+        MouseMoveEvent(timestamp, x, y)
+        MouseDownEvent(timestamp, x, y, button)
+        MouseUpEvent(timestamp, x, y, button)
+        ScrollEvent(timestamp, amount, horizontal)
+        KeyDownEvent(timestamp, key, location)
+        KeyUpEvent(timestamp, key, location)
+        KeyTypedEvent(timestamp, character)
+    }
+
+    class RecorderConfig <<record>> {
+        +sampleIntervalMs: long
+        +sampleDistancePx: int
+        +thumbWidth: int
+        +thumbHeight: int
+        +{static} defaults(): RecorderConfig
+    }
+
+    class PathSimplifier <<utility>> {
+        +{static} simplify(points: List<int[]>, epsilon: double): List<int[]>
+    }
+    note right of PathSimplifier
+      Douglas-Peucker-Pfadvereinfachung,
+      rein geometrisch, ohne Zeitbezug.
+    end note
+
+    class Compactor <<utility>> {
+        +{static} compact(events, mode, screens, typeTextCompaction): List<Action>
+        +{static} compact(events, thumbnails, mode, screens, typeTextCompaction): List<Action>
+    }
+    note right of Compactor
+      Verdichtet RawEvent[] -> Action[] in Stufen:
+      Hotkey-Faltung, TYPE_TEXT-Faltung,
+      Maus-Gesten (Klick/Doppelklick/Drag/Move,
+      PathSimplifier), verbleibende Einzeltasten,
+      Koordinatenauflösung (CoordinateConverter),
+      Delay-Berechnung. Reine Funktion.
+    end note
+
+    class Recorder implements InputSourceListener {
+        -clock: Clock
+        -screenCapture: ScreenCapture
+        -config: RecorderConfig
+        -events: List<RawEvent>
+        -thumbnails: List<BufferedImage>
+        +reset(): void
+        +events(): List<RawEvent>
+        +thumbnails(): List<BufferedImage>
+        +removeKeyDownEvents(keys: Set<String>): void
+    }
+
+    Recorder --> Clock
+    Recorder --> ScreenCapture
+    Recorder --> RecorderConfig
+    Recorder ..> RawEvent : erzeugt
+    Compactor ..> RawEvent : liest
+    Compactor ..> Action : erzeugt
+    Compactor ..> PathSimplifier : nutzt
+    Compactor ..> CoordinateConverter : nutzt
+}
+
+' ============================================================ player (Kern — Wiedergabe)
+package player {
+
+    interface TimeSource {
+        +sleep(millis: long): void
+    }
+    class SystemTimeSource implements TimeSource
+
+    interface InputSink {
+        +moveMouse(x, y): void
+        +mouseDown(button): void
+        +mouseUp(button): void
+        +scroll(amount, horizontal): void
+        +keyDown(keyCode): void
+        +keyUp(keyCode): void
+        +currentScreens(): List<ScreenInfo>
+        +setClipboardText(text): void
+        +getClipboardText(): String
+    }
+
+    class KeyCodes <<utility>> {
+        +{static} forName(key: String, location: KeyLocation): int
+    }
+    class CharTyping <<utility>> {
+        +{static} resolve(c: char): Optional<KeySequence>
+        .. nested record ..
+        KeySequence(keyCode: int, shift: boolean)
+    }
+
+    class PlaybackOptions <<record>> {
+        +dryRun: boolean
+        +typeTextIntervalMs: int
+        +speedFactor: double
+        +infiniteRepeat: boolean
+        +repeatCount: int
+        +repeatPauseMs: int
+        +delayCapMs: int
+        +{static} defaults(): PlaybackOptions
+    }
+    enum PlaybackStatus {
+        COMPLETED
+        ABORTED
+        ERROR
+    }
+    class PlaybackResult <<record>> {
+        +status: PlaybackStatus
+        +actionsExecuted: int
+        +runsCompleted: int
+        +warnings: List<String>
+        +log: List<String>
+        +errorMessage: String
+    }
+
+    class Player {
+        -sink: InputSink
+        -timeSource: TimeSource
+        -pressedKeys: Set<Integer>
+        -pressedButtons: Set<MouseButton>
+        +requestStop(): void
+        +requestPause(): void
+        +requestResume(): void
+        +play(macro: Macro, options: PlaybackOptions): PlaybackResult
+        -cleanup(ctx): void
+    }
+    note bottom of Player
+      Modifier-Cleanup bei jedem Abbruch
+      (Stop/Not-Aus/Exception/Ende/Shutdown-Hook) —
+      Kernkorrektheit laut plan.md §9.
+    end note
+
+    Player --> InputSink : sink
+    Player --> TimeSource : timeSource
+    Player ..> Macro : spielt ab
+    Player ..> Action : verarbeitet
+    Player ..> KeyCodes : nutzt
+    Player ..> CharTyping : nutzt
+    Player ..> PlaybackOptions
+    Player ..> PlaybackResult : erzeugt
+    Player ..> CoordinateConverter : nutzt
+    PlaybackResult --> PlaybackStatus
+}
+
+' ============================================================ control (Hotkeys, Echo-Unterdrückung)
+package control {
+
+    enum ControlAction {
+        TOGGLE_RECORDING
+        START_PLAYBACK
+        STOP
+    }
+
+    class HotkeyDispatcher {
+        -bindings: Map<ControlAction, Set<String>>
+        -handlers: Map<ControlAction, Runnable>
+        -held: Set<String>
+        +on(action: ControlAction, handler: Runnable): void
+        +rebind(bindings): void
+        +onKeyDown(key: String): Optional<Set<String>>
+        +onKeyUp(key: String): void
+    }
+
+    class EchoSuppressor {
+        -expected: Map<Object, Deque<Long>>
+        +expect(key: Object): void
+        +consume(key: Object): boolean
+        .. nested records ..
+        KeyEcho(down: boolean, keyCode: int)
+        ButtonEcho(down: boolean, button: MouseButton)
+    }
+
+    class EchoSuppressingInputSink implements InputSink {
+        -delegate: InputSink
+        -echo: EchoSuppressor
+    }
+
+    class ControlCenter implements InputSourceListener {
+        -echo: EchoSuppressor
+        -hotkeys: HotkeyDispatcher
+        -recorder: Recorder
+        +setRecorder(recorder: Recorder): void
+    }
+    note right of ControlCenter
+      Einziger Listener am persistenten globalen
+      Hook. Reihenfolge: Echo-Unterdrückung ->
+      Hotkey-Erkennung -> Weiterleitung an Recorder.
+    end note
+
+    HotkeyDispatcher --> ControlAction
+    EchoSuppressingInputSink --> EchoSuppressor
+    ControlCenter --> EchoSuppressor
+    ControlCenter --> HotkeyDispatcher
+    ControlCenter --> Recorder : recorder (optional, während Aufnahme)
+}
+
+' ============================================================ backend (Adapter — kaum Logik)
+package backend {
+
+    class AwtScreens <<utility>> {
+        +{static} query(): List<Monitor>
+        +{static} current(): List<ScreenInfo>
+        +{static} toPhysicalBounds(logicalBounds, scaleX, scaleY): Rectangle
+        .. nested record ..
+        Monitor(index, primary, logicalBounds, scaleX, scaleY)
+    }
+
+    package jnativehook {
+        class JNativeHookInputSource implements InputSource {
+            +start(listener): void
+            +stop(): void
+            +currentScreens(): List<ScreenInfo>
+        }
+        class JNativeHookKeyMapping <<utility>> {
+            +{static} canonicalKeyName(vcCode: int): Optional<String>
+            +{static} toKeyLocation(nativeKeyLocation: int): KeyLocation
+        }
+        class JNativeHookMouseMapping <<utility>> {
+            +{static} canonicalButton(nativeButton: int): Optional<MouseButton>
+            +{static} isHorizontal(wheelDirection: int): boolean
+        }
+        JNativeHookInputSource ..> JNativeHookKeyMapping : nutzt
+        JNativeHookInputSource ..> JNativeHookMouseMapping : nutzt
+        JNativeHookInputSource --> AwtScreens : currentScreens()
+    }
+
+    package robot {
+        class DisplayScaling <<utility>> {
+            ~{static} toLogical(physX, physY, screens): Point2D.Double
+            ~{static} currentToLogical(physX, physY): Point2D.Double
+        }
+        class RobotInputSink implements InputSink {
+            -robot: Robot
+        }
+        class RobotScreenCapture implements ScreenCapture {
+            -robot: Robot
+        }
+        RobotInputSink ..> DisplayScaling : nutzt
+        RobotInputSink --> AwtScreens : currentScreens()
+        RobotScreenCapture --> AwtScreens
+        DisplayScaling --> AwtScreens
+    }
+}
+
+' ============================================================ io + store (Persistenz Makros)
+package io {
+    class MacroCodec {
+        +{static} CURRENT_FORMAT_VERSION: int = 1
+        -mapper: ObjectMapper
+        +read(path: Path): Macro
+        +read(in: InputStream): Macro
+        +readFromString(json: String): Macro
+        +write(path: Path, macro: Macro): void
+        +writeToString(macro: Macro): String
+    }
+    class UnsupportedFormatVersionException extends IOException
+    MacroCodec ..> Macro
+    MacroCodec ..> UnsupportedFormatVersionException : wirft
+}
+
+package store {
+
+    class LoadedMacro <<record>> {
+        +relativePath: Path
+        +macro: Macro
+        +lastModified: FileTime
+    }
+
+    class TreeEntry <<sealed interface>> {
+        +name(): String
+        +relativePath(): Path
+        .. Records ..
+        Category(name, relativePath, children: List<TreeEntry>)
+        MacroEntry(name, relativePath)
+    }
+
+    class ExternalChangeException extends IOException {
+        +relativePath(): Path
+    }
+
+    class DirectoryPermissions <<utility>> {
+        ~{static} restrictToOwner(dir: Path): void
+    }
+
+    class Store {
+        +{static} MACRO_EXTENSION: String = ".macro.json"
+        -root: Path
+        -macrosRoot: Path
+        -codec: MacroCodec
+        +{static} defaultRoot(): Path
+        +macrosRoot(): Path
+        +ensureInitialized(): void
+        +listTree(): List<TreeEntry>
+        +load(relativePath: Path): LoadedMacro
+        +createNew(relativePath, macro): LoadedMacro
+        +save(loaded: LoadedMacro): LoadedMacro
+        +rename(relativePath, newBaseName): Path
+        +move(relativePath, newCategoryRelativeDir): Path
+        +thumbsDir(relativePath: Path): Path
+    }
+
+    Store --> MacroCodec : codec
+    Store ..> LoadedMacro : erzeugt
+    Store ..> TreeEntry : erzeugt
+    Store ..> ExternalChangeException : wirft
+    Store ..> DirectoryPermissions : nutzt
+    LoadedMacro --> Macro
+}
+
+' ============================================================ schedule
+package schedule {
+
+    class ScheduleEntry <<sealed abstract>> {
+        +id: String
+        +macroPath: String
+        +time: LocalTime
+    }
+    class OnceSchedule {
+        +date: LocalDate
+    }
+    class DailySchedule
+    class WeeklySchedule {
+        +daysOfWeek: Set<DayOfWeek>
+    }
+    ScheduleEntry <|-- OnceSchedule
+    ScheduleEntry <|-- DailySchedule
+    ScheduleEntry <|-- WeeklySchedule
+
+    class Schedule {
+        +formatVersion: int
+        +entries: List<ScheduleEntry>
+    }
+    Schedule "1" o-- "*" ScheduleEntry
+
+    class ScheduleCodec {
+        +{static} CURRENT_FORMAT_VERSION: int = 1
+        +read(path: Path): Schedule
+        +write(path: Path, schedule: Schedule): void
+    }
+    ScheduleCodec ..> Schedule
+
+    class ScheduleStore {
+        -file: Path
+        -stateFile: Path
+        -codec: ScheduleCodec
+        +load(): List<ScheduleEntry>
+        +save(entries: List<ScheduleEntry>): void
+        +loadLastCheckedAt(): Optional<Instant>
+        +saveLastCheckedAt(instant: Instant): void
+    }
+    ScheduleStore --> ScheduleCodec
+
+    interface ScheduleClock {
+        +now(): ZonedDateTime
+    }
+    class SystemScheduleClock implements ScheduleClock
+
+    class ScheduleCalculator {
+        +nextOccurrence(entry: ScheduleEntry, from: ZonedDateTime): Optional<ZonedDateTime>
+    }
+    ScheduleCalculator ..> ScheduleEntry
+
+    class Scheduler {
+        -scheduleStore: ScheduleStore
+        -macroStore: Store
+        -clock: ScheduleClock
+        -listener: Listener
+        -calculator: ScheduleCalculator
+        +reload(): void
+        +tick(): void
+    }
+    interface "Scheduler.Listener" as SchedulerListener {
+        +onDue(entry, macroRelativePath): void
+        +onMissed(entry, scheduledFor): void
+        +onOrphaned(entry): void
+    }
+    Scheduler +-- SchedulerListener
+
+    Scheduler --> ScheduleStore
+    Scheduler --> Store : macroStore
+    Scheduler --> ScheduleClock
+    Scheduler --> ScheduleCalculator
+    Scheduler --> SchedulerListener : listener
+}
+
+' ============================================================ settings
+package settings {
+
+    class Settings {
+        +autostartEnabled: boolean
+        +startMinimizedToTray: boolean
+        +macrosDirectory: String
+        +hotkeyToggleRecording: List<String>
+        +hotkeyStartPlayback: List<String>
+        +hotkeyStop: List<String>
+        +defaultCoordinateMode: CoordinateMode
+        +screenshotsEnabled: boolean
+        +screenshotWidth: int
+        +screenshotHeight: int
+        +typeTextIntervalMs: int
+        +mouseSampleIntervalMs: long
+        +mouseSampleDistancePx: int
+        +repeatPauseMs: int
+        +delayCapEnabled: boolean
+        +delayCapMs: int
+        +countdownSecondsManual: int
+        +countdownSecondsScheduled: int
+        +theme: String
+        +compactMode: boolean
+        +firstRunHintShown: boolean
+        +hotkeyBindings(): Map<ControlAction, Set<String>>
+    }
+
+    class SettingsStore {
+        -file: Path
+        +load(): Settings
+        +save(settings: Settings): void
+    }
+    SettingsStore ..> Settings
+
+    class HotkeyText <<utility>> {
+        +{static} parse(text: String): Optional<List<String>>
+        +{static} format(keys: List<String>): String
+    }
+    HotkeyText ..> KeyCodes : validiert gegen
+    Settings ..> ControlAction
+}
+
+' ============================================================ autostart
+package autostart {
+
+    interface AutostartInstaller {
+        +isEnabled(): boolean
+        +enable(): void
+        +disable(): void
+    }
+    class LinuxAutostartInstaller implements AutostartInstaller {
+        -desktopFile: Path
+        -jarPath: String
+    }
+    class WindowsAutostartInstaller implements AutostartInstaller {
+        -batFile: Path
+        -jarPath: String
+    }
+    class AutostartInstallers <<utility>> {
+        +{static} forCurrentPlatform(): Optional<AutostartInstaller>
+    }
+    AutostartInstallers ..> LinuxAutostartInstaller : erzeugt
+    AutostartInstallers ..> WindowsAutostartInstaller : erzeugt
+}
+
+' ============================================================ ui
+package ui {
+
+    class ActionTableModel extends AbstractTableModel {
+        -actions: List<Action>
+        -thumbsDir: Path
+        +setActions(actions): void
+        +setThumbsDir(dir): void
+        +getAction(row): Action
+        +delete(row): void
+        +moveUp(row): void
+        +moveDown(row): void
+        +snapshot(): List<Action>
+        +thumbnailIcon(row): Icon
+    }
+
+    class MacroTreeModel implements TreeModel {
+        -roots: List<TreeEntry>
+        +setRoots(roots): void
+        +findPath(relativePath): TreePath
+    }
+
+    class ScheduleTableModel extends AbstractTableModel {
+        -entries: List<ScheduleEntry>
+        -calculator: ScheduleCalculator
+        -clock: ScheduleClock
+        +setEntries(entries): void
+        +getEntry(row): ScheduleEntry
+        +addOrUpdate(entry): void
+        +delete(row): void
+        +snapshot(): List<ScheduleEntry>
+    }
+
+    class ActionEditDialog <<utility>> {
+        ~{static} edit(parent, action: Action): boolean
+    }
+    class SettingsDialog <<utility>> {
+        ~{static} edit(parent, settings: Settings): boolean
+    }
+    class ScheduleEntryEditDialog <<utility>> {
+        ~{static} edit(parent, existing: ScheduleEntry, macroPath: String): Optional<ScheduleEntry>
+    }
+    class CountdownRunner <<utility>> {
+        ~{static} run(statusLabel, seconds, cancelled, onFinish, onCancel): void
+    }
+
+    class ScheduledStartWindow extends JDialog {
+        -timer: Timer
+        +{static} show(owner, macroDescription, countdownSeconds, onProceed, onCancel): ScheduledStartWindow
+        +cancel(): void
+    }
+
+    class ScheduleDialog extends JDialog {
+        -scheduleStore: ScheduleStore
+        -scheduler: Scheduler
+        -model: ScheduleTableModel
+    }
+    ScheduleDialog --> ScheduleTableModel : model
+    ScheduleDialog --> ScheduleStore
+    ScheduleDialog --> Scheduler
+    ScheduleDialog ..> ScheduleEntryEditDialog : nutzt
+
+    class TrayIconController {
+        -trayIcon: TrayIcon
+        +{static} install(frame, onExit): Optional<TrayIconController>
+        +setState(state: State): void
+    }
+    enum "TrayIconController.State" as TrayIconState {
+        IDLE
+        RECORDING
+        PLAYING
+    }
+    TrayIconController +-- TrayIconState
+
+    class MainFrame extends JFrame {
+        -store: Store
+        -globalHook: JNativeHookInputSource
+        -controlCenter: ControlCenter
+        -hotkeys: HotkeyDispatcher
+        -echo: EchoSuppressor
+        -treeModel: MacroTreeModel
+        -actionTableModel: ActionTableModel
+        -recorder: Recorder
+        -player: Player
+        -scheduleStore: ScheduleStore
+        -scheduler: Scheduler
+        -settingsStore: SettingsStore
+        -autostartInstaller: Optional<AutostartInstaller>
+        -settings: Settings
+        -tray: TrayIconController
+        -currentLoaded: LoadedMacro
+        +installTray(): void
+        +installGlobalHook(): void
+        +playMacro(macro: Macro, options: PlaybackOptions): void
+        +triggerScheduledRun(macro: Macro, description: String): void
+        +reportScheduleNotice(text: String): void
+        -toggleRecording(): void
+        -startPlayback(): void
+        -stopPlayback(): void
+        -notAus(): void
+        -saveCurrent(editedMacro: Macro): boolean
+        -openSettingsDialog(): void
+    }
+    note bottom of MainFrame
+      Hauptfenster (plan.md §14): Ordnerbaum links,
+      Schrittliste rechts, Werkzeugleiste, Statuszeile.
+      Verdrahtet Kern gegen Robot-/JNativeHook-Backends.
+      Reines Swing (Architekturregel 1) — kein Kern-Code.
+    end note
+
+    MainFrame --> Store
+    MainFrame --> JNativeHookInputSource
+    MainFrame --> ControlCenter
+    MainFrame --> HotkeyDispatcher
+    MainFrame --> EchoSuppressor
+    MainFrame --> MacroTreeModel
+    MainFrame --> ActionTableModel
+    MainFrame --> Recorder : recorder
+    MainFrame --> Player : player
+    MainFrame --> ScheduleStore
+    MainFrame --> Scheduler
+    MainFrame --> SettingsStore
+    MainFrame --> Settings
+    MainFrame --> AutostartInstaller
+    MainFrame --> TrayIconController : tray
+    MainFrame ..> ScheduleDialog : öffnet
+    MainFrame ..> SettingsDialog : öffnet
+    MainFrame ..> ActionEditDialog : öffnet
+    MainFrame ..> ScheduledStartWindow : öffnet
+    MainFrame ..> CountdownRunner : nutzt
+    MainFrame ..> RobotInputSink : erzeugt
+    MainFrame ..> RobotScreenCapture : erzeugt
+}
+
+' ============================================================ Main
+class Main <<utility>> {
+    +{static} main(args: String[]): void
+}
+note right of Main
+  Einstiegspunkt (plan.md §14): lädt Settings,
+  initialisiert Store/HotkeyDispatcher/ControlCenter/
+  Scheduler, baut MainFrame auf dem EDT.
+end note
+
+Main ..> SettingsStore : lädt
+Main ..> Store : erzeugt
+Main ..> HotkeyDispatcher : erzeugt
+Main ..> EchoSuppressor : erzeugt
+Main ..> ControlCenter : erzeugt
+Main ..> JNativeHookInputSource : erzeugt
+Main ..> ScheduleStore : erzeugt
+Main ..> Scheduler : erzeugt
+Main ..> AutostartInstallers : fragt
+Main ..> MainFrame : erzeugt
+
+@enduml

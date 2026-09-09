@@ -1,0 +1,79 @@
+@startuml Repeato-Overview
+
+!pragma layout smetana
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+title Repeato — Architekturüberblick (Pakete, Stand 2026-09-09)
+
+package "ui" as ui #FFF3D6
+package "control" as control #E8F0FE
+package "recorder\n(Kern)" as recorder #E6F4EA
+package "player\n(Kern)" as player #E6F4EA
+package "schedule\n(Kern)" as schedule #E6F4EA
+package "store" as store #E6F4EA
+package "io" as io #E6F4EA
+package "coordinates\n(Kern)" as coordinates #E6F4EA
+package "model\n(+ model.action)" as model #E6F4EA
+package "settings" as settings #E8F0FE
+package "autostart" as autostart #E8F0FE
+package "backend" as backend #FCE8E6
+package "backend.jnativehook" as jnh #FCE8E6
+package "backend.robot" as robot #FCE8E6
+
+ui --> control
+ui --> recorder
+ui --> player
+ui --> schedule
+ui --> store
+ui --> settings
+ui --> autostart
+ui --> jnh
+ui --> robot
+
+control --> recorder : InputSource.Listener
+control --> player : InputSink
+control --> model
+
+recorder --> coordinates
+recorder --> model
+
+player --> coordinates
+player --> model
+
+schedule --> store
+
+store --> io
+store --> model
+
+settings --> control : ControlAction
+settings --> model
+settings --> player : KeyCodes
+
+jnh --> recorder : implements InputSource
+jnh --> player : currentScreens()
+jnh --> model
+
+robot --> player : implements InputSink
+robot --> recorder : implements ScreenCapture
+robot --> model
+
+note as N1
+Vier Architekturschichten (plan.md §4):
+  UI (gelb) — kennt kein Kern-Detail, nur Aufrufer
+  control (blau) — Hotkeys, Echo-Unterdrückung
+  Kern (grün) — model/coordinates/recorder/player/schedule/store/io
+  backend (rot) — dünne Adapter, kaum Logik
+
+Detaildiagramme je Paket:
+  01-model.puml          06-backend.puml
+  02-coordinates.puml     07-persistence.puml (io+store)
+  03-recorder.puml        08-schedule.puml
+  04-player.puml          09-settings-autostart.puml
+  05-control.puml         10-ui.puml
+
+Vollständiges Diagramm (alle 85 Klassen):
+  class-diagram.puml
+end note
+
+@enduml

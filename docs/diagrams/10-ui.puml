@@ -1,0 +1,227 @@
+@startuml Repeato-UI
+
+!pragma layout smetana
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+skinparam class {
+    BackgroundColor<<extern>> #F5F5F5
+    FontColor<<extern>> #888888
+    BorderColor<<extern>> #AAAAAA
+}
+
+title Repeato — Paket ui + Main (Kompositionswurzel)
+
+package ui {
+
+    class ActionTableModel extends AbstractTableModel {
+        -actions: List<Action>
+        -thumbsDir: Path
+        +setActions(actions): void
+        +setThumbsDir(dir): void
+        +getAction(row): Action
+        +delete(row): void
+        +moveUp(row): void
+        +moveDown(row): void
+        +snapshot(): List<Action>
+        +thumbnailIcon(row): Icon
+    }
+
+    class MacroTreeModel implements TreeModel {
+        -roots: List<TreeEntry>
+        +setRoots(roots): void
+        +findPath(relativePath): TreePath
+    }
+
+    class ScheduleTableModel extends AbstractTableModel {
+        -entries: List<ScheduleEntry>
+        -calculator: ScheduleCalculator
+        -clock: ScheduleClock
+        +setEntries(entries): void
+        +getEntry(row): ScheduleEntry
+        +addOrUpdate(entry): void
+        +delete(row): void
+        +snapshot(): List<ScheduleEntry>
+    }
+
+    class ActionEditDialog <<utility>> {
+        ~{static} edit(parent, action: Action): boolean
+    }
+    class SettingsDialog <<utility>> {
+        ~{static} edit(parent, settings: Settings): boolean
+    }
+    class ScheduleEntryEditDialog <<utility>> {
+        ~{static} edit(parent, existing: ScheduleEntry, macroPath: String): Optional<ScheduleEntry>
+    }
+    class CountdownRunner <<utility>> {
+        ~{static} run(statusLabel, seconds, cancelled, onFinish, onCancel): void
+    }
+
+    class ScheduledStartWindow extends JDialog {
+        -timer: Timer
+        +{static} show(owner, macroDescription, countdownSeconds, onProceed, onCancel): ScheduledStartWindow
+        +cancel(): void
+    }
+
+    class ScheduleDialog extends JDialog {
+        -scheduleStore: ScheduleStore
+        -scheduler: Scheduler
+        -model: ScheduleTableModel
+    }
+    ScheduleDialog --> ScheduleTableModel : model
+    ScheduleDialog --> ScheduleStore
+    ScheduleDialog --> Scheduler
+    ScheduleDialog ..> ScheduleEntryEditDialog : nutzt
+
+    class TrayIconController {
+        -trayIcon: TrayIcon
+        +{static} install(frame, onExit): Optional<TrayIconController>
+        +setState(state: State): void
+    }
+    enum "TrayIconController.State" as TrayIconState {
+        IDLE
+        RECORDING
+        PLAYING
+    }
+    TrayIconController +-- TrayIconState
+
+    class MainFrame extends JFrame {
+        -store: Store
+        -globalHook: JNativeHookInputSource
+        -controlCenter: ControlCenter
+        -hotkeys: HotkeyDispatcher
+        -echo: EchoSuppressor
+        -treeModel: MacroTreeModel
+        -actionTableModel: ActionTableModel
+        -recorder: Recorder
+        -player: Player
+        -scheduleStore: ScheduleStore
+        -scheduler: Scheduler
+        -settingsStore: SettingsStore
+        -autostartInstaller: Optional<AutostartInstaller>
+        -settings: Settings
+        -tray: TrayIconController
+        -currentLoaded: LoadedMacro
+        +installTray(): void
+        +installGlobalHook(): void
+        +playMacro(macro: Macro, options: PlaybackOptions): void
+        +triggerScheduledRun(macro: Macro, description: String): void
+        +reportScheduleNotice(text: String): void
+        -toggleRecording(): void
+        -startPlayback(): void
+        -stopPlayback(): void
+        -notAus(): void
+        -saveCurrent(editedMacro: Macro): boolean
+        -openSettingsDialog(): void
+    }
+    note bottom of MainFrame
+      Hauptfenster (plan.md §14): Ordnerbaum links,
+      Schrittliste rechts, Werkzeugleiste, Statuszeile.
+      Verdrahtet Kern gegen Robot-/JNativeHook-Backends.
+      Reines Swing (Architekturregel 1) — kein Kern-Code.
+    end note
+
+    MainFrame --> Store
+    MainFrame --> JNativeHookInputSource
+    MainFrame --> ControlCenter
+    MainFrame --> HotkeyDispatcher
+    MainFrame --> EchoSuppressor
+    MainFrame --> MacroTreeModel
+    MainFrame --> ActionTableModel
+    MainFrame --> Recorder : recorder
+    MainFrame --> Player : player
+    MainFrame --> ScheduleStore
+    MainFrame --> Scheduler
+    MainFrame --> SettingsStore
+    MainFrame --> Settings
+    MainFrame --> AutostartInstaller
+    MainFrame --> TrayIconController : tray
+    MainFrame ..> ScheduleDialog : öffnet
+    MainFrame ..> SettingsDialog : öffnet
+    MainFrame ..> ActionEditDialog : öffnet
+    MainFrame ..> ScheduledStartWindow : öffnet
+    MainFrame ..> CountdownRunner : nutzt
+    MainFrame ..> RobotInputSink : erzeugt
+    MainFrame ..> RobotScreenCapture : erzeugt
+}
+
+class Main <<utility>> {
+    +{static} main(args: String[]): void
+}
+note right of Main
+  Einstiegspunkt (plan.md §14): lädt Settings,
+  initialisiert Store/HotkeyDispatcher/ControlCenter/
+  Scheduler, baut MainFrame auf dem EDT.
+end note
+
+Main ..> SettingsStore : lädt
+Main ..> Store : erzeugt
+Main ..> HotkeyDispatcher : erzeugt
+Main ..> EchoSuppressor : erzeugt
+Main ..> ControlCenter : erzeugt
+Main ..> JNativeHookInputSource : erzeugt
+Main ..> ScheduleStore : erzeugt
+Main ..> Scheduler : erzeugt
+Main ..> AutostartInstallers : fragt
+Main ..> MainFrame : erzeugt
+
+' ============================================================ extern stubs, je Herkunftspaket
+package model <<extern>> {
+    class Macro <<extern>>
+    class Action <<abstract>> <<extern>>
+}
+package store <<extern>> {
+    class Store <<extern>>
+    class LoadedMacro <<record>> <<extern>>
+    class TreeEntry <<sealed interface>> <<extern>>
+}
+package recorder <<extern>> {
+    class Recorder <<extern>>
+}
+package player <<extern>> {
+    class Player <<extern>>
+    class PlaybackOptions <<record>> <<extern>>
+}
+package control <<extern>> {
+    class ControlCenter <<extern>>
+    class HotkeyDispatcher <<extern>>
+    class EchoSuppressor <<extern>>
+}
+package schedule <<extern>> {
+    class Scheduler <<extern>>
+    class ScheduleStore <<extern>>
+    class ScheduleEntry <<sealed abstract>> <<extern>>
+    class ScheduleCalculator <<extern>>
+    interface ScheduleClock <<extern>>
+}
+package settings <<extern>> {
+    class Settings <<extern>>
+    class SettingsStore <<extern>>
+}
+package autostart <<extern>> {
+    interface AutostartInstaller <<extern>>
+    class AutostartInstallers <<extern>>
+}
+package "backend.jnativehook" <<extern>> {
+    class JNativeHookInputSource <<extern>>
+}
+package "backend.robot" <<extern>> {
+    class RobotInputSink <<extern>>
+    class RobotScreenCapture <<extern>>
+}
+
+note as N1
+Vollständige Definitionen der extern markierten
+Klassen: 01-model.puml, 03-recorder.puml,
+04-player.puml, 05-control.puml, 06-backend.puml,
+07-persistence.puml, 08-schedule.puml,
+09-settings-autostart.puml.
+
+MainFrame ist die Kompositionswurzel: sie kennt
+alle Kern- und Backend-Klassen, aber keine davon
+kennt MainFrame zurück (Architekturregel 1 —
+der Kern kennt kein Swing).
+end note
+
+@enduml

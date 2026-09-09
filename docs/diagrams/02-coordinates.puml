@@ -1,0 +1,58 @@
+@startuml Repeato-Coordinates
+
+!pragma layout smetana
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+skinparam class {
+    BackgroundColor<<extern>> #F5F5F5
+    FontColor<<extern>> #888888
+    BorderColor<<extern>> #AAAAAA
+}
+
+title Repeato — Paket coordinates
+
+package coordinates {
+
+    class AbsolutePoint <<record>> {
+        +x: int
+        +y: int
+    }
+    class RelativePoint <<record>> {
+        +screenIndex: int
+        +x: double
+        +y: double
+    }
+    class ResolvedScreen <<record>> {
+        +screen: ScreenInfo
+        +fallbackToPrimary: boolean
+    }
+    class CoordinateConverter <<utility>> {
+        +{static} resolveScreen(recordedIndex, recordedScreens, currentScreens): ResolvedScreen
+        +{static} toAbsolute(mode, screenIndex, x, y, recordedScreens, currentScreens): AbsolutePoint
+        +{static} toRelative(mode, absX, absY, screens): RelativePoint
+    }
+
+    CoordinateConverter ..> AbsolutePoint : erzeugt
+    CoordinateConverter ..> RelativePoint : erzeugt
+    CoordinateConverter ..> ResolvedScreen : erzeugt
+}
+
+package model <<extern>> {
+    class ScreenInfo <<record>> <<extern>>
+    class CoordinateMode <<extern>>
+}
+note top of model
+Vollständige Definition: 01-model.puml
+end note
+
+ResolvedScreen --> ScreenInfo
+CoordinateConverter ..> CoordinateMode : Parameter
+
+note as N1
+CoordinateConverter wird von recorder.Compactor
+und player.Player genutzt (siehe 03/04).
+end note
+
+@enduml

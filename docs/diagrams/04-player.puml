@@ -1,0 +1,121 @@
+@startuml Repeato-Player
+
+!pragma layout smetana
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+skinparam class {
+    BackgroundColor<<extern>> #F5F5F5
+    FontColor<<extern>> #888888
+    BorderColor<<extern>> #AAAAAA
+}
+
+title Repeato — Paket player (Kern, Wiedergabe)
+
+package player {
+
+    interface TimeSource {
+        +sleep(millis: long): void
+    }
+    class SystemTimeSource implements TimeSource
+
+    interface InputSink {
+        +moveMouse(x, y): void
+        +mouseDown(button): void
+        +mouseUp(button): void
+        +scroll(amount, horizontal): void
+        +keyDown(keyCode): void
+        +keyUp(keyCode): void
+        +currentScreens(): List<ScreenInfo>
+        +setClipboardText(text): void
+        +getClipboardText(): String
+    }
+
+    class KeyCodes <<utility>> {
+        +{static} forName(key: String, location: KeyLocation): int
+    }
+    class CharTyping <<utility>> {
+        +{static} resolve(c: char): Optional<KeySequence>
+        .. nested record ..
+        KeySequence(keyCode: int, shift: boolean)
+    }
+
+    class PlaybackOptions <<record>> {
+        +dryRun: boolean
+        +typeTextIntervalMs: int
+        +speedFactor: double
+        +infiniteRepeat: boolean
+        +repeatCount: int
+        +repeatPauseMs: int
+        +delayCapMs: int
+        +{static} defaults(): PlaybackOptions
+    }
+    enum PlaybackStatus {
+        COMPLETED
+        ABORTED
+        ERROR
+    }
+    class PlaybackResult <<record>> {
+        +status: PlaybackStatus
+        +actionsExecuted: int
+        +runsCompleted: int
+        +warnings: List<String>
+        +log: List<String>
+        +errorMessage: String
+    }
+
+    class Player {
+        -sink: InputSink
+        -timeSource: TimeSource
+        -pressedKeys: Set<Integer>
+        -pressedButtons: Set<MouseButton>
+        +requestStop(): void
+        +requestPause(): void
+        +requestResume(): void
+        +play(macro: Macro, options: PlaybackOptions): PlaybackResult
+        -cleanup(ctx): void
+    }
+    note bottom of Player
+      Modifier-Cleanup bei jedem Abbruch
+      (Stop/Not-Aus/Exception/Ende/Shutdown-Hook) —
+      Kernkorrektheit laut plan.md §9.
+    end note
+
+    Player --> InputSink : sink
+    Player --> TimeSource : timeSource
+    Player ..> Macro : spielt ab
+    Player ..> Action : verarbeitet
+    Player ..> KeyCodes : nutzt
+    Player ..> CharTyping : nutzt
+    Player ..> PlaybackOptions
+    Player ..> PlaybackResult : erzeugt
+    Player ..> CoordinateConverter : nutzt
+    PlaybackResult --> PlaybackStatus
+}
+
+package model <<extern>> {
+    class Macro <<extern>>
+    class Action <<abstract>> <<extern>>
+    class ScreenInfo <<record>> <<extern>>
+    class MouseButton <<extern>>
+    class KeyLocation <<extern>>
+}
+package coordinates <<extern>> {
+    class CoordinateConverter <<utility>> <<extern>>
+}
+note top of model
+Vollständige Definition: 01-model.puml
+end note
+note top of coordinates
+Vollständige Definition: 02-coordinates.puml
+end note
+
+note as N1
+InputSink wird von backend.robot.RobotInputSink
+implementiert (06-backend.puml) und von
+control.EchoSuppressingInputSink dekoriert
+(05-control.puml).
+end note
+
+@enduml

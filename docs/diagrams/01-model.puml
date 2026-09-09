@@ -1,0 +1,138 @@
+@startuml Repeato-Model
+
+!pragma layout smetana
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+
+title Repeato — Paket model (+ model.action)
+
+package model {
+
+    enum CoordinateMode {
+        ABSOLUTE
+        SCREEN_RELATIVE
+    }
+
+    enum MouseButton {
+        LEFT
+        RIGHT
+        MIDDLE
+    }
+
+    enum KeyLocation {
+        STANDARD
+        LEFT
+        RIGHT
+        NUMPAD
+    }
+
+    class ScreenInfo <<record>> {
+        +index: int
+        +primary: boolean
+        +x: int
+        +y: int
+        +width: int
+        +height: int
+    }
+
+    class Macro {
+        +formatVersion: int
+        +description: String
+        +createdAt: OffsetDateTime
+        +coordinateMode: CoordinateMode
+        +typeTextCompaction: boolean
+        +recordedScreens: List<ScreenInfo>
+        +actions: List<Action>
+        +copy(): Macro
+    }
+
+    package action {
+
+        abstract class Action {
+            +delay: int
+            +coordinateMode: CoordinateMode
+            +thumb: String
+            +capturedThumbnail: BufferedImage
+        }
+        note top of Action
+          Offene Aktions-Registry (Architekturregel 3):
+          @JsonTypeInfo über "type"-Feld, Jackson löst
+          polymorph auf. Neue Typen kommen additiv dazu.
+        end note
+
+        abstract class PointerAction {
+            +x: double
+            +y: double
+            +screen: int
+            +button: MouseButton
+        }
+        abstract class KeyAction {
+            +key: String
+            +location: KeyLocation
+        }
+
+        class ClickAction {
+            +count: int = 1
+        }
+        class MouseDownAction
+        class MouseUpAction
+        class DragAction {
+            +from: double[]
+            +to: double[]
+            +path: List<double[]>
+            +duration: int
+            +screen: int
+            +button: MouseButton
+        }
+        class MoveAction {
+            +duration: int
+            +screen: int
+            +path: List<double[]>
+        }
+        class ScrollAction {
+            +amount: int
+            +horizontal: Boolean
+        }
+        class HotkeyAction {
+            +keys: List<String>
+        }
+        class KeyPressAction
+        class KeyDownAction
+        class KeyUpAction
+        class TypeTextAction {
+            +text: String
+            +charInterval: Integer
+        }
+        class WaitAction
+
+        Action <|-- PointerAction
+        Action <|-- KeyAction
+        Action <|-- DragAction
+        Action <|-- MoveAction
+        Action <|-- ScrollAction
+        Action <|-- HotkeyAction
+        Action <|-- TypeTextAction
+        Action <|-- WaitAction
+        PointerAction <|-- ClickAction
+        PointerAction <|-- MouseDownAction
+        PointerAction <|-- MouseUpAction
+        KeyAction <|-- KeyPressAction
+        KeyAction <|-- KeyDownAction
+        KeyAction <|-- KeyUpAction
+    }
+
+    Macro "1" o-- "*" Action : actions
+    Macro "1" o-- "*" ScreenInfo : recordedScreens
+    Action --> CoordinateMode
+    PointerAction --> MouseButton
+    KeyAction --> KeyLocation
+}
+
+note as N1
+Wird referenziert von praktisch jedem anderen Paket.
+Siehe 00-overview.puml für die Gesamtabhängigkeiten.
+end note
+
+@enduml

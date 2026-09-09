@@ -1,0 +1,95 @@
+@startuml Repeato-Backend
+
+!pragma layout smetana
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+skinparam class {
+    BackgroundColor<<extern>> #F5F5F5
+    FontColor<<extern>> #888888
+    BorderColor<<extern>> #AAAAAA
+}
+
+title Repeato — Paket backend (Adapter — kaum Logik, Architekturregel 4)
+
+package backend {
+
+    class AwtScreens <<utility>> {
+        +{static} query(): List<Monitor>
+        +{static} current(): List<ScreenInfo>
+        +{static} toPhysicalBounds(logicalBounds, scaleX, scaleY): Rectangle
+        .. nested record ..
+        Monitor(index, primary, logicalBounds, scaleX, scaleY)
+    }
+
+    package jnativehook {
+        class JNativeHookInputSource implements InputSource {
+            +start(listener): void
+            +stop(): void
+            +currentScreens(): List<ScreenInfo>
+        }
+        class JNativeHookKeyMapping <<utility>> {
+            +{static} canonicalKeyName(vcCode: int): Optional<String>
+            +{static} toKeyLocation(nativeKeyLocation: int): KeyLocation
+        }
+        class JNativeHookMouseMapping <<utility>> {
+            +{static} canonicalButton(nativeButton: int): Optional<MouseButton>
+            +{static} isHorizontal(wheelDirection: int): boolean
+        }
+        JNativeHookInputSource ..> JNativeHookKeyMapping : nutzt
+        JNativeHookInputSource ..> JNativeHookMouseMapping : nutzt
+        JNativeHookInputSource --> AwtScreens : currentScreens()
+    }
+
+    package robot {
+        class DisplayScaling <<utility>> {
+            ~{static} toLogical(physX, physY, screens): Point2D.Double
+            ~{static} currentToLogical(physX, physY): Point2D.Double
+        }
+        class RobotInputSink implements InputSink {
+            -robot: Robot
+        }
+        class RobotScreenCapture implements ScreenCapture {
+            -robot: Robot
+        }
+        RobotInputSink ..> DisplayScaling : nutzt
+        RobotInputSink --> AwtScreens : currentScreens()
+        RobotScreenCapture --> AwtScreens
+        DisplayScaling --> AwtScreens
+    }
+}
+
+package recorder <<extern>> {
+    interface InputSource <<extern>>
+    interface ScreenCapture <<extern>>
+}
+package player <<extern>> {
+    interface InputSink <<extern>>
+}
+package model <<extern>> {
+    class ScreenInfo <<record>> <<extern>>
+    class KeyLocation <<extern>>
+    class MouseButton <<extern>>
+}
+note top of recorder
+Vollständige Definition: 03-recorder.puml
+end note
+note top of player
+Vollständige Definition: 04-player.puml
+end note
+note top of model
+Vollständige Definition: 01-model.puml
+end note
+
+note as N1
+Bug-Fix S6 (plan.md §6, Nachtrag Windows-DPI):
+ScreenInfo/AwtScreens.current() liefern seit S6
+physische Pixel; RobotInputSink rechnet vor
+Robot.mouseMove über DisplayScaling zurück in
+Javas logischen Raum. JNativeHookInputSource
+brauchte keine Änderung, da JNativeHook ohnehin
+physische Pixel meldet.
+end note
+
+@enduml

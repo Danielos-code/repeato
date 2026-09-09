@@ -1,0 +1,95 @@
+@startuml Repeato-Persistence
+
+!pragma layout smetana
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+skinparam class {
+    BackgroundColor<<extern>> #F5F5F5
+    FontColor<<extern>> #888888
+    BorderColor<<extern>> #AAAAAA
+}
+
+title Repeato — Pakete io + store (Persistenz der Makros)
+
+package io {
+    class MacroCodec {
+        +{static} CURRENT_FORMAT_VERSION: int = 1
+        -mapper: ObjectMapper
+        +read(path: Path): Macro
+        +read(in: InputStream): Macro
+        +readFromString(json: String): Macro
+        +write(path: Path, macro: Macro): void
+        +writeToString(macro: Macro): String
+    }
+    class UnsupportedFormatVersionException extends IOException
+    MacroCodec ..> Macro
+    MacroCodec ..> UnsupportedFormatVersionException : wirft
+}
+
+package store {
+
+    class LoadedMacro <<record>> {
+        +relativePath: Path
+        +macro: Macro
+        +lastModified: FileTime
+    }
+
+    class TreeEntry <<sealed interface>> {
+        +name(): String
+        +relativePath(): Path
+        .. Records ..
+        Category(name, relativePath, children: List<TreeEntry>)
+        MacroEntry(name, relativePath)
+    }
+
+    class ExternalChangeException extends IOException {
+        +relativePath(): Path
+    }
+
+    class DirectoryPermissions <<utility>> {
+        ~{static} restrictToOwner(dir: Path): void
+    }
+
+    class Store {
+        +{static} MACRO_EXTENSION: String = ".macro.json"
+        -root: Path
+        -macrosRoot: Path
+        -codec: MacroCodec
+        +{static} defaultRoot(): Path
+        +macrosRoot(): Path
+        +ensureInitialized(): void
+        +listTree(): List<TreeEntry>
+        +load(relativePath: Path): LoadedMacro
+        +createNew(relativePath, macro): LoadedMacro
+        +save(loaded: LoadedMacro): LoadedMacro
+        +rename(relativePath, newBaseName): Path
+        +move(relativePath, newCategoryRelativeDir): Path
+        +thumbsDir(relativePath: Path): Path
+    }
+
+    Store --> MacroCodec : codec
+    Store ..> LoadedMacro : erzeugt
+    Store ..> TreeEntry : erzeugt
+    Store ..> ExternalChangeException : wirft
+    Store ..> DirectoryPermissions : nutzt
+    LoadedMacro --> Macro
+}
+
+package model <<extern>> {
+    class Macro <<extern>>
+}
+note top of model
+Vollständige Definition: 01-model.puml
+end note
+
+note as N1
+"Das Dateisystem ist die einzige Wahrheit"
+(plan.md §12) — kein Index, kein name-Feld im
+JSON, der Dateiname ist die Identität.
+Store wird von schedule.Scheduler (macroStore)
+und ui.MainFrame genutzt.
+end note
+
+@enduml

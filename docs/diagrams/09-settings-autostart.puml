@@ -1,0 +1,106 @@
+@startuml Repeato-SettingsAutostart
+
+!pragma layout smetana
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+skinparam class {
+    BackgroundColor<<extern>> #F5F5F5
+    FontColor<<extern>> #888888
+    BorderColor<<extern>> #AAAAAA
+}
+
+title Repeato — Pakete settings + autostart
+
+package settings {
+
+    class Settings {
+        +autostartEnabled: boolean
+        +startMinimizedToTray: boolean
+        +macrosDirectory: String
+        +hotkeyToggleRecording: List<String>
+        +hotkeyStartPlayback: List<String>
+        +hotkeyStop: List<String>
+        +defaultCoordinateMode: CoordinateMode
+        +screenshotsEnabled: boolean
+        +screenshotWidth: int
+        +screenshotHeight: int
+        +typeTextIntervalMs: int
+        +mouseSampleIntervalMs: long
+        +mouseSampleDistancePx: int
+        +repeatPauseMs: int
+        +delayCapEnabled: boolean
+        +delayCapMs: int
+        +countdownSecondsManual: int
+        +countdownSecondsScheduled: int
+        +theme: String
+        +compactMode: boolean
+        +firstRunHintShown: boolean
+        +hotkeyBindings(): Map<ControlAction, Set<String>>
+    }
+
+    class SettingsStore {
+        -file: Path
+        +load(): Settings
+        +save(settings: Settings): void
+    }
+    SettingsStore ..> Settings
+
+    class HotkeyText <<utility>> {
+        +{static} parse(text: String): Optional<List<String>>
+        +{static} format(keys: List<String>): String
+    }
+    HotkeyText ..> KeyCodes : validiert gegen
+    Settings ..> ControlAction
+    Settings --> CoordinateMode
+}
+
+package autostart {
+
+    interface AutostartInstaller {
+        +isEnabled(): boolean
+        +enable(): void
+        +disable(): void
+    }
+    class LinuxAutostartInstaller implements AutostartInstaller {
+        -desktopFile: Path
+        -jarPath: String
+    }
+    class WindowsAutostartInstaller implements AutostartInstaller {
+        -batFile: Path
+        -jarPath: String
+    }
+    class AutostartInstallers <<utility>> {
+        +{static} forCurrentPlatform(): Optional<AutostartInstaller>
+    }
+    AutostartInstallers ..> LinuxAutostartInstaller : erzeugt
+    AutostartInstallers ..> WindowsAutostartInstaller : erzeugt
+}
+
+package control <<extern>> {
+    enum ControlAction <<extern>>
+}
+package model <<extern>> {
+    enum CoordinateMode <<extern>>
+}
+package player <<extern>> {
+    class KeyCodes <<utility>> <<extern>>
+}
+note top of control
+Vollständige Definition: 05-control.puml
+end note
+note top of model
+Vollständige Definition: 01-model.puml
+end note
+note top of player
+Vollständige Definition: 04-player.puml
+end note
+
+note as N1
+settings und autostart sind voneinander
+unabhängig — beide werden nur von
+ui.MainFrame verdrahtet (10-ui.puml).
+end note
+
+@enduml

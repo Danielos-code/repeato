@@ -1,0 +1,108 @@
+@startuml Repeato-Schedule
+
+!pragma layout smetana
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+skinparam class {
+    BackgroundColor<<extern>> #F5F5F5
+    FontColor<<extern>> #888888
+    BorderColor<<extern>> #AAAAAA
+}
+
+title Repeato — Paket schedule (zeitgesteuerter Start)
+
+package schedule {
+
+    class ScheduleEntry <<sealed abstract>> {
+        +id: String
+        +macroPath: String
+        +time: LocalTime
+    }
+    class OnceSchedule {
+        +date: LocalDate
+    }
+    class DailySchedule
+    class WeeklySchedule {
+        +daysOfWeek: Set<DayOfWeek>
+    }
+    ScheduleEntry <|-- OnceSchedule
+    ScheduleEntry <|-- DailySchedule
+    ScheduleEntry <|-- WeeklySchedule
+
+    class Schedule {
+        +formatVersion: int
+        +entries: List<ScheduleEntry>
+    }
+    Schedule "1" o-- "*" ScheduleEntry
+
+    class ScheduleCodec {
+        +{static} CURRENT_FORMAT_VERSION: int = 1
+        +read(path: Path): Schedule
+        +write(path: Path, schedule: Schedule): void
+    }
+    ScheduleCodec ..> Schedule
+
+    class ScheduleStore {
+        -file: Path
+        -stateFile: Path
+        -codec: ScheduleCodec
+        +load(): List<ScheduleEntry>
+        +save(entries: List<ScheduleEntry>): void
+        +loadLastCheckedAt(): Optional<Instant>
+        +saveLastCheckedAt(instant: Instant): void
+    }
+    ScheduleStore --> ScheduleCodec
+
+    interface ScheduleClock {
+        +now(): ZonedDateTime
+    }
+    class SystemScheduleClock implements ScheduleClock
+
+    class ScheduleCalculator {
+        +nextOccurrence(entry: ScheduleEntry, from: ZonedDateTime): Optional<ZonedDateTime>
+    }
+    ScheduleCalculator ..> ScheduleEntry
+
+    class Scheduler {
+        -scheduleStore: ScheduleStore
+        -macroStore: Store
+        -clock: ScheduleClock
+        -listener: Listener
+        -calculator: ScheduleCalculator
+        +reload(): void
+        +tick(): void
+    }
+    interface "Scheduler.Listener" as SchedulerListener {
+        +onDue(entry, macroRelativePath): void
+        +onMissed(entry, scheduledFor): void
+        +onOrphaned(entry): void
+    }
+    Scheduler +-- SchedulerListener
+
+    Scheduler --> ScheduleStore
+    Scheduler --> Store : macroStore
+    Scheduler --> ScheduleClock
+    Scheduler --> ScheduleCalculator
+    Scheduler --> SchedulerListener : listener
+}
+
+package store <<extern>> {
+    class Store <<extern>>
+}
+note top of store
+Vollständige Definition: 07-persistence.puml
+end note
+
+note as N1
+"Der Zeitplan steht in schedule.json, nicht in
+der Makrodatei" (plan.md §13) — verwaiste
+Einträge (umbenanntes/gelöschtes Makro) werden
+über onOrphaned() sichtbar gemeldet, nicht
+stillschweigend verschluckt.
+ui.MainFrame implementiert Scheduler.Listener
+und zeigt das Vorwarnfenster (10-ui.puml).
+end note
+
+@enduml

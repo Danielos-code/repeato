@@ -1,0 +1,91 @@
+@startuml Repeato-UseCases
+
+!pragma layout smetana
+left to right direction
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+
+actor "Nutzer" as User
+actor "Zeitplan-Timer\n(im Prozess)" as Scheduler <<system>>
+actor "Betriebssystem\n(Autostart)" as OS <<system>>
+
+rectangle "Repeato" {
+
+  package "Aufnahme" {
+    usecase "Makro aufnehmen" as UC_Record
+    usecase "Aufnahme stoppen\n(Hotkey Strg+Alt+R)" as UC_StopRecord
+    usecase "Aufnahme abbrechen\n(Not-Aus / Pause)" as UC_AbortRecord
+  }
+
+  package "Wiedergabe" {
+    usecase "Makro abspielen" as UC_Play
+    usecase "Geschwindigkeit einstellen" as UC_SetSpeed
+    usecase "Wiederholungen festlegen\n(fest / endlos)" as UC_SetRepeat
+    usecase "Wiedergabe pausieren /\nfortsetzen" as UC_PauseResume
+    usecase "Wiedergabe abbrechen\n(Not-Aus / Pause)" as UC_AbortPlay
+    usecase "Dry-Run aktivieren" as UC_DryRun
+    usecase "Countdown vor Start\nabwarten" as UC_Countdown
+  }
+
+  package "Makroverwaltung" {
+    usecase "Makro im Baum\nauswählen" as UC_Select
+    usecase "Makro umbenennen" as UC_Rename
+    usecase "Makro verschieben /\nkategorisieren" as UC_Move
+    usecase "Makro löschen" as UC_Delete
+    usecase "Schritte bearbeiten\n(Editor)" as UC_EditSteps
+    usecase "Makro speichern" as UC_Save
+  }
+
+  package "Zeitplan" {
+    usecase "Makro zeitlich planen\n(einmalig / täglich / wöchentlich)" as UC_Schedule
+    usecase "Vorwarnfenster\nabbrechen" as UC_CancelWarmup
+    usecase "Autostart konfigurieren" as UC_ConfigAutostart
+    usecase "Geplanten Lauf auslösen" as UC_TriggerScheduled
+  }
+
+  package "Einstellungen" {
+    usecase "Einstellungen ändern\n(Speicherort, Hotkeys,\nKoordinatenmodus, ...)" as UC_Settings
+    usecase "Theme wechseln" as UC_Theme
+    usecase "Kompakt-Modus umschalten" as UC_CompactMode
+  }
+
+  usecase "App im Tray behalten" as UC_Tray
+}
+
+' --- Aufnahme ---
+User --> UC_Record
+UC_Record .> UC_StopRecord : <<include>>
+UC_Record <.. UC_AbortRecord : <<extend>>
+
+' --- Wiedergabe ---
+User --> UC_Play
+UC_Play <.. UC_SetSpeed : <<extend>>
+UC_Play <.. UC_SetRepeat : <<extend>>
+UC_Play <.. UC_PauseResume : <<extend>>
+UC_Play <.. UC_AbortPlay : <<extend>>
+UC_Play <.. UC_DryRun : <<extend>>
+UC_Play .> UC_Countdown : <<include>>
+
+' --- Makroverwaltung ---
+User --> UC_Select
+User --> UC_Rename
+User --> UC_Move
+User --> UC_Delete
+User --> UC_EditSteps
+UC_EditSteps .> UC_Save : <<include>>
+
+' --- Zeitplan ---
+User --> UC_Schedule
+User --> UC_ConfigAutostart
+Scheduler --> UC_TriggerScheduled
+UC_TriggerScheduled .> UC_CancelWarmup : <<include>>
+UC_TriggerScheduled .> UC_Play : <<include>>
+OS --> UC_ConfigAutostart
+
+' --- Einstellungen ---
+User --> UC_Settings
+User --> UC_Theme
+User --> UC_CompactMode
+User --> UC_Tray
+
+@enduml

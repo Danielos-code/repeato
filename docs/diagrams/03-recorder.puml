@@ -1,0 +1,130 @@
+@startuml Repeato-Recorder
+
+!pragma layout smetana
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+skinparam class {
+    BackgroundColor<<extern>> #F5F5F5
+    FontColor<<extern>> #888888
+    BorderColor<<extern>> #AAAAAA
+}
+
+title Repeato — Paket recorder (Kern, Aufnahme)
+
+package recorder {
+
+    interface Clock {
+        +millis(): long
+    }
+    class SystemClock implements Clock
+
+    interface ScreenCapture {
+        +capture(centerX, centerY, width, height): BufferedImage
+        +{static} NONE: ScreenCapture
+    }
+
+    interface InputSource {
+        +start(listener: Listener): void
+        +stop(): void
+        +currentScreens(): List<ScreenInfo>
+    }
+    interface "InputSource.Listener" as InputSourceListener {
+        +onMouseMove(x, y): void
+        +onMouseDown(x, y, button): void
+        +onMouseUp(x, y, button): void
+        +onScroll(amount, horizontal): void
+        +onKeyDown(key, location): void
+        +onKeyUp(key, location): void
+        +onKeyTyped(character): void
+    }
+    InputSource +-- InputSourceListener
+
+    class RawEvent <<sealed interface>> {
+        +timestamp(): long
+        .. Records ..
+        MouseMoveEvent(timestamp, x, y)
+        MouseDownEvent(timestamp, x, y, button)
+        MouseUpEvent(timestamp, x, y, button)
+        ScrollEvent(timestamp, amount, horizontal)
+        KeyDownEvent(timestamp, key, location)
+        KeyUpEvent(timestamp, key, location)
+        KeyTypedEvent(timestamp, character)
+    }
+
+    class RecorderConfig <<record>> {
+        +sampleIntervalMs: long
+        +sampleDistancePx: int
+        +thumbWidth: int
+        +thumbHeight: int
+        +{static} defaults(): RecorderConfig
+    }
+
+    class PathSimplifier <<utility>> {
+        +{static} simplify(points: List<int[]>, epsilon: double): List<int[]>
+    }
+    note right of PathSimplifier
+      Douglas-Peucker-Pfadvereinfachung,
+      rein geometrisch, ohne Zeitbezug.
+    end note
+
+    class Compactor <<utility>> {
+        +{static} compact(events, mode, screens, typeTextCompaction): List<Action>
+        +{static} compact(events, thumbnails, mode, screens, typeTextCompaction): List<Action>
+    }
+    note right of Compactor
+      Verdichtet RawEvent[] -> Action[] in Stufen:
+      Hotkey-Faltung, TYPE_TEXT-Faltung,
+      Maus-Gesten (Klick/Doppelklick/Drag/Move,
+      PathSimplifier), verbleibende Einzeltasten,
+      Koordinatenauflösung (CoordinateConverter),
+      Delay-Berechnung. Reine Funktion.
+    end note
+
+    class Recorder implements InputSourceListener {
+        -clock: Clock
+        -screenCapture: ScreenCapture
+        -config: RecorderConfig
+        -events: List<RawEvent>
+        -thumbnails: List<BufferedImage>
+        +reset(): void
+        +events(): List<RawEvent>
+        +thumbnails(): List<BufferedImage>
+        +removeKeyDownEvents(keys: Set<String>): void
+    }
+
+    Recorder --> Clock
+    Recorder --> ScreenCapture
+    Recorder --> RecorderConfig
+    Recorder ..> RawEvent : erzeugt
+    Compactor ..> RawEvent : liest
+    Compactor ..> Action : erzeugt
+    Compactor ..> PathSimplifier : nutzt
+    Compactor ..> CoordinateConverter : nutzt
+}
+
+package model <<extern>> {
+    class ScreenInfo <<record>> <<extern>>
+    class Action <<abstract>> <<extern>>
+}
+package coordinates <<extern>> {
+    class CoordinateConverter <<utility>> <<extern>>
+}
+note top of model
+Vollständige Definition: 01-model.puml
+end note
+note top of coordinates
+Vollständige Definition: 02-coordinates.puml
+end note
+
+note as N1
+Recorder ist der einzige Implementierer von
+InputSource.Listener im Kern — control.ControlCenter
+(05-control.puml) leitet Ereignisse dorthin weiter,
+sobald eine Aufnahme läuft.
+InputSource/ScreenCapture werden von backend.jnativehook
+bzw. backend.robot implementiert (06-backend.puml).
+end note
+
+@enduml

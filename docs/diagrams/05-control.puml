@@ -1,0 +1,91 @@
+@startuml Repeato-Control
+
+!pragma layout smetana
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+skinparam class {
+    BackgroundColor<<extern>> #F5F5F5
+    FontColor<<extern>> #888888
+    BorderColor<<extern>> #AAAAAA
+}
+
+title Repeato — Paket control (Hotkeys, Echo-Unterdrückung)
+
+package control {
+
+    enum ControlAction {
+        TOGGLE_RECORDING
+        START_PLAYBACK
+        STOP
+    }
+
+    class HotkeyDispatcher {
+        -bindings: Map<ControlAction, Set<String>>
+        -handlers: Map<ControlAction, Runnable>
+        -held: Set<String>
+        +on(action: ControlAction, handler: Runnable): void
+        +rebind(bindings): void
+        +onKeyDown(key: String): Optional<Set<String>>
+        +onKeyUp(key: String): void
+    }
+
+    class EchoSuppressor {
+        -expected: Map<Object, Deque<Long>>
+        +expect(key: Object): void
+        +consume(key: Object): boolean
+        .. nested records ..
+        KeyEcho(down: boolean, keyCode: int)
+        ButtonEcho(down: boolean, button: MouseButton)
+    }
+
+    class EchoSuppressingInputSink implements InputSink {
+        -delegate: InputSink
+        -echo: EchoSuppressor
+    }
+
+    class ControlCenter implements InputSourceListener {
+        -echo: EchoSuppressor
+        -hotkeys: HotkeyDispatcher
+        -recorder: Recorder
+        +setRecorder(recorder: Recorder): void
+    }
+    note right of ControlCenter
+      Einziger Listener am persistenten globalen
+      Hook. Reihenfolge: Echo-Unterdrückung ->
+      Hotkey-Erkennung -> Weiterleitung an Recorder.
+    end note
+
+    HotkeyDispatcher --> ControlAction
+    EchoSuppressingInputSink --> EchoSuppressor
+    ControlCenter --> EchoSuppressor
+    ControlCenter --> HotkeyDispatcher
+    ControlCenter --> Recorder : recorder (optional, während Aufnahme)
+}
+
+package player <<extern>> {
+    interface InputSink <<extern>>
+}
+package recorder <<extern>> {
+    interface "InputSource.Listener" as InputSourceListener <<extern>>
+    class Recorder <<extern>>
+}
+package model <<extern>> {
+    class MouseButton <<extern>>
+}
+note top of player
+Vollständige Definition: 04-player.puml
+end note
+note top of recorder
+Vollständige Definition: 03-recorder.puml
+end note
+
+note as N1
+ui.MainFrame verdrahtet ControlCenter gegen
+backend.jnativehook.JNativeHookInputSource
+und EchoSuppressingInputSink gegen
+backend.robot.RobotInputSink (siehe 10-ui.puml).
+end note
+
+@enduml
