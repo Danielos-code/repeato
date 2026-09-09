@@ -15,12 +15,14 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 
 | | |
 |---|---|
-| **Aktiver Slice** | — (alle 10 Slices abgeschlossen) |
+| **Aktiver Slice** | S10 · Menü, Ansichtsmodus, Speicherort — implementiert, manuelle Abnahme steht aus |
 | **Zuletzt abgeschlossen** | S9 · Einstellungen, Logging, Abnahme (vom Nutzer manuell abgenommen, 2026-09-08) |
-| **Nächster Schritt** | Offen bleibt nur Punkt 24 (Mehrmonitor-Skalierung, S6) sowie Entscheidung #2 „Lizenz" |
+| **Nächster Schritt** | S10 manuell abnehmen (Abnahmeliste Punkte 29–31); danach bleibt nur noch Punkt 24 (Mehrmonitor-Skalierung, S6) offen |
 | **Blockiert durch** | nichts |
 
-**Gesamt:** 10 von 10 Slices abgeschlossen. Punkt 24 der Abnahmeliste (Mehrmonitor-Skalierung) steht noch aus, blockiert aber keinen Slice.
+**Gesamt:** 10 von 10 MVP-Slices abgeschlossen, S10 als Nachtrag-Slice implementiert und
+wartet auf manuelle Abnahme. Punkt 24 der Abnahmeliste (Mehrmonitor-Skalierung) steht
+weiterhin aus, blockiert aber keinen Slice.
 
 ---
 
@@ -42,6 +44,7 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 | S7 | Klick-Screenshots | ✅ | Schrittliste zeigt, worauf geklickt wurde |
 | S8 | Zeitplan & Autostart | ✅ | Makro startet zur geplanten Zeit mit Vorwarnung |
 | S9 | Einstellungen, Logging, Abnahme | ✅ | Manuelle Abnahmeliste vollständig durch |
+| S10 | Menü, Ansichtsmodus, Speicherort | 🟡 | Menüreihenfolge, Kompakt-Modus, Speicherort-Dialog manuell abgenommen |
 
 ---
 
@@ -397,6 +400,31 @@ Bildschirm. `mvn test`: 200 Tests, grün. `SettingsDialog` ist wie `ActionEditDi
 
 ---
 
+## S10 · Menü, Ansichtsmodus, Speicherort 🟡
+
+Nachtrag-Slice vom 09.09.2026, nach `docs/plan.md` §23. `mvn test` und `mvn package` grün,
+manuelle Abnahme steht noch aus (Abnahmeliste oben, Punkte 29–31).
+
+- [x] Menüreihenfolge auf Einstellungen, Zeitplan, Ansicht umgestellt
+  (`MainFrame.buildMenuBar()`).
+- [x] Kompakt-Modus: neuer `JCheckBoxMenuItem` „Kompakter Modus" im Ansicht-Menü, analog zum
+  Theme-Umschalter. Neues Feld `settings.compactMode` (analog `theme`), Persistenz über
+  `SettingsStore`. `MainFrame.applyCompactMode()` blendet Splitpane, Statuszeile und ein neu
+  gruppiertes `extraControlsPanel` (Pause, Geschwindigkeit, Wiederholungen/Endlos, Dry-Run,
+  Screenshots) aus und schrumpft das Fenster per `pack()`; beim Zurückschalten wird die
+  vorherige Fenstergröße wiederhergestellt. Wird beim Start aus `settings.compactMode`
+  sofort angewendet.
+- [x] Einstellungen-Dialog: „Durchsuchen…“-Button neben dem Makro-Arbeitsverzeichnis-Feld
+  (`JFileChooser`, `DIRECTORIES_ONLY`). Verhalten bewusst unverändert gegenüber S9 — wirkt
+  erst nach Neustart, kein automatisches Verschieben vorhandener Makrodateien.
+- [ ] Manuelle Abnahme (Punkte 29–31).
+
+**Neue Tests:** `SettingsStoreTest` (+1 Feld `compactMode` in beiden Rundlauf-Tests). Die
+UI-Änderungen selbst (Menüreihenfolge, Kompakt-Layout, `JFileChooser`) sind wie alle
+bisherigen Swing-Slices **nur manuell verifizierbar** (`docs/plan.md` §18).
+
+---
+
 ## Manuelle Abnahme
 
 Vom **Nutzer** auf Windows oder in einer Linux-Xorg-Sitzung durchzuführen.
@@ -432,6 +460,9 @@ Auf der Entwicklungsmaschine (Wayland) nicht prüfbar. Quelle: `docs/plan.md` §
 | 26 | Dunkles Thema bleibt nach Neustart erhalten (aus `settings.json` gelesen) | S9 | ✅ |
 | 27 | Einmaliger Hinweis erscheint beim allerersten Start und danach nicht mehr | S9 | ✅ |
 | 28 | Nach Wiedergabe/Aufnahme steht ein neuer Eintrag in `~/.repeato/logs/repeato.log` | S9 | ✅ |
+| 29 | Menüleiste zeigt die Reihenfolge Einstellungen, Zeitplan, Ansicht | S10 | ⬜ |
+| 30 | „Ansicht → Kompakter Modus" reduziert das Fenster auf Aufnahme/Stopp/Wiedergabe, stellt beim Zurückschalten das vorherige Layout wieder her, Zustand bleibt nach Neustart erhalten | S10 | ⬜ |
+| 31 | „Einstellungen → Durchsuchen…" öffnet einen Verzeichnisauswahldialog und übernimmt den gewählten Pfad korrekt ins Textfeld; Speicherortwechsel wirkt wie zuvor erst nach Neustart | S10 | ⬜ |
 
 Hinweis zu #9/#10: Die dortige Abnahme fand vermutlich bei 100 % Skalierung statt — der
 DPI-Bug (#23) trat erst bei 150 % zutage. Kein Widerspruch, aber #23/#24 sind die genauere

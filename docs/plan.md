@@ -948,3 +948,30 @@ Grob nach Nähe zum MVP sortiert. Keine Zusagen, nur die Richtung.
 
 Schritte 2–5 laufen vollständig auf der Wayland-Entwicklungsmaschine. Ab Schritt 6 braucht
 es Windows oder eine Linux-Xorg-Sitzung.
+
+---
+
+## 23. UI-Erweiterung: Menü, Ansichtsmodus, Speicherort (S10)
+
+Nachtrag vom 09.09.2026, nach Abschluss aller 10 MVP-Slices — Nutzerwunsch nach drei
+UI-Verbesserungen, die in §14 so nicht vorgesehen waren.
+
+**Menüreihenfolge:** Einstellungen, Zeitplan, Ansicht (vorher: Ansicht, Zeitplan,
+Einstellungen). Das Menü „Zeitplan" enthält weiterhin nur Autostart/Tray — kein globales
+Zeitplan-Übersichtsfenster über alle Makros; das bleibt eine bewusste Auslassung, Zeitpläne
+werden weiterhin pro Makro über das Kontextmenü im Baum verwaltet (`ScheduleDialog`).
+
+**Kompakt-Modus** (Menü „Ansicht" → „Kompakter Modus", `JCheckBoxMenuItem` analog zum
+Theme-Umschalter): reduziert das Fenster auf **nur** Aufnahme/Stopp/Wiedergabe. Ausgeblendet
+werden Makrobaum, Schrittliste samt Schritt-Editor-Werkzeugleiste, Statuszeile sowie in der
+Werkzeugleiste Pause, Geschwindigkeit, Wiederholungen/Endlos, Dry-Run und
+Screenshots-Checkbox. Das Fenster schrumpft dabei (`pack()`) auf eine schmale Leiste und
+stellt beim Zurückschalten die vorherige Fenstergröße wieder her. Der Zustand wird in
+`settings.compactMode` persistiert (Feld analog `theme`) und beim Start sofort angewendet.
+
+**Makro-Speicherort:** Das bestehende Textfeld im Einstellungen-Dialog bekommt einen
+„Durchsuchen…“-Button (`JFileChooser`, `DIRECTORIES_ONLY`). Das Verhalten bleibt wie in §15
+dokumentiert — der neue Pfad wirkt **erst nach Neustart**, vorhandene Makrodateien werden
+**nicht** automatisch verschoben. Bewusste Entscheidung: automatisches Verschieben hätte
+Randfälle (Zielordner nicht leer, Berechtigungen, laufende Aufnahme/Wiedergabe) geöffnet, die
+der geringe Zusatznutzen nicht rechtfertigt.

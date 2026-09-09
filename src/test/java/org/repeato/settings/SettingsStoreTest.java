@@ -41,6 +41,7 @@ class SettingsStoreTest {
         assertEquals(10, settings.countdownSecondsScheduled);
         assertEquals("LIGHT", settings.theme);
         assertFalse(settings.firstRunHintShown);
+        assertFalse(settings.compactMode);
     }
 
     @Test
@@ -64,6 +65,7 @@ class SettingsStoreTest {
         settings.countdownSecondsScheduled = 15;
         settings.theme = "DARK";
         settings.firstRunHintShown = true;
+        settings.compactMode = true;
 
         store.save(settings);
         Settings loaded = store.load();
@@ -85,6 +87,7 @@ class SettingsStoreTest {
         assertEquals(15, loaded.countdownSecondsScheduled);
         assertEquals("DARK", loaded.theme);
         assertTrue(loaded.firstRunHintShown);
+        assertTrue(loaded.compactMode);
     }
 
     @Test

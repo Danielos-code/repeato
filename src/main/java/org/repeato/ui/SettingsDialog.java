@@ -4,20 +4,24 @@ import org.repeato.model.CoordinateMode;
 import org.repeato.settings.HotkeyText;
 import org.repeato.settings.Settings;
 
+import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
+import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JSpinner;
 import javax.swing.JTextField;
 import javax.swing.SpinnerNumberModel;
+import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.io.File;
 import java.util.List;
 import java.util.Optional;
 
@@ -45,8 +49,9 @@ final class SettingsDialog {
         int row = 0;
 
         JTextField macrosDirectoryField = new JTextField(
-                settings.macrosDirectory != null ? settings.macrosDirectory : "", 24);
-        row = addField(panel, gbc, row, "Arbeitsverzeichnis Makros:", macrosDirectoryField);
+                settings.macrosDirectory != null ? settings.macrosDirectory : "", 20);
+        row = addField(panel, gbc, row, "Arbeitsverzeichnis Makros:",
+                buildMacrosDirectoryPanel(macrosDirectoryField, panel));
         row = addNote(panel, gbc, row, "leer = Standard, wirkt erst nach Neustart");
 
         JTextField toggleRecordingField = new JTextField(HotkeyText.format(settings.hotkeyToggleRecording), 16);
@@ -147,5 +152,25 @@ final class SettingsDialog {
         note.setFont(note.getFont().deriveFont(Font.ITALIC, 11f));
         panel.add(note, gbc);
         return row + 1;
+    }
+
+    /** Textfeld + „Durchsuchen…"-Button für das Makro-Arbeitsverzeichnis (`docs/plan.md` §23, S10). */
+    private static JPanel buildMacrosDirectoryPanel(JTextField macrosDirectoryField, Component dialogParent) {
+        JButton browseButton = new JButton("Durchsuchen…");
+        browseButton.addActionListener(e -> {
+            JFileChooser chooser = new JFileChooser();
+            chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+            String current = macrosDirectoryField.getText().trim();
+            if (!current.isEmpty()) {
+                chooser.setCurrentDirectory(new File(current));
+            }
+            if (chooser.showOpenDialog(dialogParent) == JFileChooser.APPROVE_OPTION) {
+                macrosDirectoryField.setText(chooser.getSelectedFile().getAbsolutePath());
+            }
+        });
+        JPanel macrosDirectoryPanel = new JPanel(new BorderLayout(4, 0));
+        macrosDirectoryPanel.add(macrosDirectoryField, BorderLayout.CENTER);
+        macrosDirectoryPanel.add(browseButton, BorderLayout.EAST);
+        return macrosDirectoryPanel;
     }
 }

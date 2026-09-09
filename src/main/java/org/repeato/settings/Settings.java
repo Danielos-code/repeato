@@ -48,6 +48,9 @@ public class Settings {
     /** {@code "LIGHT"} oder {@code "DARK"}. */
     public String theme = "LIGHT";
 
+    /** Steuert den Kompakt-Modus im „Ansicht"-Menü — analog {@code theme}. */
+    public boolean compactMode = false;
+
     /** Steuert den einmaligen Hinweis (`docs/plan.md` §17) — kein Dialog-Feld. */
     public boolean firstRunHintShown = false;
 

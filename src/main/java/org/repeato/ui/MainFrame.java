@@ -70,6 +70,7 @@ import java.awt.AWTException;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -123,6 +124,10 @@ public class MainFrame extends JFrame {
     private final JButton moveStepUpButton = new JButton("▲");
     private final JButton moveStepDownButton = new JButton("▼");
     private final JButton saveStepsButton = new JButton("Speichern");
+
+    private JSplitPane splitPane;
+    private JPanel extraControlsPanel;
+    private Dimension expandedSize = new Dimension(900, 600);
 
     private LoadedMacro currentLoaded;
     private TrayIconController tray;
@@ -180,8 +185,11 @@ public class MainFrame extends JFrame {
         stopButton.setEnabled(false);
         pauseButton.setEnabled(false);
 
-        setSize(900, 600);
+        setSize(expandedSize);
         setLocationRelativeTo(null);
+        if (settings.compactMode) {
+            applyCompactMode(true);
+        }
 
         refreshTree();
     }
@@ -221,14 +229,21 @@ public class MainFrame extends JFrame {
 
     private JMenuBar buildMenuBar() {
         JMenuBar menuBar = new JMenuBar();
+        menuBar.add(buildSettingsMenu());
+        menuBar.add(buildScheduleMenu());
+        menuBar.add(buildViewMenu());
+        return menuBar;
+    }
+
+    private JMenu buildViewMenu() {
         JMenu viewMenu = new JMenu("Ansicht");
         JCheckBoxMenuItem darkTheme = new JCheckBoxMenuItem("Dunkles Thema", "DARK".equals(settings.theme));
         darkTheme.addActionListener(e -> onThemeToggled(darkTheme.isSelected()));
         viewMenu.add(darkTheme);
-        menuBar.add(viewMenu);
-        menuBar.add(buildScheduleMenu());
-        menuBar.add(buildSettingsMenu());
-        return menuBar;
+        JCheckBoxMenuItem compactMode = new JCheckBoxMenuItem("Kompakter Modus", settings.compactMode);
+        compactMode.addActionListener(e -> onCompactModeToggled(compactMode.isSelected()));
+        viewMenu.add(compactMode);
+        return viewMenu;
     }
 
     private JMenu buildSettingsMenu() {
@@ -244,11 +259,7 @@ public class MainFrame extends JFrame {
         if (!SettingsDialog.edit(this, settings)) {
             return;
         }
-        try {
-            settingsStore.save(settings);
-        } catch (IOException e) {
-            log.warn("Einstellungen konnten nicht gespeichert werden", e);
-        }
+        trySaveSettings();
         screenshotsCheckBox.setSelected(settings.screenshotsEnabled);
         hotkeys.rebind(settings.hotkeyBindings());
         setStatus("Einstellungen gespeichert");
@@ -290,11 +301,7 @@ public class MainFrame extends JFrame {
 
     private void onStartMinimizedToggled(JCheckBoxMenuItem item) {
         settings.startMinimizedToTray = item.isSelected();
-        try {
-            settingsStore.save(settings);
-        } catch (IOException e) {
-            log.warn("Einstellungen konnten nicht gespeichert werden", e);
-        }
+        trySaveSettings();
     }
 
     private JToolBar buildToolBar() {
@@ -308,17 +315,18 @@ public class MainFrame extends JFrame {
         toolBar.add(recordButton);
         toolBar.add(playButton);
         toolBar.add(stopButton);
-        toolBar.add(pauseButton);
         toolBar.addSeparator();
-        toolBar.add(new JLabel("Geschwindigkeit: "));
-        toolBar.add(speedSpinner);
-        toolBar.addSeparator();
-        toolBar.add(new JLabel("Wiederholungen: "));
-        toolBar.add(repeatSpinner);
-        toolBar.add(infiniteCheckBox);
-        toolBar.addSeparator();
-        toolBar.add(dryRunCheckBox);
-        toolBar.add(screenshotsCheckBox);
+
+        extraControlsPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+        extraControlsPanel.add(pauseButton);
+        extraControlsPanel.add(new JLabel("Geschwindigkeit: "));
+        extraControlsPanel.add(speedSpinner);
+        extraControlsPanel.add(new JLabel("Wiederholungen: "));
+        extraControlsPanel.add(repeatSpinner);
+        extraControlsPanel.add(infiniteCheckBox);
+        extraControlsPanel.add(dryRunCheckBox);
+        extraControlsPanel.add(screenshotsCheckBox);
+        toolBar.add(extraControlsPanel);
         return toolBar;
     }
 
@@ -343,9 +351,9 @@ public class MainFrame extends JFrame {
         rightPanel.add(new JScrollPane(actionTable), BorderLayout.CENTER);
         rightPanel.add(buildStepEditorToolBar(), BorderLayout.SOUTH);
 
-        JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, treeScroll, rightPanel);
-        split.setDividerLocation(220);
-        return split;
+        splitPane = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, treeScroll, rightPanel);
+        splitPane.setDividerLocation(220);
+        return splitPane;
     }
 
     private JToolBar buildStepEditorToolBar() {
@@ -984,11 +992,7 @@ public class MainFrame extends JFrame {
     private void onThemeToggled(boolean dark) {
         applyTheme(dark);
         settings.theme = dark ? "DARK" : "LIGHT";
-        try {
-            settingsStore.save(settings);
-        } catch (IOException e) {
-            log.warn("Einstellungen konnten nicht gespeichert werden", e);
-        }
+        trySaveSettings();
     }
 
     private void applyTheme(boolean dark) {
@@ -999,5 +1003,37 @@ public class MainFrame extends JFrame {
             return;
         }
         SwingUtilities.updateComponentTreeUI(this);
+    }
+
+    private void onCompactModeToggled(boolean compact) {
+        applyCompactMode(compact);
+        settings.compactMode = compact;
+        trySaveSettings();
+    }
+
+    /** Kompakt-Modus (`docs/plan.md` §23, S10): blendet alles außer Aufnahme/Stopp/Wiedergabe aus. */
+    private void applyCompactMode(boolean compact) {
+        if (compact) {
+            expandedSize = getSize();
+        }
+        splitPane.setVisible(!compact);
+        statusLabel.setVisible(!compact);
+        extraControlsPanel.setVisible(!compact);
+        if (compact) {
+            pack();
+        } else {
+            setSize(expandedSize);
+        }
+        revalidate();
+        repaint();
+    }
+
+    /** Bündelt das wiederkehrende Speichern-mit-Logging (`docs/plan.md` §15) für die einfachen Ansicht-/Verhalten-Umschalter. */
+    private void trySaveSettings() {
+        try {
+            settingsStore.save(settings);
+        } catch (IOException e) {
+            log.warn("Einstellungen konnten nicht gespeichert werden", e);
+        }
     }
 }
