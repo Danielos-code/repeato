@@ -975,3 +975,86 @@ dokumentiert — der neue Pfad wirkt **erst nach Neustart**, vorhandene Makrodat
 **nicht** automatisch verschoben. Bewusste Entscheidung: automatisches Verschieben hätte
 Randfälle (Zielordner nicht leer, Berechtigungen, laufende Aufnahme/Wiedergabe) geöffnet, die
 der geringe Zusatznutzen nicht rechtfertigt.
+
+---
+
+## 24. Native Windows-Paketierung mit `jpackage` (geplant, noch nicht umgesetzt)
+
+Nachtrag vom 09.09.2026 — Nutzerwunsch: Repeato ohne Umweg über IDE/`java -jar` starten
+können. Das ist eine bewusste Abweichung von §19/§21: dort stand „Native Pakete (`jpackage`)
+— erst wenn v1 stabil ist“. Mit MVP + S10 durch die manuelle Abnahme gilt dieser Zeitpunkt
+jetzt als erreicht; §19 und §21 werden entsprechend nachgezogen (siehe unten), sobald dieser
+Abschnitt umgesetzt ist.
+
+### Ziel
+
+Ein doppelklickbarer Windows-Installer (`.msi`, ersatzweise `.exe`), der eine gebündelte
+Java-Runtime mitbringt — der Nutzer braucht kein separat installiertes JDK/JRE mehr,
+bekommt einen Startmenü-Eintrag und eine Deinstallationsmöglichkeit über
+„Programme und Features“.
+
+### Warum `jpackage` und nicht Alternativen
+
+`jpackage` ist seit JDK 14 Teil des JDK selbst (Temurin 21 ist auf beiden Maschinen
+vorhanden, Abschnitt „Entwicklungsumgebung“ in `CLAUDE.md`) — keine zusätzliche
+Werkzeugkette wie Launch4j oder Install4j nötig, die separat gepflegt werden müsste. Nachteil
+gegenüber diesen: kein eigenes UI für den Installer-Assistenten über WiX' Bordmittel hinaus,
+aber das ist für ein Ein-Personen-Tool ausreichend.
+
+### Kritische Randbedingung: Plattform-Bindung des Build-Schritts
+
+**`jpackage` paketiert immer für das Betriebssystem, auf dem es ausgeführt wird — es
+cross-kompiliert nicht.** Der Windows-Installer muss also **auf der Windows-Maschine**
+gebaut werden, nicht auf der Wayland-Entwicklungsmaschine. Das ist keine Einschränkung
+gegenüber dem Status quo: Windows ist ohnehin die primäre Zielplattform, auf der der Nutzer
+bereits manuell testet (`CLAUDE.md`, Abschnitt „Entwicklungsumgebung“). Eine Linux-Paketierung
+(`.deb`/AppImage) bliebe technisch genauso möglich, ist aber **nicht Ziel dieses Abschnitts**
+— sie steht weiterhin unter „Nahe dran“ in §21, falls später gewünscht.
+
+### Voraussetzungen auf der Windows-Maschine
+
+- Temurin JDK 21 (vorhanden) — `jpackage` ist darin enthalten, keine separate Installation.
+- **WiX Toolset v3** — wird von `jpackage` für den `--type msi`-Installer vorausgesetzt und
+  muss einmalig auf der Windows-Maschine installiert werden. Ohne WiX bleibt nur
+  `--type exe` (Innosetup-basiert, ebenfalls von `jpackage` unterstützt, kein zusätzliches
+  Tool) oder `--type app-image` (kein Installer, nur ein startbarer Ordner).
+
+### Umsetzung
+
+- Das bestehende Fat-JAR (`maven-shade-plugin`, `mvn package`) bleibt unverändert bestehen —
+  es ist weiterhin der Weg für Entwickler und für Linux/Xorg.
+- Neues Maven-Profil (Arbeitstitel `dist-windows`) mit dem
+  `org.panteleyev:jpackage-maven-plugin`, **nicht** an die Standard-`package`-Phase
+  gebunden. Grund: `mvn package`/`mvn test` müssen auf der Linux-Entwicklungsmaschine ohne
+  WiX weiterhin durchlaufen (Architektur-Invariante „der Kern bleibt testbar“, sinngemäß auf
+  den Build übertragen). Der Nutzer stößt die Paketierung auf Windows gezielt an, z. B.
+  `mvn -Pdist-windows jpackage:jpackage`.
+- Plugin-Konfiguration zeigt auf das bereits gebaute Fat-JAR (`input`/`main-jar`,
+  `main-class org.repeato.Main`), Ausgabeverzeichnis z. B. `target/dist`.
+- **App-Icon fehlt noch:** Das Tray-Icon wird zur Laufzeit gezeichnet
+  (`TrayIconController.iconImage`), es existiert keine statische `.ico`-Datei. `jpackage`
+  braucht für `--icon` eine `.ico` für Windows. Entweder eine einfache `.ico` ergänzen
+  (z. B. aus dem Tray-Kreis exportiert) oder bewusst auf das `jpackage`-Standardicon
+  verzichten — offene Frage, siehe §20.
+
+### Bewusst nicht enthalten
+
+| Weggelassen | Grund |
+|---|---|
+| **Code-Signing** | Kein Zertifikat vorhanden. Windows SmartScreen zeigt beim ersten Start eine Warnung — hinnehmbar für den Eigenbedarf, kein Vertriebsprodukt. |
+| **Auto-Update-Mechanismus** | `jpackage` liefert keinen mit; ein eigener wäre deutlich mehr Aufwand als der Nutzen für ein Einzelplatz-Tool rechtfertigt. |
+| **Linux-/macOS-Pakete** | Siehe oben — bleibt unter „Nahe dran“ in §21, nicht Teil dieses Abschnitts. |
+| **CI-Automatisierung des Windows-Builds** | Kein CI-System im Projekt vorgesehen; der Nutzer baut manuell auf der Windows-Maschine, analog zur bestehenden manuellen Abnahme. |
+
+### Nachzuziehende Änderungen bei Umsetzung
+
+- §19, Tabelle „Bewusst nicht im MVP“: Zeile „Native Pakete (`jpackage`)“ entfernen bzw. auf
+  diesen Abschnitt verweisen, statt zwei widersprüchliche Aussagen im Dokument stehen zu
+  lassen.
+- §21, „Nahe dran“: Eintrag „Native Pakete via `jpackage`“ entfernen, sobald umgesetzt.
+- `docs/PROGRESS.md`: neuer Slice (Arbeitstitel S11) nach demselben Muster wie S10.
+- Neue Abnahmeliste-Position: Installer installiert und startet Repeato auf einem
+  Windows-Rechner ohne separat installiertes JDK/JRE.
+
+**Noch nicht umgesetzt** — dieser Abschnitt ist reine Planung, wartet auf Freigabe (Workflow
+in `CLAUDE.md`).
