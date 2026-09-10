@@ -15,6 +15,7 @@
 
     <jackson.version>2.19.0</jackson.version>
     <jnativehook.version>2.2.2</jnativehook.version>
+    <jna.version>5.17.0</jna.version>
     <flatlaf.version>3.6</flatlaf.version>
     <slf4j.version>2.0.17</slf4j.version>
     <logback.version>1.5.18</logback.version>
@@ -39,6 +40,18 @@
       <groupId>com.github.kwhat</groupId>
       <artifactId>jnativehook</artifactId>
       <version>${jnativehook.version}</version>
+    </dependency>
+
+    <!-- Native Monitor-Geometrie unter Windows (`docs/plan.md` §6, Nachtrag 2026-09-10) -->
+    <dependency>
+      <groupId>net.java.dev.jna</groupId>
+      <artifactId>jna</artifactId>
+      <version>${jna.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>net.java.dev.jna</groupId>
+      <artifactId>jna-platform</artifactId>
+      <version>${jna.version}</version>
     </dependency>
 
     <!-- UI -->

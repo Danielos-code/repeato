@@ -63,7 +63,7 @@ final class DisplayScaling {
 
     private static Geometry toGeometry(AwtScreens.Monitor monitor) {
         Rectangle logicalBounds = monitor.logicalBounds();
-        Rectangle physical = AwtScreens.toPhysicalBounds(logicalBounds, monitor.scaleX(), monitor.scaleY());
+        Rectangle physical = monitor.physicalBounds();
         return new Geometry(physical.x, physical.y, physical.width, physical.height,
                 logicalBounds.x, logicalBounds.y, monitor.scaleX(), monitor.scaleY(), monitor.primary());
     }

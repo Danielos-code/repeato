@@ -44,9 +44,8 @@ public final class RobotScreenCapture implements ScreenCapture {
     }
 
     private Rectangle logicalRect(int physCenterX, int physCenterY, int physWidth, int physHeight) {
-        MonitorMatch match = containingMonitor(physCenterX, physCenterY);
-        AwtScreens.Monitor monitor = match.monitor();
-        Rectangle physicalBounds = match.physicalBounds();
+        AwtScreens.Monitor monitor = containingMonitor(physCenterX, physCenterY);
+        Rectangle physicalBounds = monitor.physicalBounds();
         double logicalCenterX = monitor.logicalBounds().x + (physCenterX - physicalBounds.x) / monitor.scaleX();
         double logicalCenterY = monitor.logicalBounds().y + (physCenterY - physicalBounds.y) / monitor.scaleY();
         double logicalWidth = physWidth / monitor.scaleX();
@@ -59,24 +58,16 @@ public final class RobotScreenCapture implements ScreenCapture {
         return clampToMonitor(new Rectangle(x, y, w, h), monitor.logicalBounds());
     }
 
-    /** Monitor zusammen mit seinen physischen Bounds, damit sie nicht mehrfach neu berechnet werden müssen. */
-    private record MonitorMatch(AwtScreens.Monitor monitor, Rectangle physicalBounds) {
-    }
-
-    private MonitorMatch containingMonitor(int physX, int physY) {
+    private AwtScreens.Monitor containingMonitor(int physX, int physY) {
         List<AwtScreens.Monitor> monitors = AwtScreens.query();
         for (AwtScreens.Monitor monitor : monitors) {
-            Rectangle physicalBounds = AwtScreens.toPhysicalBounds(
-                    monitor.logicalBounds(), monitor.scaleX(), monitor.scaleY());
-            if (physicalBounds.contains(physX, physY)) {
-                return new MonitorMatch(monitor, physicalBounds);
+            if (monitor.physicalBounds().contains(physX, physY)) {
+                return monitor;
             }
         }
         for (AwtScreens.Monitor monitor : monitors) {
             if (monitor.primary()) {
-                Rectangle physicalBounds = AwtScreens.toPhysicalBounds(
-                        monitor.logicalBounds(), monitor.scaleX(), monitor.scaleY());
-                return new MonitorMatch(monitor, physicalBounds);
+                return monitor;
             }
         }
         throw new IllegalStateException("Kein Primärmonitor in der aktuellen Bildschirmkonfiguration gefunden");

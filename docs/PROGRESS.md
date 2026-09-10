@@ -17,12 +17,14 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 |---|---|
 | **Aktiver Slice** | S10 · Menü, Ansichtsmodus, Speicherort — implementiert, manuelle Abnahme steht aus |
 | **Zuletzt abgeschlossen** | S9 · Einstellungen, Logging, Abnahme (vom Nutzer manuell abgenommen, 2026-09-08) |
-| **Nächster Schritt** | S10 manuell abnehmen (Abnahmeliste Punkte 29–31); danach bleibt nur noch Punkt 24 (Mehrmonitor-Skalierung, S6) offen |
+| **Nächster Schritt** | S10 manuell abnehmen (Abnahmeliste Punkte 29–31); Mehrmonitor-Fix (unten) manuell auf Windows nachtesten |
 | **Blockiert durch** | nichts |
 
 **Gesamt:** 10 von 10 MVP-Slices abgeschlossen, S10 als Nachtrag-Slice implementiert und
-wartet auf manuelle Abnahme. Punkt 24 der Abnahmeliste (Mehrmonitor-Skalierung) steht
-weiterhin aus, blockiert aber keinen Slice.
+wartet auf manuelle Abnahme. Mehrmonitor-Bug („Wiedergabe auf dem zweiten Monitor trifft“,
+`docs/plan.md` §6) implementiert (2026-09-10, native Monitor-Geometrie über JNA statt
+AWT-Hochrechnung) und unit-getestet — **manuelle Abnahme mit den echten zwei Monitoren
+steht noch aus**, blockiert aber keinen Slice.
 
 ---
 

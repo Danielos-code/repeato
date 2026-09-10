@@ -77,7 +77,7 @@ Unter Wayland sind globale Eingabe-Hooks systemseitig abgeriegelt. Konkret:
 | Build | **Maven** | Vorhersehbarer als Gradle, gute `jpackage`-Anbindung |
 | JSON | **Jackson Databind** | Polymorphe Typen über `@JsonTypeInfo` — trägt die Aktions-Registry |
 | Globale Hooks | **JNativeHook** (`com.github.kwhat`-Fork) | Der gepflegte Fork, nicht das Original |
-| Wiedergabe | **java.awt.Robot** | Im JDK, kein nativer Code nötig |
+| Wiedergabe | **java.awt.Robot** | Im JDK, kein nativer Code nötig (Ausnahme: Monitor-Geometrie bei gemischter DPI-Skalierung, siehe §6 Nachtrag 2026-09-10 — dafür JNA, Windows-only) |
 | UI | **Swing + FlatLaf** | Swing ist im JDK und `jpackage`-freundlich; FlatLaf löst die Optik |
 | Logging | **SLF4J + Logback** | Rollierender Datei-Appender out of the box |
 | Tests | **JUnit 5** | — |
@@ -304,10 +304,70 @@ durchgängig **physische** Pixel (`AwtScreens.toPhysical`, Skalierungsfaktor je 
 Einzig `RobotInputSink` muss vor jedem `Robot.mouseMove` zurück in Javas logischen Raum
 umrechnen (`backend.robot.DisplayScaling`, pro Zielmonitor mit dessen eigener Skalierung).
 
-**Bekannte Restgrenze:** Bei mehreren Monitoren mit **unterschiedlicher** Skalierung kann
-es direkt an der Monitorgrenze zu einem kleinen Rundungsversatz kommen — das ist, wie
-Windows selbst gemischte DPI zwischen Monitoren auflöst, keine Lücke dieser Umsetzung.
-Bei einem Monitor oder mehreren mit **gleicher** Skalierung ist die Umrechnung exakt.
+**Diese Einschätzung war zu optimistisch — siehe Korrektur unten.**
+
+### Mehrmonitor mit unterschiedlicher Skalierung — Bug, gefunden 2026-09-10
+
+Der Nutzer meldete: Wiedergabe auf dem zweiten Monitor macht nichts auf diesem Monitor,
+sondern landet am Rand des Hauptmonitors. Keine kleine Randungenauigkeit, sondern
+kompletter Fehltreffer.
+
+**Beweis aus einer realen Aufnahme** (`test1009_2.macro.json`, zwei Monitore):
+`recordedScreens` zeigt Monitor 0 bei `x:0` mit `width:1920`, Monitor 1 aber bei
+`x:2880` — eine Phantom-Lücke von `960` Pixeln zwischen beiden, die es auf einem
+Desktop mit nebeneinanderstehenden Monitoren nicht gibt. Nutzer hat nachgeprüft: **beide
+Monitore stehen auf 150 %**, nicht auf unterschiedlichen Werten — die Ursache ist also
+keine Mehrdeutigkeit zwischen zwei verschiedenen Skalierungen, sondern grundsätzlicher.
+Rückgerechnet (`2880 / 1.5 = 1920`) muss `GraphicsConfiguration.getBounds()` für den
+zweiten Monitor einen rohen Ursprung von `x:1920` gemeldet haben — das ist die
+**physische** Breite von Monitor 0, nicht dessen **logische** Breite (`1280`). Der von
+AWT gemeldete Ursprung steht demnach nicht in derselben Einheit wie Breite/Höhe
+desselben Rechtecks — ein in mehreren offenen JDK-Bugs (u. a. JDK-8211715, JDK-8249592)
+beschriebenes, nicht spezifiziertes Verhalten für Nicht-Primärmonitore unter HiDPI. Eine
+Korrektur der AWT-Formel (z. B. „Ursprung mit der Skalierung des Primärmonitors statt
+der eigenen umrechnen") wäre daher keine verlässliche Lösung, da die Einheit des rohen
+AWT-Ursprungs selbst nicht konsistent ist — das bestätigt die Entscheidung für den
+nativen Weg (unten) zusätzlich.
+
+Als Folge fallen Mauspunkte kurz hinter der echten Monitorgrenze in `findContaining`
+zwischen die Stühle (weder im einen noch im (fälschlich verschobenen) anderen
+Rechteck) und fallen auf den Primärmonitor zurück — das erzeugt die aufgezeichneten,
+eigentlich unmöglichen `SCREEN_RELATIVE`-Werte über 1.0. Bei der Wiedergabe führt der
+gleiche Rückfall auf den Primärmonitor mit einem Wert >1 zu einem Ziel weit außerhalb
+dessen Grenzen, das Windows/`Robot` an den Rand klemmt.
+
+**Root Cause:** `AwtScreens.toPhysicalBounds` skaliert den **Ursprung** (x/y) eines
+Monitors mit dessen **eigener** Skalierung — unter der Annahme, der von AWT gemeldete
+rohe Ursprung stehe in derselben logischen Einheit wie Breite/Höhe desselben Rechtecks.
+Der bestehende Test `ursprungEinesNichtPrimaeenMonitorsWirdMitskaliert` deckt nur diese
+Annahme an einem konstruierten Beispiel ab (nicht an einer echten AWT-Abfrage) und hätte
+den Bug deshalb nicht gefunden. Die reale Aufnahme zeigt: Die Annahme trifft nicht zu,
+und zwar unabhängig davon, ob alle Monitore gleich oder unterschiedlich skaliert sind —
+der zweite Monitor war hier bei identischer 150-%-Skalierung betroffen.
+
+**Entscheidung:** Statt Javas AWT-Rechtecke hochzurechnen (deren Ursprungs-Semantik bei
+gemischtem DPI laut mehreren offenen JDK-Bugs, u. a. JDK-8249592, nicht eindeutig
+spezifiziert ist), werden die physischen Monitor-Rechtecke direkt nativ von Windows
+abgefragt (`EnumDisplayMonitors`/`GetMonitorInfo` über JNA) — dieselbe Quelle, aus der
+`SetCursorPos` und damit sowohl `JNativeHook` als auch `Robot` ihre Koordinaten
+beziehen, also ohne Umrechnungsmehrdeutigkeit. Javas `GraphicsDevice`-Skalierungsfaktor
+pro Monitor wird weiterhin gebraucht, aber nur noch für die Rückrichtung
+(physisch → Javas logische Pixel vor `Robot.mouseMove`, `DisplayScaling`), nicht mehr
+für die Bestimmung der Monitor-Position selbst.
+
+**Bewusste Abweichung von Abschnitt 3:** Der Stack nennt `java.awt.Robot` explizit mit
+der Begründung „kein nativer Code nötig". Für die Monitor-Geometrie stimmt das ab jetzt
+nicht mehr — ein neuer JNA-Dependency kommt hinzu, nur für die Bildschirmerkennung,
+Windows-only (auf der Linux-Xorg-Testumgebung bleibt der bisherige AWT-Weg als
+Rückfall, weil dort zum Entwickeln nur ein Monitor zur Verfügung steht — Ursprung
+`(0,0)`, also der einzige Fall, in dem die AWT-Formel unabhängig von der
+Einheiten-Frage immer richtig liegt).
+
+**Korrektur der bisherigen Restgrenze:** Die Annahme „bei gleicher Skalierung war die
+Umrechnung schon vorher exakt" ist durch diesen Bug widerlegt — 150 %/150 % war
+betroffen. Der native Fix behebt den Nicht-Primärmonitor-Fall deshalb unabhängig davon,
+ob die Skalierung gleich oder unterschiedlich ist, weil er AWTs Ursprungsberechnung für
+alle Monitore außer dem Primären gar nicht mehr benutzt.
 
 ---
 
