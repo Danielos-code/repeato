@@ -77,6 +77,28 @@
         <artifactId>maven-surefire-plugin</artifactId>
         <version>3.5.3</version>
       </plugin>
+      <!-- Branch-Coverage-Report für `mvn test` (target/site/jacoco/index.html) — misst nur,
+           was Tests bereits ausführen, ersetzt keine manuelle Abnahme der UI/Robot-Pfade. -->
+      <plugin>
+        <groupId>org.jacoco</groupId>
+        <artifactId>jacoco-maven-plugin</artifactId>
+        <version>0.8.12</version>
+        <executions>
+          <execution>
+            <id>prepare-agent</id>
+            <goals>
+              <goal>prepare-agent</goal>
+            </goals>
+          </execution>
+          <execution>
+            <id>report</id>
+            <phase>test</phase>
+            <goals>
+              <goal>report</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
       <!-- Baut ein ausführbares Fat-JAR (`docs/plan.md` §19 "Paketierung", S9) — alle
            Abhängigkeiten (Jackson, JNativeHook, FlatLaf, SLF4J/Logback) gebündelt, Main-Class
            gesetzt, damit `java -jar target/repeato-*.jar` (`CLAUDE.md`) ohne Classpath-Angabe

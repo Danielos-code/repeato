@@ -15,6 +15,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   Fehler müssen behoben sein, bevor der nächste Schritt beginnt
 - Tests: TDD – erst Test schreiben, failing bestätigen,
   dann implementieren
+- Testphase pro Slice: nach der TDD-Implementierung die
+  Testsuite mit Branch-Coverage-Messung laufen lassen und
+  offene Zweige im automatisiert testbaren Kern mit gezielten
+  Testfällen schließen – Adapter, die nur manuell abnehmbar
+  sind (UI, Hardware-/OS-nahe Schnittstellen), bleiben außen vor
 
 ## Wichtige Dateien
 
