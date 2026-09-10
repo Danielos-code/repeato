@@ -50,6 +50,13 @@ public final class Compactor {
     private static final Set<String> MODIFIERS = Set.of("CTRL", "ALT", "ALT_GRAPH", "SHIFT", "META");
     private static final Set<String> CONTROL_KEYS = Set.of("ENTER", "TAB", "ESCAPE", "UP", "DOWN", "LEFT", "RIGHT");
 
+    /**
+     * SHIFT/ALT_GRAPH allein mit einer Taste ist kein Hotkey, sondern ein Großbuchstabe bzw.
+     * layoutabhängiges Sonderzeichen (`docs/plan.md` "TYPE_TEXT vs. KEY_PRESS") — erst in
+     * Kombination mit einem dieser echten Hotkey-Modifier zählt ein Chord als Tastenkombination.
+     */
+    private static final Set<String> HOTKEY_TRIGGER_MODIFIERS = Set.of("CTRL", "ALT", "META");
+
     private Compactor() {
     }
 
@@ -121,7 +128,8 @@ public final class Compactor {
                 while (j < events.size() && events.get(j) instanceof RawEvent.KeyTypedEvent) {
                     j++;
                 }
-                if (j < events.size() && events.get(j) instanceof RawEvent.KeyUpEvent ku && ku.key().equals(kd.key())) {
+                if (j < events.size() && events.get(j) instanceof RawEvent.KeyUpEvent ku && ku.key().equals(kd.key())
+                        && held.stream().anyMatch(m -> HOTKEY_TRIGGER_MODIFIERS.contains(m.key))) {
                     List<String> keys = new ArrayList<>();
                     for (HeldModifier m : held) {
                         keys.add(m.key);

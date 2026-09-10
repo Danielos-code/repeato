@@ -10,6 +10,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.repeato.model.MouseButton;
+import org.repeato.recorder.RawEvent;
+
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -100,5 +104,103 @@ class ControlCenterTest {
         center.onKeyDown("UNBEKANNTE_TASTE", KeyLocation.STANDARD);
 
         assertEquals(1, recorder.events().size());
+    }
+
+    @Test
+    void mausBewegungWirdAnAktivenRecorderDurchgereicht() {
+        Recorder recorder = new Recorder(System::currentTimeMillis);
+        center.setRecorder(recorder);
+
+        center.onMouseMove(10, 20);
+
+        assertEquals(1, recorder.events().size());
+    }
+
+    @Test
+    void mausBewegungOhneAktivenRecorderWirdIgnoriert() {
+        assertDoesNotThrow(() -> center.onMouseMove(10, 20));
+    }
+
+    @Test
+    void mausTastenWerdenAnAktivenRecorderDurchgereicht() {
+        Recorder recorder = new Recorder(System::currentTimeMillis);
+        center.setRecorder(recorder);
+
+        center.onMouseDown(10, 20, MouseButton.LEFT);
+        center.onMouseUp(10, 20, MouseButton.LEFT);
+
+        assertEquals(2, recorder.events().size());
+    }
+
+    @Test
+    void mausTastenOhneAktivenRecorderWerdenIgnoriert() {
+        assertDoesNotThrow(() -> {
+            center.onMouseDown(10, 20, MouseButton.LEFT);
+            center.onMouseUp(10, 20, MouseButton.LEFT);
+        });
+    }
+
+    @Test
+    void mausEchoWirdWederAnRecorderWeitergereicht() {
+        Recorder recorder = new Recorder(System::currentTimeMillis);
+        center.setRecorder(recorder);
+        echo.expect(new EchoSuppressor.ButtonEcho(true, MouseButton.LEFT));
+        echo.expect(new EchoSuppressor.ButtonEcho(false, MouseButton.LEFT));
+
+        center.onMouseDown(10, 20, MouseButton.LEFT);
+        center.onMouseUp(10, 20, MouseButton.LEFT);
+
+        assertTrue(recorder.events().isEmpty(), "Echo darf nicht aufgezeichnet werden");
+    }
+
+    @Test
+    void scrollWirdAnAktivenRecorderDurchgereicht() {
+        Recorder recorder = new Recorder(System::currentTimeMillis);
+        center.setRecorder(recorder);
+
+        center.onScroll(3, false);
+
+        assertEquals(1, recorder.events().size());
+    }
+
+    @Test
+    void scrollOhneAktivenRecorderWirdIgnoriert() {
+        assertDoesNotThrow(() -> center.onScroll(3, false));
+    }
+
+    @Test
+    void getippteZeichenWerdenAnAktivenRecorderDurchgereicht() {
+        Recorder recorder = new Recorder(System::currentTimeMillis);
+        center.setRecorder(recorder);
+
+        center.onKeyTyped('a');
+
+        assertEquals(1, recorder.events().size());
+        assertTrue(recorder.events().get(0) instanceof RawEvent.KeyTypedEvent);
+    }
+
+    @Test
+    void getippteZeichenOhneAktivenRecorderWerdenIgnoriert() {
+        assertDoesNotThrow(() -> center.onKeyTyped('a'));
+    }
+
+    @Test
+    void erwartetesEchoBeimLoslassenWirdWederAnRecorderNochAnHotkeyDispatcherWeitergereicht() {
+        Recorder recorder = new Recorder(System::currentTimeMillis);
+        center.setRecorder(recorder);
+        echo.expect(new EchoSuppressor.KeyEcho(false, KeyCodes.forName("PAUSE", KeyLocation.STANDARD)));
+
+        center.onKeyUp("PAUSE", KeyLocation.STANDARD);
+
+        assertTrue(fired.isEmpty(), "Echo darf den Not-Aus nicht selbst auslösen");
+        assertTrue(recorder.events().isEmpty(), "Echo darf nicht aufgezeichnet werden");
+    }
+
+    @Test
+    void normaleTasteOhneAktivenRecorderWirdIgnoriert() {
+        assertDoesNotThrow(() -> {
+            center.onKeyDown("A", KeyLocation.STANDARD);
+            center.onKeyUp("A", KeyLocation.STANDARD);
+        });
     }
 }

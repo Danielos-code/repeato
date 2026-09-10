@@ -13,6 +13,7 @@ import org.repeato.model.action.KeyDownAction;
 import org.repeato.model.action.KeyPressAction;
 import org.repeato.model.action.KeyUpAction;
 import org.repeato.model.action.MouseDownAction;
+import org.repeato.model.action.MouseUpAction;
 import org.repeato.model.action.MoveAction;
 import org.repeato.model.action.TypeTextAction;
 import org.repeato.recorder.RawEvent.KeyDownEvent;
@@ -63,6 +64,35 @@ class CompactorTest {
         assertEquals(List.of("CTRL", "C"), hotkey.keys);
     }
 
+    /**
+     * Manche Layouts/Treiber liefern zwischen KEY_DOWN und KEY_UP der abschließenden Taste noch
+     * ein KEY_TYPED (z.B. wenn der Hotkey zufällig auch ein druckbares Zeichen erzeugt) — das
+     * darf die Chord-Erkennung nicht stören.
+     */
+    @Test
+    void faltetHotkeyTrotzTastaturereignisZwischenDownUndUp() {
+        List<Action> actions = compact(List.of(
+                kd(0, "CTRL"), kd(10, "C"), kt(15, 'c'), ku(20, "C"), ku(30, "CTRL")));
+
+        assertEquals(1, actions.size());
+        assertEquals(List.of("CTRL", "C"), ((HotkeyAction) actions.get(0)).keys);
+    }
+
+    /**
+     * Zwei Tasten überlappen sich, ohne dass die erste vor der zweiten losgelassen wird
+     * (schnelles Tippen/Rollover) — die erste Taste vervollständigt keinen Chord und muss als
+     * rohes Ereignis erhalten bleiben statt als Hotkey verschluckt zu werden.
+     */
+    @Test
+    void ueberlappendeTastenUnterGehaltenemModifierWerdenNichtAlsHotkeyGefaltet() {
+        List<Action> actions = compact(List.of(
+                kd(0, "CTRL"), kd(10, "A"), kd(20, "B"), ku(30, "A"), ku(40, "B"), ku(50, "CTRL")));
+
+        assertTrue(actions.stream().noneMatch(HotkeyAction.class::isInstance),
+                "unvollständig überlappende Tasten dürfen keinen Hotkey bilden");
+        assertEquals(6, actions.size());
+    }
+
     @Test
     void faltetMehrereHotkeysUnterEinemGehaltenenModifier() {
         List<Action> actions = compact(List.of(
@@ -76,6 +106,42 @@ class CompactorTest {
         assertEquals(List.of("CTRL", "C"), ((HotkeyAction) actions.get(1)).keys);
     }
 
+    /**
+     * SHIFT allein + Taste ist kein Hotkey, sondern ein Großbuchstabe (`docs/plan.md`
+     * "TYPE_TEXT vs. KEY_PRESS") — sonst würde jedes großgeschriebene Wort beim Tippen
+     * fälschlich als Tastenkombination aufgezeichnet.
+     */
+    @Test
+    void grossbuchstabenWerdenAlsTypeTextErkanntNichtAlsHotkey() {
+        List<RawEvent> events = new java.util.ArrayList<>();
+        events.addAll(shiftCharPress(0, "A", 'A'));
+        events.addAll(shiftCharPress(20, "B", 'B'));
+        events.addAll(shiftCharPress(40, "C", 'C'));
+
+        List<Action> actions = compact(events);
+
+        assertEquals(1, actions.size());
+        TypeTextAction type = assertInstanceOf(TypeTextAction.class, actions.get(0));
+        assertEquals("ABC", type.text);
+    }
+
+    /**
+     * AltGr allein + Taste (z.B. AltGr+Q = "@" auf DE-Layout) ist ebenfalls kein Hotkey —
+     * dasselbe Argument wie bei SHIFT, nur für layoutabhängige Sonderzeichen.
+     */
+    @Test
+    void altGrTasteWirdNichtAlsHotkeyGefaltet() {
+        List<Action> actions = compact(List.of(
+                kd(0, "ALT_GRAPH"), kd(2, "Q"), kt(4, '@'), ku(6, "Q"), ku(8, "ALT_GRAPH")));
+
+        assertTrue(actions.stream().noneMatch(HotkeyAction.class::isInstance),
+                "AltGr+Q darf nicht als Hotkey verdichtet werden");
+    }
+
+    /**
+     * SHIFT bleibt Teil einer echten Kombination, solange zusätzlich ein Hotkey-Modifier
+     * (CTRL/ALT/META) gehalten wird — nur das reine SHIFT+Taste-Muster ist Text.
+     */
     @Test
     void faltetDreiTastenKombination() {
         List<Action> actions = compact(List.of(
@@ -209,10 +275,25 @@ class CompactorTest {
         assertInstanceOf(MouseDownAction.class, actions.get(0));
     }
 
+    /** Aufnahme startet während bereits gehaltener Maustaste — spiegelbildlicher Notausgang. */
+    @Test
+    void notausgangBeiUnvollstaendigemMausUpOhneDown() {
+        List<Action> actions = compact(List.of(new MouseUpEvent(0, 5, 5, MouseButton.LEFT)));
+
+        assertEquals(1, actions.size());
+        MouseUpAction up = assertInstanceOf(MouseUpAction.class, actions.get(0));
+        assertEquals(MouseButton.LEFT, up.button);
+    }
+
     // ---------------------------------------------------------------- TYPE_TEXT
 
     private static List<RawEvent> charPress(long downT, long typedT, long upT, String key, char c) {
         return List.of(kd(downT, key), kt(typedT, c), ku(upT, key));
+    }
+
+    private static List<RawEvent> shiftCharPress(long start, String key, char c) {
+        return List.of(kd(start, "SHIFT"), kd(start + 2, key), kt(start + 4, c),
+                ku(start + 6, key), ku(start + 8, "SHIFT"));
     }
 
     @Test
