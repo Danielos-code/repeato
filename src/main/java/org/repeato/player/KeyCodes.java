@@ -64,8 +64,24 @@ public final class KeyCodes {
             Map.entry("6", KeyEvent.VK_NUMPAD6), Map.entry("7", KeyEvent.VK_NUMPAD7),
             Map.entry("8", KeyEvent.VK_NUMPAD8), Map.entry("9", KeyEvent.VK_NUMPAD9));
 
-    private static final int MIN_FUNCTION_KEY = 1;
-    private static final int MAX_FUNCTION_KEY = 24;
+    /**
+     * Explizite Tabelle statt Arithmetik ab {@code VK_F1}: {@code VK_F13}..{@code VK_F24}
+     * liegen im JDK nicht direkt hinter {@code VK_F12} (Sprung von 123 auf 61440), ein
+     * {@code VK_F1 + (n - 1)}-Offset würde für F13+ falsche Robot-Keycodes liefern.
+     */
+    private static final Map<String, Integer> FUNCTION_KEYS = Map.ofEntries(
+            Map.entry("F1", KeyEvent.VK_F1), Map.entry("F2", KeyEvent.VK_F2),
+            Map.entry("F3", KeyEvent.VK_F3), Map.entry("F4", KeyEvent.VK_F4),
+            Map.entry("F5", KeyEvent.VK_F5), Map.entry("F6", KeyEvent.VK_F6),
+            Map.entry("F7", KeyEvent.VK_F7), Map.entry("F8", KeyEvent.VK_F8),
+            Map.entry("F9", KeyEvent.VK_F9), Map.entry("F10", KeyEvent.VK_F10),
+            Map.entry("F11", KeyEvent.VK_F11), Map.entry("F12", KeyEvent.VK_F12),
+            Map.entry("F13", KeyEvent.VK_F13), Map.entry("F14", KeyEvent.VK_F14),
+            Map.entry("F15", KeyEvent.VK_F15), Map.entry("F16", KeyEvent.VK_F16),
+            Map.entry("F17", KeyEvent.VK_F17), Map.entry("F18", KeyEvent.VK_F18),
+            Map.entry("F19", KeyEvent.VK_F19), Map.entry("F20", KeyEvent.VK_F20),
+            Map.entry("F21", KeyEvent.VK_F21), Map.entry("F22", KeyEvent.VK_F22),
+            Map.entry("F23", KeyEvent.VK_F23), Map.entry("F24", KeyEvent.VK_F24));
 
     private KeyCodes() {
     }
@@ -87,9 +103,9 @@ public final class KeyCodes {
             }
         }
         if (key.length() >= 2 && key.charAt(0) == 'F' && key.chars().skip(1).allMatch(Character::isDigit)) {
-            int n = Integer.parseInt(key.substring(1));
-            if (n >= MIN_FUNCTION_KEY && n <= MAX_FUNCTION_KEY) {
-                return KeyEvent.VK_F1 + (n - 1);
+            Integer functionKeyCode = FUNCTION_KEYS.get(key);
+            if (functionKeyCode != null) {
+                return functionKeyCode;
             }
         }
         Integer code = STANDARD.get(key);

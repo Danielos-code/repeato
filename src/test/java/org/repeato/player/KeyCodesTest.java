@@ -46,4 +46,41 @@ class KeyCodesTest {
     void wirftBeiUnbekanntemNamen() {
         assertThrows(IllegalArgumentException.class, () -> KeyCodes.forName("NICHT_VORHANDEN", null));
     }
+
+    @Test
+    void wirftBeiNullTastenname() {
+        assertThrows(IllegalArgumentException.class, () -> KeyCodes.forName(null, null));
+    }
+
+    @Test
+    void wirftBeiLeeremTastenname() {
+        assertThrows(IllegalArgumentException.class, () -> KeyCodes.forName("", null));
+    }
+
+    @Test
+    void ignoriertNumpadLocationBeiBuchstaben() {
+        assertEquals(KeyEvent.VK_A, KeyCodes.forName("A", KeyLocation.NUMPAD));
+    }
+
+    @Test
+    void wirftBeiUnbekanntemEinzelzeichen() {
+        assertThrows(IllegalArgumentException.class, () -> KeyCodes.forName("!", null));
+    }
+
+    @Test
+    void loestFunktionstastenAmRandDesBereichsAuf() {
+        assertEquals(KeyEvent.VK_F1, KeyCodes.forName("F1", null));
+        assertEquals(KeyEvent.VK_F24, KeyCodes.forName("F24", null));
+    }
+
+    @Test
+    void wirftBeiFunktionstastenAusserhalbDesBereichs() {
+        assertThrows(IllegalArgumentException.class, () -> KeyCodes.forName("F0", null));
+        assertThrows(IllegalArgumentException.class, () -> KeyCodes.forName("F25", null));
+    }
+
+    @Test
+    void wirftWennNachFKeineZifferFolgt() {
+        assertThrows(IllegalArgumentException.class, () -> KeyCodes.forName("FOO", null));
+    }
 }
