@@ -18,6 +18,7 @@ import org.repeato.settings.SettingsStore;
 import org.repeato.store.LoadedMacro;
 import org.repeato.store.Store;
 import org.repeato.ui.MainFrame;
+import org.repeato.ui.theme.RepeatoTheme;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -48,8 +49,10 @@ public final class Main {
         SettingsStore settingsStore = new SettingsStore(Store.defaultRoot());
         Settings settings = loadSettingsForStartup(settingsStore);
 
+        boolean dark = "DARK".equals(settings.theme);
         try {
-            UIManager.setLookAndFeel("DARK".equals(settings.theme) ? new FlatDarkLaf() : new FlatLightLaf());
+            UIManager.setLookAndFeel(dark ? new FlatDarkLaf() : new FlatLightLaf());
+            RepeatoTheme.apply(dark);
         } catch (Exception e) {
             log.warn("FlatLaf konnte nicht gesetzt werden, nutze Standard-L&F", e);
         }

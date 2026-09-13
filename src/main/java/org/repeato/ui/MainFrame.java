@@ -34,12 +34,14 @@ import org.repeato.store.ExternalChangeException;
 import org.repeato.store.LoadedMacro;
 import org.repeato.store.Store;
 import org.repeato.store.TreeEntry;
+import org.repeato.ui.theme.RepeatoTheme;
+import org.repeato.ui.widgets.SegmentedControl;
+import org.repeato.ui.widgets.ToggleSwitch;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
-import javax.swing.JCheckBox;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -63,7 +65,6 @@ import javax.swing.SwingWorker;
 import javax.swing.UIManager;
 import javax.swing.WindowConstants;
 import javax.swing.event.ListSelectionListener;
-import javax.swing.tree.DefaultTreeCellRenderer;
 import javax.swing.tree.TreePath;
 import javax.swing.tree.TreeSelectionModel;
 import java.awt.AWTException;
@@ -79,7 +80,9 @@ import java.awt.event.WindowEvent;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.OffsetDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -107,18 +110,21 @@ public class MainFrame extends JFrame {
     private final MacroTreeModel treeModel = new MacroTreeModel(List.of());
     private final ActionTableModel actionTableModel = new ActionTableModel();
     private final JTree tree = new JTree(treeModel);
-    private final JTable actionTable = new JTable(actionTableModel);
+    private final JTable actionTable = buildActionTable();
+    /** Schritt-Zahl pro Makro für die Baum-Anzeige (Mockup 1a) — bei {@link #refreshTree()} neu geladen. */
+    private final Map<Path, Integer> macroStepCounts = new HashMap<>();
     private final JLabel headerLabel = new JLabel(" ");
     private final JLabel statusLabel = new JLabel("Bereit");
     private final JButton recordButton = new JButton("● Aufnahme");
     private final JButton playButton = new JButton("▶ Wiedergabe");
     private final JButton stopButton = new JButton("■ Stopp");
     private final JButton pauseButton = new JButton("Pause");
-    private final JCheckBox dryRunCheckBox = new JCheckBox("Dry-Run");
-    private final JCheckBox screenshotsCheckBox = new JCheckBox("Screenshots", true);
+    private final ToggleSwitch dryRunCheckBox = new ToggleSwitch();
+    private final ToggleSwitch screenshotsCheckBox = new ToggleSwitch(true);
     private final JSpinner speedSpinner = new JSpinner(new SpinnerNumberModel(1.0, 0.25, 5.0, 0.25));
+    private final SegmentedControl speedPresets = new SegmentedControl(List.of("0,5×", "1×", "2×", "4×"), 1);
     private final JSpinner repeatSpinner = new JSpinner(new SpinnerNumberModel(1, 1, 999, 1));
-    private final JCheckBox infiniteCheckBox = new JCheckBox("Endlos");
+    private final ToggleSwitch infiniteCheckBox = new ToggleSwitch();
     private final JButton editStepButton = new JButton("Bearbeiten…");
     private final JButton deleteStepButton = new JButton("Löschen");
     private final JButton moveStepUpButton = new JButton("▲");
@@ -312,22 +318,78 @@ public class MainFrame extends JFrame {
         stopButton.addActionListener(e -> onStopClicked());
         pauseButton.addActionListener(e -> togglePause());
         infiniteCheckBox.addActionListener(e -> repeatSpinner.setEnabled(!infiniteCheckBox.isSelected()));
+        styleToolbarButtons();
+        wireSpeedPresets();
         toolBar.add(recordButton);
         toolBar.add(playButton);
         toolBar.add(stopButton);
         toolBar.addSeparator();
 
-        extraControlsPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+        extraControlsPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         extraControlsPanel.add(pauseButton);
-        extraControlsPanel.add(new JLabel("Geschwindigkeit: "));
+        extraControlsPanel.add(new JLabel("Geschwindigkeit:"));
+        extraControlsPanel.add(speedPresets.getComponent());
         extraControlsPanel.add(speedSpinner);
-        extraControlsPanel.add(new JLabel("Wiederholungen: "));
+        extraControlsPanel.add(new JLabel("Wiederholungen:"));
         extraControlsPanel.add(repeatSpinner);
-        extraControlsPanel.add(infiniteCheckBox);
-        extraControlsPanel.add(dryRunCheckBox);
-        extraControlsPanel.add(screenshotsCheckBox);
+        extraControlsPanel.add(toggleWithLabel(infiniteCheckBox, "endlos"));
+        extraControlsPanel.add(toggleWithLabel(dryRunCheckBox, "Dry-Run"));
+        extraControlsPanel.add(toggleWithLabel(screenshotsCheckBox, "Screenshots"));
         toolBar.add(extraControlsPanel);
         return toolBar;
+    }
+
+    /** Play/Stop im Akzent-/Neutral-Look, Aufnahme in Gefahrenfarbe (Mockup 1a, `docs/plan.md` §26). */
+    private void styleToolbarButtons() {
+        playButton.putClientProperty("FlatLaf.style",
+                "background:" + RepeatoTheme.ACCENT_HEX + ";foreground:#ffffff;focusWidth:0;borderWidth:0");
+        recordButton.putClientProperty("FlatLaf.style", "foreground:" + RepeatoTheme.DANGER_HEX);
+        stopButton.putClientProperty("FlatLaf.style", "foreground:" + RepeatoTheme.DANGER_DARK_HEX);
+    }
+
+    /** Schnellauswahl für die Geschwindigkeit (Mockup 1a) — der Spinner bleibt für Werte dazwischen bestehen. */
+    private void wireSpeedPresets() {
+        double[] presetValues = {0.5, 1.0, 2.0, 4.0};
+        speedPresets.onSelectionChanged(i -> speedSpinner.setValue(presetValues[i]));
+        speedSpinner.addChangeListener(e -> {
+            double value = (double) speedSpinner.getValue();
+            int index = -1;
+            for (int i = 0; i < presetValues.length; i++) {
+                if (Double.compare(presetValues[i], value) == 0) {
+                    index = i;
+                }
+            }
+            speedPresets.setSelectedIndex(index);
+        });
+    }
+
+    private JPanel toggleWithLabel(ToggleSwitch toggle, String label) {
+        JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        panel.setOpaque(false);
+        panel.add(toggle);
+        panel.add(new JLabel(label));
+        return panel;
+    }
+
+    /**
+     * Alternierende Zeilen + Monospace für Zahlenspalten (Mockup 1a, `docs/plan.md` §26) —
+     * als {@link JTable#prepareRenderer} statt als eigener Zellen-Renderer, damit die
+     * Vorschauspalte (Icon-Renderer, `ActionTableModel`) unangetastet bleibt.
+     */
+    private JTable buildActionTable() {
+        return new JTable(actionTableModel) {
+            @Override
+            public Component prepareRenderer(javax.swing.table.TableCellRenderer renderer, int row, int column) {
+                Component c = super.prepareRenderer(renderer, row, column);
+                if (!isRowSelected(row)) {
+                    c.setBackground(row % 2 == 0 ? RepeatoTheme.surface() : RepeatoTheme.surfaceSubtle());
+                }
+                if (column == 0 || column == 2) {
+                    c.setFont(new java.awt.Font(RepeatoTheme.MONOSPACE_FONT, java.awt.Font.PLAIN, 12));
+                }
+                return c;
+            }
+        };
     }
 
     private JSplitPane buildSplitPane() {
@@ -335,6 +397,7 @@ public class MainFrame extends JFrame {
         tree.setShowsRootHandles(true);
         tree.getSelectionModel().setSelectionMode(TreeSelectionModel.SINGLE_TREE_SELECTION);
         tree.setCellRenderer(macroTreeCellRenderer());
+        tree.setRowHeight(24);
         tree.addTreeSelectionListener(e -> onTreeSelectionChanged());
         tree.addMouseListener(treeContextMenuListener());
         JScrollPane treeScroll = new JScrollPane(tree);
@@ -402,14 +465,42 @@ public class MainFrame extends JFrame {
         moveStepDownButton.setEnabled(hasSelection && row < actionTableModel.getRowCount() - 1);
     }
 
-    private DefaultTreeCellRenderer macroTreeCellRenderer() {
-        return new DefaultTreeCellRenderer() {
-            @Override
-            public Component getTreeCellRendererComponent(JTree t, Object value, boolean sel, boolean exp,
-                                                            boolean leaf, int row, boolean hasFocus) {
-                String label = value instanceof TreeEntry entry ? entry.name() : String.valueOf(value);
-                return super.getTreeCellRendererComponent(t, label, sel, exp, leaf, row, hasFocus);
+    /**
+     * Kategorien in dezenter Kapitälchen-Optik, Makros mit gedämpftem Schritt-Zähler neben
+     * dem Namen und getöntem Hintergrund bei Auswahl (Mockup 1a, `docs/plan.md` §26). Ein
+     * einzelnes HTML-Label statt zweier angedockter Labels — {@link JTree} streckt
+     * Zellen-Renderer nicht auf die volle Baumbreite, ein rechtsbündiges zweites Label würde
+     * also direkt am Namenstext kleben statt am rechten Rand.
+     */
+    private javax.swing.tree.TreeCellRenderer macroTreeCellRenderer() {
+        JLabel categoryLabel = new JLabel();
+        categoryLabel.setFont(categoryLabel.getFont().deriveFont(java.awt.Font.BOLD, 11f));
+        categoryLabel.setForeground(RepeatoTheme.textTertiary());
+        categoryLabel.setBorder(BorderFactory.createEmptyBorder(6, 2, 2, 2));
+
+        JLabel macroLabel = new JLabel();
+        macroLabel.setOpaque(true);
+        macroLabel.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 8));
+
+        return (t, value, sel, exp, leaf, row, hasFocus) -> {
+            if (value instanceof TreeEntry.Category category) {
+                categoryLabel.setText(category.name().toUpperCase());
+                return categoryLabel;
             }
+            if (value instanceof TreeEntry.MacroEntry entry) {
+                Integer count = macroStepCounts.get(entry.relativePath());
+                String countHtml = count != null
+                        ? " &nbsp;<span style='font-family:" + RepeatoTheme.MONOSPACE_FONT
+                                + ";font-size:10px;color:" + RepeatoTheme.textMutedHex() + "'>" + count + "</span>"
+                        : "";
+                String weight = sel ? "600" : "400";
+                macroLabel.setText("<html><span style='font-weight:" + weight + ";color:" + RepeatoTheme.textPrimaryHex()
+                        + "'>" + entry.name() + "</span>" + countHtml + "</html>");
+                macroLabel.setBackground(sel ? RepeatoTheme.selectionTint() : RepeatoTheme.surface());
+                return macroLabel;
+            }
+            categoryLabel.setText(String.valueOf(value));
+            return categoryLabel;
         };
     }
 
@@ -488,6 +579,8 @@ public class MainFrame extends JFrame {
 
     private JLabel buildStatusBar() {
         statusLabel.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
+        statusLabel.setFont(new java.awt.Font(RepeatoTheme.MONOSPACE_FONT, java.awt.Font.PLAIN, 11));
+        statusLabel.setForeground(RepeatoTheme.textMuted());
         return statusLabel;
     }
 
@@ -495,10 +588,45 @@ public class MainFrame extends JFrame {
 
     private void refreshTree() {
         try {
-            treeModel.setRoots(store.listTree());
+            List<TreeEntry> roots = store.listTree();
+            // Reihenfolge wichtig: setRoots() löst intern sofort einen ersten Render-/
+            // Breitenmessungs-Durchlauf aus (JTree cacht Zeilenbreiten ab diesem Zeitpunkt) —
+            // die Zähler müssen also VOR setRoots() feststehen, sonst bleibt die Zeile auf die
+            // schmalere Breite ohne Zähler geclippt, selbst wenn spätere Renderer-Aufrufe den
+            // Zähler schon enthalten.
+            reloadMacroStepCounts(roots);
+            treeModel.setRoots(roots);
         } catch (IOException e) {
             setStatus("Makrobaum konnte nicht gelesen werden: ", e);
         }
+    }
+
+    /**
+     * Lädt jedes Makro einmal nur für die Schritt-Zahl im Baum (Mockup 1a) — vertretbar bei
+     * den hier üblichen Makrozahlen (persönliche Sammlung, keine Massendaten); ein einzelner
+     * Ladefehler blendet den Zähler für dieses Makro nur aus, statt den Baumaufbau zu stören.
+     */
+    private void reloadMacroStepCounts(List<TreeEntry> roots) {
+        macroStepCounts.clear();
+        collectMacroEntries(roots).forEach(entry -> {
+            try {
+                macroStepCounts.put(entry.relativePath(), store.load(entry.relativePath()).macro().actions.size());
+            } catch (IOException e) {
+                log.debug("Schritt-Zahl für {} konnte nicht ermittelt werden", entry.relativePath(), e);
+            }
+        });
+    }
+
+    private List<TreeEntry.MacroEntry> collectMacroEntries(List<TreeEntry> entries) {
+        List<TreeEntry.MacroEntry> result = new java.util.ArrayList<>();
+        for (TreeEntry entry : entries) {
+            if (entry instanceof TreeEntry.MacroEntry macroEntry) {
+                result.add(macroEntry);
+            } else if (entry instanceof TreeEntry.Category category) {
+                result.addAll(collectMacroEntries(category.children()));
+            }
+        }
+        return result;
     }
 
     private void selectMacro(Path relativePath) {
@@ -608,6 +736,10 @@ public class MainFrame extends JFrame {
 
         if (saveCurrent(edited)) {
             setDirty(false);
+            macroStepCounts.put(currentLoaded.relativePath(), edited.actions.size());
+            // treeDidChange() statt repaint(): JTree cacht Zeilenbreiten und würde einen
+            // gewachsenen Zähler sonst auf die alte (schmalere) Breite clippen.
+            tree.treeDidChange();
         }
     }
 
@@ -627,8 +759,11 @@ public class MainFrame extends JFrame {
 
     private String headerText(Macro macro) {
         String description = macro.description != null ? macro.description : "(ohne Beschreibung)";
-        return "<html>" + description + " &nbsp;·&nbsp; " + macro.actions.size() + " Schritte &nbsp;·&nbsp; "
-                + macro.coordinateMode + "</html>";
+        return "<html><div style='font-size:15px;font-weight:600;color:" + RepeatoTheme.textPrimaryHex() + "'>"
+                + description + "</div>"
+                + "<div style='font-family:" + RepeatoTheme.MONOSPACE_FONT + ";font-size:11px;color:"
+                + RepeatoTheme.textMutedHex() + "'>"
+                + macro.actions.size() + " Schritte &nbsp;·&nbsp; " + macro.coordinateMode + "</div></html>";
     }
 
     // --- Aufnahme -----------------------------------------------------------------------
@@ -1002,6 +1137,7 @@ public class MainFrame extends JFrame {
             log.warn("Theme konnte nicht gesetzt werden", e);
             return;
         }
+        RepeatoTheme.apply(dark);
         SwingUtilities.updateComponentTreeUI(this);
     }
 

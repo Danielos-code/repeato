@@ -1017,9 +1017,11 @@ Nachtrag vom 09.09.2026, nach Abschluss aller 10 MVP-Slices — Nutzerwunsch nac
 UI-Verbesserungen, die in §14 so nicht vorgesehen waren.
 
 **Menüreihenfolge:** Einstellungen, Zeitplan, Ansicht (vorher: Ansicht, Zeitplan,
-Einstellungen). Das Menü „Zeitplan" enthält weiterhin nur Autostart/Tray — kein globales
-Zeitplan-Übersichtsfenster über alle Makros; das bleibt eine bewusste Auslassung, Zeitpläne
-werden weiterhin pro Makro über das Kontextmenü im Baum verwaltet (`ScheduleDialog`).
+Einstellungen). Das Menü „Zeitplan" enthält Autostart/Tray sowie (seit §26, UI-Redesign)
+zusätzlich den Zugang zum globalen `ScheduleOverviewDialog` — die hier ursprünglich
+festgehaltene bewusste Auslassung eines globalen Zeitplan-Übersichtsfensters wurde in §26
+bewusst aufgehoben. Zeitpläne lassen sich weiterhin zusätzlich pro Makro über das
+Kontextmenü im Baum verwalten (`ScheduleDialog`).
 
 **Kompakt-Modus** (Menü „Ansicht" → „Kompakter Modus", `JCheckBoxMenuItem` analog zum
 Theme-Umschalter): reduziert das Fenster auf **nur** Aufnahme/Stopp/Wiedergabe. Ausgeblendet
@@ -1168,3 +1170,50 @@ Bildschirm läuft.
   (Begründung siehe §24, „Bewusst nicht enthalten").
 - README trägt seither den Live-Badge
   `https://github.com/Danielos-code/repeato/actions/workflows/test.yml/badge.svg`.
+
+---
+
+## 26. UI-Redesign nach Mockups (S-UI, ab 2026-09-13)
+
+Nachtrag vom 13.09.2026 — Nutzer hat Mockups (`docs/design/repeato-mockups.dc.html`, 8 Screens 1a–1h)
+für einen neuen visuellen Look vorgelegt. Ziel ist die **optische** Umsetzung der bestehenden
+Funktionalität, kein neues Feature-Set — mit drei ausdrücklich mit dem Nutzer geklärten
+Ausnahmen, die über reine Optik hinausgehen:
+
+1. **Fensterrahmen bleibt nativ.** Die macOS-artigen Ampelpunkte in den Mockups werden nicht
+   nachgebaut — native Windows-Titelleiste und -Fensterverwaltung (Verschieben, Snap) bleiben
+   erhalten. Nur der Fensterinhalt wird neu gestaltet.
+2. **Schritt-Editor bleibt Dialog.** Mockup 1h zeigt ihn als eingebettetes Seitenpanel; das
+   wird nicht übernommen, um MainFrame nicht strukturell umzubauen — `ActionEditDialog` bleibt
+   ein Dialog, nur optisch angeglichen.
+3. **Wiedergabe-Fortschritt ohne Kern-Änderung.** Mockup 1b zeigt Live-Schritt-Hervorhebung,
+   Fortschrittsbalken und Restzeit-Schätzung während der Wiedergabe. Das würde einen
+   Fortschritts-Listener im Player-Kern voraussetzen (den es heute nicht gibt — der Player
+   liefert erst am Ende ein `PlaybackResult`). Bewusst **nicht** umgesetzt: nur der neue Look
+   für die bereits vorhandenen Infos (Status, Durchlauf-Zähler, Pause/Not-Aus), ohne
+   Live-Hervorhebung und ohne Restzeit. Kann später als eigenständiges Feature nachgezogen
+   werden, wenn Fortschritts-Tracking gebraucht wird.
+
+**Bewusste Korrektur von §23:** Mockup 1e zeigt eine Zeitplan-Übersicht über alle Makros
+hinweg. Das steht im Widerspruch zur bisherigen bewussten Auslassung in §23 („kein globales
+Zeitplan-Übersichtsfenster über alle Makros“) — der Nutzer hat sich hier **bewusst für die
+Funktionserweiterung** entschieden. §23 gilt damit als überholt: Es gibt jetzt zusätzlich zur
+bestehenden Pro-Makro-Verwaltung (`ScheduleDialog`, weiterhin über das Baum-Kontextmenü
+erreichbar) ein globales `ScheduleOverviewDialog`, erreichbar über das Zeitplan-Menü. Dafür
+bekommt `ScheduleEntry` zwei neue Felder: `active` (Default `true`, vom Scheduler beim
+Auslösen respektiert) und `lastRunAt` (vom Scheduler nach jedem ausgelösten Lauf
+geschrieben).
+
+**Design-Fundament:** Die App nutzt bislang reines FlatLaf-Core ohne jegliches Custom-Styling.
+Neue Pakete `org.repeato.ui.theme` (`RepeatoTheme` — Farb-/Radius-Konstanten aus dem
+Mockup-CSS, `apply(boolean dark)` für Hell/Dunkel) und `org.repeato.ui.widgets`
+(`ToggleSwitch`, `SegmentedControl`, `Badge` — Bausteine, die FlatLaf nicht mitbringt) bilden
+die Grundlage für alle Screens. Schriftart bleibt Segoe UI (FlatLaf-Windows-Standard), für
+Monospace-Stellen (Koordinaten, Dauern, Hotkeys) wird Consolas verwendet.
+
+**Bekannte Grenze:** Das Tray-Kontextmenü (`TrayIconController`, AWT `TrayIcon`/`PopupMenu`)
+ist natives OS-Chrome und lässt sich mit Swing/FlatLaf nicht umstylen — bleibt bewusst bei der
+Windows-Standard-Optik.
+
+Umsetzung in Slices S-UI0…S-UI8, Details und Datei-Zuordnung siehe Plan-Datei der Session
+(`~/.claude/plans/cryptic-juggling-lampson.md`) bzw. `PROGRESS.md`.

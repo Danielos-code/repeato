@@ -15,9 +15,9 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 
 | | |
 |---|---|
-| **Aktiver Slice** | S11 · Native Windows-Paketierung (jpackage) — Installer gebaut, GitHub Release `v0.1.0` veröffentlicht, manuelle Abnahme steht aus |
+| **Aktiver Slice** | S-UI2 · UI-Redesign, Hauptfenster fertigstellen — implementiert, wartet auf manuelle Abnahme |
 | **Zuletzt abgeschlossen** | S9 · Einstellungen, Logging, Abnahme (vom Nutzer manuell abgenommen, 2026-09-08) |
-| **Nächster Schritt** | S11 manuell abnehmen (Abnahmeliste Punkt 32, idealerweise auf einem Rechner ohne Java); S10 manuell abnehmen (Punkte 29–31); Mehrmonitor-Fix (unten) manuell auf Windows nachtesten |
+| **Nächster Schritt** | S-UI1+S-UI2 manuell abnehmen, dann S-UI3 (Aufnahme-Leiste + Countdown-Overlay); daneben weiterhin offen: S11 manuell abnehmen (Abnahmeliste Punkt 32), S10 manuell abnehmen (Punkte 29–31), Mehrmonitor-Fix manuell auf Windows nachtesten |
 | **Blockiert durch** | nichts |
 | **CI** | `.github/workflows/test.yml` führt seit 2026-09-13 `mvn test` bei jedem Push/PR aus (`docs/plan.md` §25) — deckt nur die automatisiert testbare Kern-Logik ab, ersetzt nicht die manuelle Abnahme unten |
 
@@ -50,6 +50,17 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 | S9 | Einstellungen, Logging, Abnahme | ✅ | Manuelle Abnahmeliste vollständig durch |
 | S10 | Menü, Ansichtsmodus, Speicherort | 🟡 | Menüreihenfolge, Kompakt-Modus, Speicherort-Dialog manuell abgenommen |
 | S11 | Native Windows-Paketierung (jpackage) | 🟡 | Installer installiert und startet Repeato ohne separat installiertes Java |
+| S-UI0 | UI-Redesign: Doku (`docs/plan.md` §26) | ✅ | §26 + §23-Korrektur stehen, Slices unten angelegt |
+| S-UI1 | Design-Fundament + Werkzeugleiste (Mockup 1a Teil 1) | 🟡 | `RepeatoTheme`/`ToggleSwitch`/`SegmentedControl`/`Badge` stehen, Werkzeugleiste im neuen Look — implementiert, gebaut, per Screenshot gegen Mockup geprüft; wartet auf manuelle Nutzer-Abnahme |
+| S-UI2 | Hauptfenster fertigstellen (Mockup 1a Teil 2) | 🟡 | Baum (Kategorien + Schritt-Zähler), Schrittliste (alternierend + Monospace), Kopfzeile, Statuszeile im neuen Look — implementiert, gebaut, per Screenshot geprüft; wartet auf manuelle Abnahme |
+| S-UI3 | Aufnahme-Leiste + Countdown-Overlay (Mockup 1c, 1d) | ⬜ | Neue schwebende Fenster ersetzen Status-Label-Countdown |
+| S-UI4 | Schritt-Editor (Mockup 1h) | ⬜ | `ActionEditDialog` im neuen Look, Verhalten unverändert |
+| S-UI5 | Einstellungen (Mockup 1f) | ⬜ | `SettingsDialog` als `JDialog` mit Seiten-Navigation |
+| S-UI6 | Kompakt-Modus + Tray (Mockup 1g) | ⬜ | Kompakt-Leiste im neuen Look (beide Themes); Tray-Grenze dokumentiert |
+| S-UI7 | Zeitplan-Übersicht (Mockup 1e) | ⬜ | `ScheduleOverviewDialog` über alle Makros, `active`/`lastRunAt` runden |
+| S-UI8 | Feinschliff UI-Redesign | ⬜ | Abstände/Typografie/Dunkel-Theme über alle Screens konsistent |
+
+Plan-Details: `~/.claude/plans/cryptic-juggling-lampson.md` sowie `docs/plan.md` §26.
 
 ---
 

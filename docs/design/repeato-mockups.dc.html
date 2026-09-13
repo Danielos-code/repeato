@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics><meta name="design_doc_mode" content="canvas"><style>
+body{margin:0;background:#f0efec;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:#2a66d9}a:hover{color:#1c4ba3}
+.dv-turn{padding:44px 48px 36px;border-bottom:1px solid rgba(0,0,0,.08)}
+.dv-thd{display:flex;align-items:baseline;gap:10px;margin:0 0 22px}
+.dv-tid{font:600 10px ui-monospace,Menlo,monospace;padding:3px 7px;background:#16181c;color:#fff;border-radius:4px;text-decoration:none}
+.dv-tname{font:600 13px/1.2 "Helvetica Neue",Helvetica,Arial,sans-serif;color:#16181c}
+.dv-opts{display:flex;flex-wrap:wrap;gap:34px;align-items:flex-start}
+.dv-opt{flex:none;display:flex;flex-direction:column;gap:10px;scroll-margin-top:16px}
+.dv-oid{font:600 10.5px ui-monospace,Menlo,monospace;padding:3px 7px;background:rgba(0,0,0,.08);color:#16181c;border-radius:5px;text-decoration:none}
+.dv-olabel{display:flex;align-items:baseline;gap:8px;font:400 11.5px/1.3 "Helvetica Neue",Helvetica,Arial,sans-serif;color:rgba(0,0,0,.55)}
+.dv-opt:target .dv-oid{background:#2a66d9;color:#fff}
+.dv-next{margin:26px 0 0;font:12px/1.6 "Helvetica Neue",Helvetica,Arial,sans-serif;color:rgba(0,0,0,.5)}
+</style></helmet>
+
+<section class="dv-turn" id="t1">
+<div class="dv-thd"><a class="dv-tid" href="#t1">1</a><span class="dv-tname">Repeato — Desktop-Mockups (Makro aufnehmen, abspielen, verwalten, planen)</span></div>
+<div class="dv-opts">
+
+<div class="dv-opt" id="1a">
+<div class="dv-olabel"><a class="dv-oid" href="#1a">1a</a>Hauptfenster — Makroverwaltung + Wiedergabe-Optionen</div>
+<div style="width:1180px;background:#fff;border:1px solid rgba(0,0,0,.10);border-radius:12px;overflow:hidden;box-shadow:0 14px 36px rgba(16,18,22,.10)">
+  <div style="height:42px;display:flex;align-items:center;gap:12px;padding:0 14px;background:#fbfbfa;border-bottom:1px solid rgba(0,0,0,.08)">
+    <div style="display:flex;gap:7px"><div style="width:11px;height:11px;border-radius:50%;background:#dcdcdb"></div><div style="width:11px;height:11px;border-radius:50%;background:#dcdcdb"></div><div style="width:11px;height:11px;border-radius:50%;background:#dcdcdb"></div></div>
+    <div style="font-size:12.5px;font-weight:600;color:#16181c;letter-spacing:.01em">Repeato</div>
+    <div style="flex:1"></div>
+    <div style="display:flex;gap:6px">
+      <div style="height:24px;padding:0 10px;display:flex;align-items:center;border:1px solid rgba(0,0,0,.10);border-radius:6px;font-size:11px;color:#6b7076">Kompakt-Modus</div>
+      <div style="height:24px;padding:0 10px;display:flex;align-items:center;border:1px solid rgba(0,0,0,.10);border-radius:6px;font-size:11px;color:#6b7076">Theme: Hell</div>
+      <div style="height:24px;padding:0 10px;display:flex;align-items:center;border:1px solid rgba(0,0,0,.10);border-radius:6px;font-size:11px;color:#6b7076">Einstellungen</div>
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:268px minmax(0,1fr)">
+    <div style="border-right:1px solid rgba(0,0,0,.08);background:#fcfcfb;padding:14px 12px;display:flex;flex-direction:column;gap:12px;min-height:600px">
+      <div style="height:30px;border:1px solid rgba(0,0,0,.12);border-radius:7px;background:#fff;display:flex;align-items:center;padding:0 10px;gap:8px">
+        <div style="width:10px;height:10px;border:1.5px solid #9a9ea3;border-radius:50%"></div>
+        <span style="font-size:12px;color:#9a9ea3">Makro suchen</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:2px">
+        <div style="display:flex;align-items:center;gap:8px;padding:7px 8px;font-size:11.5px;font-weight:600;color:#6b7076;letter-spacing:.04em;text-transform:uppercase">Buchhaltung</div>
+        <div style="display:flex;align-items:center;gap:10px;padding:8px 10px 8px 22px;border-radius:7px;background:#eef3fd;box-shadow:inset 2px 0 0 #2a66d9">
+          <span style="font-size:13px;color:#16181c;font-weight:600">Rechnungen exportieren</span>
+          <span style="flex:1"></span><span style="font:11px ui-monospace,Menlo,monospace;color:#8b9099">12</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;padding:8px 10px 8px 22px;border-radius:7px">
+          <span style="font-size:13px;color:#31353b">Belege umbenennen</span>
+          <span style="flex:1"></span><span style="font:11px ui-monospace,Menlo,monospace;color:#8b9099">7</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;padding:8px 10px 8px 22px;border-radius:7px">
+          <span style="font-size:13px;color:#31353b">DATEV-Import</span>
+          <span style="flex:1"></span><span style="font:11px ui-monospace,Menlo,monospace;color:#8b9099">23</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;padding:7px 8px;margin-top:8px;font-size:11.5px;font-weight:600;color:#6b7076;letter-spacing:.04em;text-transform:uppercase">Büro</div>
+        <div style="display:flex;align-items:center;gap:10px;padding:8px 10px 8px 22px;border-radius:7px">
+          <span style="font-size:13px;color:#31353b">Wochenreport verschicken</span>
+          <span style="flex:1"></span><span style="font:11px ui-monospace,Menlo,monospace;color:#8b9099">9</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;padding:8px 10px 8px 22px;border-radius:7px">
+          <span style="font-size:13px;color:#31353b">Zeiterfassung ausfüllen</span>
+          <span style="flex:1"></span><span style="font:11px ui-monospace,Menlo,monospace;color:#8b9099">15</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;padding:7px 8px;margin-top:8px;font-size:11.5px;font-weight:600;color:#6b7076;letter-spacing:.04em;text-transform:uppercase">Tests</div>
+        <div style="display:flex;align-items:center;gap:10px;padding:8px 10px 8px 22px;border-radius:7px">
+          <span style="font-size:13px;color:#31353b">Smoke-Test Portal</span>
+          <span style="flex:1"></span><span style="font:11px ui-monospace,Menlo,monospace;color:#8b9099">31</span>
+        </div>
+      </div>
+      <div style="flex:1"></div>
+      <div style="display:flex;gap:8px">
+        <div style="flex:1;height:30px;border:1px solid rgba(0,0,0,.12);border-radius:7px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;color:#31353b">Neue Kategorie</div>
+        <div style="width:34px;height:30px;border:1px solid rgba(0,0,0,.12);border-radius:7px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;color:#31353b">+</div>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;min-width:0">
+      <div style="padding:20px 24px 16px;border-bottom:1px solid rgba(0,0,0,.07);display:flex;align-items:flex-start;gap:16px">
+        <div style="display:flex;flex-direction:column;gap:6px;min-width:0">
+          <div style="display:flex;align-items:baseline;gap:10px">
+            <div style="font-size:21px;font-weight:600;color:#16181c;letter-spacing:-.01em">Rechnungen exportieren</div>
+            <div style="font-size:11.5px;color:#9a9ea3">umbenennen</div>
+          </div>
+          <div style="font:11.5px/1.4 ui-monospace,Menlo,monospace;color:#8b9099">12 Schritte · Dauer 4,2 s · zuletzt heute 09:14 · Koordinaten: fensterrelativ</div>
+        </div>
+        <div style="flex:1"></div>
+        <div style="display:flex;gap:8px">
+          <div style="height:34px;padding:0 14px;display:flex;align-items:center;gap:9px;border:1px solid rgba(0,0,0,.12);border-radius:8px;font-size:13px;color:#31353b">
+            <div style="width:9px;height:9px;border-radius:50%;background:#d2503c"></div>Aufnehmen
+          </div>
+          <div style="height:34px;padding:0 16px;display:flex;align-items:center;gap:10px;background:#2a66d9;border-radius:8px;font-size:13px;font-weight:600;color:#fff">
+            <div style="width:0;height:0;border-left:8px solid #fff;border-top:5px solid transparent;border-bottom:5px solid transparent"></div>Abspielen
+          </div>
+        </div>
+      </div>
+
+      <div style="padding:14px 24px;display:flex;align-items:center;gap:26px;background:#fcfcfb;border-bottom:1px solid rgba(0,0,0,.07);flex-wrap:wrap">
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <span style="font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:#8b9099">Geschwindigkeit</span>
+          <div style="display:flex;border:1px solid rgba(0,0,0,.12);border-radius:7px;overflow:hidden;background:#fff">
+            <div style="padding:6px 11px;font-size:12px;color:#6b7076">0,5×</div>
+            <div style="padding:6px 11px;font-size:12px;font-weight:600;color:#16181c;background:#ecedee;border-left:1px solid rgba(0,0,0,.10);border-right:1px solid rgba(0,0,0,.10)">1×</div>
+            <div style="padding:6px 11px;font-size:12px;color:#6b7076">2×</div>
+            <div style="padding:6px 11px;font-size:12px;color:#6b7076;border-left:1px solid rgba(0,0,0,.10)">4×</div>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <span style="font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:#8b9099">Wiederholungen</span>
+          <div style="display:flex;align-items:center;gap:8px">
+            <div style="width:66px;height:29px;border:1px solid rgba(0,0,0,.12);border-radius:7px;background:#fff;display:flex;align-items:center;padding:0 10px;font:12.5px ui-monospace,Menlo,monospace;color:#16181c">5</div>
+            <div style="display:flex;align-items:center;gap:7px">
+              <div style="width:30px;height:18px;border-radius:9px;background:#dfe0e2;padding:2px;box-sizing:border-box"><div style="width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25)"></div></div>
+              <span style="font-size:12px;color:#6b7076">endlos</span>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <span style="font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:#8b9099">Countdown</span>
+          <div style="height:29px;border:1px solid rgba(0,0,0,.12);border-radius:7px;background:#fff;display:flex;align-items:center;padding:0 12px;font-size:12.5px;color:#16181c">3 Sekunden</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <span style="font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:#8b9099">Dry-Run</span>
+          <div style="display:flex;align-items:center;gap:8px;height:29px">
+            <div style="width:30px;height:18px;border-radius:9px;background:#2a66d9;padding:2px;box-sizing:border-box;display:flex;justify-content:flex-end"><div style="width:14px;height:14px;border-radius:50%;background:#fff"></div></div>
+            <span style="font-size:12px;color:#31353b">nur simulieren</span>
+          </div>
+        </div>
+        <div style="flex:1"></div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <span style="font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:#8b9099">Zeitplan</span>
+          <div style="height:29px;border:1px solid rgba(0,0,0,.12);border-radius:7px;background:#fff;display:flex;align-items:center;padding:0 12px;font-size:12.5px;color:#31353b">täglich 07:30</div>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:44px 150px minmax(0,1fr) 118px 96px;padding:10px 24px;font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:#8b9099;border-bottom:1px solid rgba(0,0,0,.07)">
+        <div>#</div><div>Aktion</div><div>Ziel</div><div>Verzögerung</div><div></div>
+      </div>
+      <div style="display:flex;flex-direction:column">
+        <div style="display:grid;grid-template-columns:44px 150px minmax(0,1fr) 118px 96px;align-items:center;padding:11px 24px;border-bottom:1px solid rgba(0,0,0,.05);font-size:13px;color:#31353b">
+          <div style="font:11.5px ui-monospace,Menlo,monospace;color:#9a9ea3">01</div><div>Fenster fokussieren</div><div style="color:#16181c">„Warenwirtschaft — Belege“</div><div style="font:12px ui-monospace,Menlo,monospace;color:#6b7076">0,30 s</div><div style="font-size:12px;color:#9a9ea3">bearbeiten</div>
+        </div>
+        <div style="display:grid;grid-template-columns:44px 150px minmax(0,1fr) 118px 96px;align-items:center;padding:11px 24px;border-bottom:1px solid rgba(0,0,0,.05);font-size:13px;color:#31353b;background:#fcfcfb">
+          <div style="font:11.5px ui-monospace,Menlo,monospace;color:#9a9ea3">02</div><div>Mausklick links</div><div style="font:12.5px ui-monospace,Menlo,monospace;color:#16181c">x 1240 · y 680</div><div style="font:12px ui-monospace,Menlo,monospace;color:#6b7076">0,20 s</div><div style="font-size:12px;color:#9a9ea3">bearbeiten</div>
+        </div>
+        <div style="display:grid;grid-template-columns:44px 150px minmax(0,1fr) 118px 96px;align-items:center;padding:11px 24px;border-bottom:1px solid rgba(0,0,0,.05);font-size:13px;color:#31353b">
+          <div style="font:11.5px ui-monospace,Menlo,monospace;color:#9a9ea3">03</div><div>Tastenkombination</div><div style="font:12.5px ui-monospace,Menlo,monospace;color:#16181c">Strg + E</div><div style="font:12px ui-monospace,Menlo,monospace;color:#6b7076">0,15 s</div><div style="font-size:12px;color:#9a9ea3">bearbeiten</div>
+        </div>
+        <div style="display:grid;grid-template-columns:44px 150px minmax(0,1fr) 118px 96px;align-items:center;padding:11px 24px;border-bottom:1px solid rgba(0,0,0,.05);font-size:13px;color:#31353b;background:#fcfcfb">
+          <div style="font:11.5px ui-monospace,Menlo,monospace;color:#9a9ea3">04</div><div>Text tippen</div><div style="color:#16181c">„Export_September“</div><div style="font:12px ui-monospace,Menlo,monospace;color:#6b7076">0,40 s</div><div style="font-size:12px;color:#9a9ea3">bearbeiten</div>
+        </div>
+        <div style="display:grid;grid-template-columns:44px 150px minmax(0,1fr) 118px 96px;align-items:center;padding:11px 24px;border-bottom:1px solid rgba(0,0,0,.05);font-size:13px;color:#31353b">
+          <div style="font:11.5px ui-monospace,Menlo,monospace;color:#9a9ea3">05</div><div>Warten</div><div style="color:#6b7076">bis Dialog erscheint</div><div style="font:12px ui-monospace,Menlo,monospace;color:#6b7076">1,50 s</div><div style="font-size:12px;color:#9a9ea3">bearbeiten</div>
+        </div>
+        <div style="display:grid;grid-template-columns:44px 150px minmax(0,1fr) 118px 96px;align-items:center;padding:11px 24px;border-bottom:1px solid rgba(0,0,0,.05);font-size:13px;color:#31353b;background:#fcfcfb">
+          <div style="font:11.5px ui-monospace,Menlo,monospace;color:#9a9ea3">06</div><div>Mausklick links</div><div style="font:12.5px ui-monospace,Menlo,monospace;color:#16181c">x 880 · y 512</div><div style="font:12px ui-monospace,Menlo,monospace;color:#6b7076">0,20 s</div><div style="font-size:12px;color:#9a9ea3">bearbeiten</div>
+        </div>
+        <div style="display:grid;grid-template-columns:44px 150px minmax(0,1fr) 118px 96px;align-items:center;padding:11px 24px;font-size:13px;color:#9a9ea3">
+          <div style="font:11.5px ui-monospace,Menlo,monospace">07</div><div>Scrollen</div><div>−3 Rasterstufen</div><div style="font:12px ui-monospace,Menlo,monospace">0,10 s</div><div></div>
+        </div>
+      </div>
+      <div style="flex:1"></div>
+      <div style="height:34px;display:flex;align-items:center;gap:18px;padding:0 24px;border-top:1px solid rgba(0,0,0,.07);background:#fbfbfa;font:11.5px ui-monospace,Menlo,monospace;color:#8b9099">
+        <span style="color:#31353b">Bereit</span>
+        <span>Aufnahme Strg+Alt+R</span><span>Abspielen Strg+Alt+P</span><span>Not-Aus Esc</span>
+        <span style="flex:1"></span><span>im Tray aktiv</span>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="dv-opt" id="1b">
+<div class="dv-olabel"><a class="dv-oid" href="#1b">1b</a>Wiedergabe läuft — Fortschritt, Pause, Not-Aus</div>
+<div style="width:560px;background:#fff;border:1px solid rgba(0,0,0,.10);border-radius:12px;overflow:hidden;box-shadow:0 14px 36px rgba(16,18,22,.10)">
+  <div style="height:42px;display:flex;align-items:center;gap:12px;padding:0 14px;background:#fbfbfa;border-bottom:1px solid rgba(0,0,0,.08)">
+    <div style="display:flex;gap:7px"><div style="width:11px;height:11px;border-radius:50%;background:#dcdcdb"></div><div style="width:11px;height:11px;border-radius:50%;background:#dcdcdb"></div><div style="width:11px;height:11px;border-radius:50%;background:#dcdcdb"></div></div>
+    <div style="font-size:12.5px;font-weight:600;color:#16181c">Wiedergabe</div>
+  </div>
+  <div style="padding:22px 24px 20px;display:flex;flex-direction:column;gap:18px">
+    <div style="display:flex;align-items:center;gap:12px">
+      <div style="font-size:17px;font-weight:600;color:#16181c">Rechnungen exportieren</div>
+      <div style="padding:3px 8px;border-radius:5px;background:#eef3fd;font:10.5px ui-monospace,Menlo,monospace;color:#2a66d9">DRY-RUN</div>
+      <div style="flex:1"></div>
+      <div style="font:12px ui-monospace,Menlo,monospace;color:#8b9099">Durchlauf 2 / 5</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:9px">
+      <div style="height:5px;border-radius:3px;background:#ecedee;overflow:hidden"><div style="width:42%;height:100%;background:#2a66d9"></div></div>
+      <div style="display:flex;justify-content:space-between;font:11.5px ui-monospace,Menlo,monospace;color:#8b9099"><span>Schritt 05 / 12 · Warten</span><span>1,8 s verbleibend</span></div>
+    </div>
+    <div style="border:1px solid rgba(0,0,0,.09);border-radius:9px;overflow:hidden">
+      <div style="display:flex;align-items:center;gap:12px;padding:10px 14px;font-size:12.5px;color:#9a9ea3;border-bottom:1px solid rgba(0,0,0,.05)"><span style="font:11.5px ui-monospace,Menlo,monospace">04</span>Text tippen „Export_September“</div>
+      <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;font-size:13px;color:#16181c;background:#eef3fd;box-shadow:inset 2px 0 0 #2a66d9"><span style="font:11.5px ui-monospace,Menlo,monospace;color:#2a66d9">05</span>Warten bis Dialog erscheint</div>
+      <div style="display:flex;align-items:center;gap:12px;padding:10px 14px;font-size:12.5px;color:#6b7076;border-top:1px solid rgba(0,0,0,.05)"><span style="font:11.5px ui-monospace,Menlo,monospace;color:#9a9ea3">06</span>Mausklick links x 880 · y 512</div>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="height:34px;padding:0 16px;display:flex;align-items:center;gap:9px;border:1px solid rgba(0,0,0,.12);border-radius:8px;font-size:13px;color:#31353b">
+        <div style="display:flex;gap:3px"><div style="width:3px;height:11px;background:#31353b"></div><div style="width:3px;height:11px;background:#31353b"></div></div>Pause
+      </div>
+      <div style="height:34px;padding:0 16px;display:flex;align-items:center;gap:9px;border:1px solid rgba(210,80,60,.35);border-radius:8px;font-size:13px;font-weight:600;color:#b2422f;background:#fdf2f0">
+        <div style="width:10px;height:10px;background:#b2422f"></div>Not-Aus
+      </div>
+      <div style="flex:1"></div>
+      <div style="font:11.5px ui-monospace,Menlo,monospace;color:#8b9099">Esc bricht sofort ab</div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="dv-opt" id="1c">
+<div class="dv-olabel"><a class="dv-oid" href="#1c">1c</a>Aufnahme-Leiste (schwebend, über allen Fenstern)</div>
+<div style="width:560px;display:flex;flex-direction:column;gap:16px">
+  <div style="background:#16181c;border-radius:11px;padding:14px 18px;display:flex;align-items:center;gap:16px;box-shadow:0 14px 36px rgba(16,18,22,.28)">
+    <div style="width:11px;height:11px;border-radius:50%;background:#e2604a"></div>
+    <div style="display:flex;flex-direction:column;gap:3px">
+      <div style="font-size:13.5px;font-weight:600;color:#fff">Aufnahme läuft</div>
+      <div style="font:11.5px ui-monospace,Menlo,monospace;color:rgba(255,255,255,.55)">00:14 · 9 Schritte erfasst</div>
+    </div>
+    <div style="flex:1"></div>
+    <div style="height:30px;padding:0 12px;display:flex;align-items:center;border-radius:7px;background:rgba(255,255,255,.12);font-size:12.5px;color:#fff">Pause</div>
+    <div style="height:30px;padding:0 12px;display:flex;align-items:center;border-radius:7px;background:#fff;font-size:12.5px;font-weight:600;color:#16181c">Stoppen</div>
+    <div style="font:11px ui-monospace,Menlo,monospace;color:rgba(255,255,255,.45)">Strg+Alt+R</div>
+  </div>
+  <div style="background:#fff;border:1px solid rgba(0,0,0,.10);border-radius:11px;padding:18px 20px;display:flex;flex-direction:column;gap:14px;box-shadow:0 10px 26px rgba(16,18,22,.07)">
+    <div style="font-size:15px;font-weight:600;color:#16181c">Aufnahme verwerfen?</div>
+    <div style="font-size:13px;line-height:1.5;color:#6b7076">Die 9 erfassten Schritte werden nicht gespeichert. Mit „Stoppen“ kannst du sie stattdessen als neues Makro ablegen.</div>
+    <div style="display:flex;gap:9px;justify-content:flex-end">
+      <div style="height:32px;padding:0 14px;display:flex;align-items:center;border:1px solid rgba(0,0,0,.12);border-radius:8px;font-size:13px;color:#31353b">Weiter aufnehmen</div>
+      <div style="height:32px;padding:0 14px;display:flex;align-items:center;border-radius:8px;background:#16181c;font-size:13px;font-weight:600;color:#fff">Verwerfen</div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="dv-opt" id="1d">
+<div class="dv-olabel"><a class="dv-oid" href="#1d">1d</a>Countdown vor Start · Vorwarnfenster geplanter Lauf</div>
+<div style="width:560px;display:flex;gap:20px;align-items:flex-start">
+  <div style="width:250px;background:#16181c;border-radius:12px;padding:26px 22px;display:flex;flex-direction:column;align-items:center;gap:14px;box-shadow:0 14px 36px rgba(16,18,22,.28)">
+    <div style="font:11px ui-monospace,Menlo,monospace;letter-spacing:.08em;color:rgba(255,255,255,.5)">START IN</div>
+    <div style="font-size:72px;font-weight:300;color:#fff;line-height:1;letter-spacing:-.03em">3</div>
+    <div style="font-size:13px;color:rgba(255,255,255,.7);text-align:center">Rechnungen exportieren<br><span style="font:11.5px ui-monospace,Menlo,monospace;color:rgba(255,255,255,.45)">1× Geschwindigkeit · 5 Durchläufe</span></div>
+    <div style="height:30px;padding:0 14px;display:flex;align-items:center;border-radius:7px;background:rgba(255,255,255,.12);font-size:12.5px;color:#fff;margin-top:4px">Abbrechen (Esc)</div>
+  </div>
+  <div style="width:290px;background:#fff;border:1px solid rgba(0,0,0,.10);border-radius:12px;overflow:hidden;box-shadow:0 10px 26px rgba(16,18,22,.08)">
+    <div style="padding:16px 18px 14px;display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;align-items:center;gap:9px">
+        <div style="width:8px;height:8px;border-radius:50%;background:#2a66d9"></div>
+        <div style="font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#8b9099">Geplanter Lauf</div>
+      </div>
+      <div style="font-size:15.5px;font-weight:600;color:#16181c">Wochenreport verschicken</div>
+      <div style="font-size:12.5px;line-height:1.5;color:#6b7076">startet automatisch in <span style="font-family:ui-monospace,Menlo,monospace;color:#16181c">00:42</span> — Zeitplan: täglich 07:30.</div>
+      <div style="height:4px;border-radius:2px;background:#ecedee;overflow:hidden;margin-top:2px"><div style="width:68%;height:100%;background:#2a66d9"></div></div>
+    </div>
+    <div style="display:flex;border-top:1px solid rgba(0,0,0,.08)">
+      <div style="flex:1;padding:11px;text-align:center;font-size:12.5px;color:#31353b;border-right:1px solid rgba(0,0,0,.08)">Abbrechen</div>
+      <div style="flex:1;padding:11px;text-align:center;font-size:12.5px;font-weight:600;color:#2a66d9">Jetzt starten</div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="dv-opt" id="1e">
+<div class="dv-olabel"><a class="dv-oid" href="#1e">1e</a>Zeitplan — planen, Autostart, nächste Läufe</div>
+<div style="width:820px;background:#fff;border:1px solid rgba(0,0,0,.10);border-radius:12px;overflow:hidden;box-shadow:0 14px 36px rgba(16,18,22,.10)">
+  <div style="height:42px;display:flex;align-items:center;gap:12px;padding:0 14px;background:#fbfbfa;border-bottom:1px solid rgba(0,0,0,.08)">
+    <div style="display:flex;gap:7px"><div style="width:11px;height:11px;border-radius:50%;background:#dcdcdb"></div><div style="width:11px;height:11px;border-radius:50%;background:#dcdcdb"></div><div style="width:11px;height:11px;border-radius:50%;background:#dcdcdb"></div></div>
+    <div style="font-size:12.5px;font-weight:600;color:#16181c">Zeitplan</div>
+  </div>
+  <div style="padding:20px 24px;display:flex;align-items:center;gap:14px;border-bottom:1px solid rgba(0,0,0,.07)">
+    <div style="font-size:19px;font-weight:600;color:#16181c;letter-spacing:-.01em">3 geplante Makros</div>
+    <div style="flex:1"></div>
+    <div style="display:flex;align-items:center;gap:9px;padding:0 12px;height:32px;border:1px solid rgba(0,0,0,.12);border-radius:8px">
+      <div style="width:30px;height:18px;border-radius:9px;background:#2a66d9;padding:2px;box-sizing:border-box;display:flex;justify-content:flex-end"><div style="width:14px;height:14px;border-radius:50%;background:#fff"></div></div>
+      <span style="font-size:12.5px;color:#31353b">Mit Windows starten</span>
+    </div>
+    <div style="height:32px;padding:0 14px;display:flex;align-items:center;border-radius:8px;background:#2a66d9;font-size:13px;font-weight:600;color:#fff">Makro planen</div>
+  </div>
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) 150px 168px 130px 80px;padding:10px 24px;font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:#8b9099;border-bottom:1px solid rgba(0,0,0,.07)">
+    <div>Makro</div><div>Wiederholung</div><div>Nächster Lauf</div><div>Letzter Lauf</div><div>Aktiv</div>
+  </div>
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) 150px 168px 130px 80px;align-items:center;padding:14px 24px;border-bottom:1px solid rgba(0,0,0,.05);font-size:13px;color:#31353b">
+    <div style="font-weight:600;color:#16181c">Wochenreport verschicken</div><div>täglich</div><div style="font:12px ui-monospace,Menlo,monospace">heute 07:30</div><div style="font:12px ui-monospace,Menlo,monospace;color:#6b7076">gestern 07:30 ✓</div>
+    <div><div style="width:30px;height:18px;border-radius:9px;background:#2a66d9;padding:2px;box-sizing:border-box;display:flex;justify-content:flex-end"><div style="width:14px;height:14px;border-radius:50%;background:#fff"></div></div></div>
+  </div>
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) 150px 168px 130px 80px;align-items:center;padding:14px 24px;border-bottom:1px solid rgba(0,0,0,.05);font-size:13px;color:#31353b;background:#fcfcfb">
+    <div style="font-weight:600;color:#16181c">Rechnungen exportieren</div><div>wöchentlich · Mo</div><div style="font:12px ui-monospace,Menlo,monospace">Mo 16.09., 06:00</div><div style="font:12px ui-monospace,Menlo,monospace;color:#6b7076">Mo 09.09. ✓</div>
+    <div><div style="width:30px;height:18px;border-radius:9px;background:#2a66d9;padding:2px;box-sizing:border-box;display:flex;justify-content:flex-end"><div style="width:14px;height:14px;border-radius:50%;background:#fff"></div></div></div>
+  </div>
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) 150px 168px 130px 80px;align-items:center;padding:14px 24px;border-bottom:1px solid rgba(0,0,0,.05);font-size:13px;color:#9a9ea3">
+    <div style="font-weight:600">Smoke-Test Portal</div><div>einmalig</div><div style="font:12px ui-monospace,Menlo,monospace">20.09., 22:00</div><div style="font:12px ui-monospace,Menlo,monospace">—</div>
+    <div><div style="width:30px;height:18px;border-radius:9px;background:#dfe0e2;padding:2px;box-sizing:border-box"><div style="width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2)"></div></div></div>
+  </div>
+  <div style="padding:18px 24px 22px;background:#fcfcfb;border-top:1px solid rgba(0,0,0,.07);display:flex;flex-direction:column;gap:14px">
+    <div style="font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#8b9099">Neuer Zeitplan</div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap">
+      <div style="width:250px;height:32px;border:1px solid rgba(0,0,0,.12);border-radius:7px;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 11px;font-size:12.5px;color:#16181c">Belege umbenennen<span style="color:#9a9ea3">⌄</span></div>
+      <div style="display:flex;border:1px solid rgba(0,0,0,.12);border-radius:7px;overflow:hidden;background:#fff">
+        <div style="padding:7px 13px;font-size:12.5px;color:#6b7076">einmalig</div>
+        <div style="padding:7px 13px;font-size:12.5px;font-weight:600;color:#16181c;background:#ecedee;border-left:1px solid rgba(0,0,0,.10);border-right:1px solid rgba(0,0,0,.10)">täglich</div>
+        <div style="padding:7px 13px;font-size:12.5px;color:#6b7076">wöchentlich</div>
+      </div>
+      <div style="width:110px;height:32px;border:1px solid rgba(0,0,0,.12);border-radius:7px;background:#fff;display:flex;align-items:center;padding:0 11px;font:12.5px ui-monospace,Menlo,monospace;color:#16181c">18:00</div>
+      <div style="height:32px;padding:0 14px;display:flex;align-items:center;border:1px solid rgba(0,0,0,.12);border-radius:8px;background:#fff;font-size:13px;color:#31353b">Hinzufügen</div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="dv-opt" id="1f">
+<div class="dv-olabel"><a class="dv-oid" href="#1f">1f</a>Einstellungen — Speicherort, Hotkeys, Koordinatenmodus, Theme</div>
+<div style="width:600px;background:#fff;border:1px solid rgba(0,0,0,.10);border-radius:12px;overflow:hidden;box-shadow:0 14px 36px rgba(16,18,22,.10)">
+  <div style="height:42px;display:flex;align-items:center;gap:12px;padding:0 14px;background:#fbfbfa;border-bottom:1px solid rgba(0,0,0,.08)">
+    <div style="display:flex;gap:7px"><div style="width:11px;height:11px;border-radius:50%;background:#dcdcdb"></div><div style="width:11px;height:11px;border-radius:50%;background:#dcdcdb"></div><div style="width:11px;height:11px;border-radius:50%;background:#dcdcdb"></div></div>
+    <div style="font-size:12.5px;font-weight:600;color:#16181c">Einstellungen</div>
+  </div>
+  <div style="display:grid;grid-template-columns:150px minmax(0,1fr)">
+    <div style="border-right:1px solid rgba(0,0,0,.08);background:#fcfcfb;padding:14px 10px;display:flex;flex-direction:column;gap:2px">
+      <div style="padding:8px 10px;border-radius:7px;background:#eef3fd;font-size:13px;font-weight:600;color:#2a66d9">Allgemein</div>
+      <div style="padding:8px 10px;font-size:13px;color:#31353b">Hotkeys</div>
+      <div style="padding:8px 10px;font-size:13px;color:#31353b">Wiedergabe</div>
+      <div style="padding:8px 10px;font-size:13px;color:#31353b">Darstellung</div>
+      <div style="padding:8px 10px;font-size:13px;color:#31353b">Erweitert</div>
+    </div>
+    <div style="padding:20px 22px;display:flex;flex-direction:column;gap:20px">
+      <div style="display:flex;flex-direction:column;gap:7px">
+        <div style="font-size:12.5px;font-weight:600;color:#16181c">Speicherort der Makros</div>
+        <div style="height:32px;border:1px solid rgba(0,0,0,.12);border-radius:7px;display:flex;align-items:center;justify-content:space-between;padding:0 6px 0 11px">
+          <span style="font:12px ui-monospace,Menlo,monospace;color:#31353b">C:\Users\anna\Repeato\Makros</span>
+          <span style="height:24px;padding:0 10px;display:flex;align-items:center;border-radius:5px;background:#f2f2f1;font-size:12px;color:#31353b">Ändern</span>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div style="font-size:12.5px;font-weight:600;color:#16181c">Globale Hotkeys</div>
+        <div style="display:flex;flex-direction:column;gap:7px">
+          <div style="display:flex;align-items:center;gap:12px"><span style="flex:1;font-size:13px;color:#31353b">Aufnahme starten / stoppen</span><span style="padding:4px 9px;border:1px solid rgba(0,0,0,.14);border-radius:5px;font:11.5px ui-monospace,Menlo,monospace;color:#16181c">Strg + Alt + R</span></div>
+          <div style="display:flex;align-items:center;gap:12px"><span style="flex:1;font-size:13px;color:#31353b">Makro abspielen</span><span style="padding:4px 9px;border:1px solid rgba(0,0,0,.14);border-radius:5px;font:11.5px ui-monospace,Menlo,monospace;color:#16181c">Strg + Alt + P</span></div>
+          <div style="display:flex;align-items:center;gap:12px"><span style="flex:1;font-size:13px;color:#31353b">Not-Aus / Pause</span><span style="padding:4px 9px;border:1px solid rgba(0,0,0,.14);border-radius:5px;font:11.5px ui-monospace,Menlo,monospace;color:#16181c">Esc</span></div>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:9px">
+        <div style="font-size:12.5px;font-weight:600;color:#16181c">Koordinatenmodus</div>
+        <div style="display:flex;gap:10px">
+          <div style="flex:1;border:1px solid #2a66d9;background:#eef3fd;border-radius:8px;padding:11px 12px;display:flex;flex-direction:column;gap:4px">
+            <span style="font-size:12.5px;font-weight:600;color:#16181c">Fensterrelativ</span>
+            <span style="font-size:11.5px;line-height:1.4;color:#6b7076">robust bei verschobenen Fenstern</span>
+          </div>
+          <div style="flex:1;border:1px solid rgba(0,0,0,.12);border-radius:8px;padding:11px 12px;display:flex;flex-direction:column;gap:4px">
+            <span style="font-size:12.5px;font-weight:600;color:#31353b">Absolut (Bildschirm)</span>
+            <span style="font-size:11.5px;line-height:1.4;color:#6b7076">exakte Pixelpositionen</span>
+          </div>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:11px">
+        <div style="font-size:12.5px;font-weight:600;color:#16181c">Darstellung</div>
+        <div style="display:flex;align-items:center;gap:12px"><span style="flex:1;font-size:13px;color:#31353b">Theme</span>
+          <div style="display:flex;border:1px solid rgba(0,0,0,.12);border-radius:7px;overflow:hidden">
+            <div style="padding:5px 11px;font-size:12px;font-weight:600;background:#ecedee;color:#16181c">Hell</div>
+            <div style="padding:5px 11px;font-size:12px;color:#6b7076;border-left:1px solid rgba(0,0,0,.10)">Dunkel</div>
+            <div style="padding:5px 11px;font-size:12px;color:#6b7076;border-left:1px solid rgba(0,0,0,.10)">System</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px"><span style="flex:1;font-size:13px;color:#31353b">Kompakt-Modus beim Start</span>
+          <div style="width:30px;height:18px;border-radius:9px;background:#dfe0e2;padding:2px;box-sizing:border-box"><div style="width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2)"></div></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px"><span style="flex:1;font-size:13px;color:#31353b">Beim Schließen im Tray behalten</span>
+          <div style="width:30px;height:18px;border-radius:9px;background:#2a66d9;padding:2px;box-sizing:border-box;display:flex;justify-content:flex-end"><div style="width:14px;height:14px;border-radius:50%;background:#fff"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="dv-opt" id="1g">
+<div class="dv-olabel"><a class="dv-oid" href="#1g">1g</a>Kompakt-Modus (dunkel) · Tray-Menü</div>
+<div style="width:600px;display:flex;gap:22px;align-items:flex-start">
+  <div style="width:320px;background:#16181c;border-radius:11px;overflow:hidden;box-shadow:0 14px 36px rgba(16,18,22,.26)">
+    <div style="height:34px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;border-bottom:1px solid rgba(255,255,255,.09)">
+      <span style="font-size:11.5px;font-weight:600;color:#fff">Repeato — Kompakt</span>
+      <span style="font:12px ui-monospace,Menlo,monospace;color:rgba(255,255,255,.4)">⤢</span>
+    </div>
+    <div style="padding:14px 14px 16px;display:flex;flex-direction:column;gap:12px">
+      <div style="height:30px;border:1px solid rgba(255,255,255,.14);border-radius:7px;display:flex;align-items:center;justify-content:space-between;padding:0 11px;font-size:12.5px;color:#fff">Rechnungen exportieren<span style="color:rgba(255,255,255,.4)">⌄</span></div>
+      <div style="display:flex;gap:9px">
+        <div style="flex:1;height:36px;border-radius:8px;background:#2a66d9;display:flex;align-items:center;justify-content:center;gap:9px;font-size:13px;font-weight:600;color:#fff">
+          <div style="width:0;height:0;border-left:8px solid #fff;border-top:5px solid transparent;border-bottom:5px solid transparent"></div>Abspielen
+        </div>
+        <div style="width:44px;height:36px;border:1px solid rgba(255,255,255,.16);border-radius:8px;display:flex;align-items:center;justify-content:center"><div style="width:11px;height:11px;border-radius:50%;background:#e2604a"></div></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;font:11px ui-monospace,Menlo,monospace;color:rgba(255,255,255,.45)"><span>1× · 5 Durchläufe</span><span>nächster Lauf 07:30</span></div>
+    </div>
+  </div>
+  <div style="width:236px;background:#fff;border:1px solid rgba(0,0,0,.10);border-radius:9px;padding:6px;box-shadow:0 12px 30px rgba(16,18,22,.14);display:flex;flex-direction:column;gap:1px">
+    <div style="padding:7px 10px;font:10.5px ui-monospace,Menlo,monospace;letter-spacing:.05em;color:#9a9ea3">REPEATO · BEREIT</div>
+    <div style="padding:8px 10px;border-radius:6px;background:#f4f4f3;font-size:13px;color:#16181c;display:flex;justify-content:space-between">Zuletzt abspielen<span style="font:11px ui-monospace,Menlo,monospace;color:#8b9099">Strg+Alt+P</span></div>
+    <div style="padding:8px 10px;font-size:13px;color:#31353b;display:flex;justify-content:space-between">Aufnahme starten<span style="font:11px ui-monospace,Menlo,monospace;color:#8b9099">Strg+Alt+R</span></div>
+    <div style="height:1px;background:rgba(0,0,0,.08);margin:5px 0"></div>
+    <div style="padding:8px 10px;font-size:13px;color:#31353b">Fenster öffnen</div>
+    <div style="padding:8px 10px;font-size:13px;color:#31353b">Zeitplan pausieren</div>
+    <div style="padding:8px 10px;font-size:13px;color:#31353b">Einstellungen</div>
+    <div style="height:1px;background:rgba(0,0,0,.08);margin:5px 0"></div>
+    <div style="padding:8px 10px;font-size:13px;color:#31353b">Beenden</div>
+  </div>
+</div>
+</div>
+
+<div class="dv-opt" id="1h">
+<div class="dv-olabel"><a class="dv-oid" href="#1h">1h</a>Schritt-Editor (Detailpanel)</div>
+<div style="width:380px;background:#fff;border:1px solid rgba(0,0,0,.10);border-radius:12px;overflow:hidden;box-shadow:0 14px 36px rgba(16,18,22,.10)">
+  <div style="padding:16px 18px;border-bottom:1px solid rgba(0,0,0,.07);display:flex;align-items:center;gap:10px">
+    <span style="font:11.5px ui-monospace,Menlo,monospace;color:#9a9ea3">SCHRITT 02</span>
+    <span style="font-size:14.5px;font-weight:600;color:#16181c">Mausklick links</span>
+  </div>
+  <div style="padding:18px;display:flex;flex-direction:column;gap:16px">
+    <div style="display:flex;flex-direction:column;gap:7px">
+      <span style="font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:#8b9099">Aktionstyp</span>
+      <div style="height:32px;border:1px solid rgba(0,0,0,.12);border-radius:7px;display:flex;align-items:center;justify-content:space-between;padding:0 11px;font-size:13px;color:#16181c">Mausklick links<span style="color:#9a9ea3">⌄</span></div>
+    </div>
+    <div style="display:flex;gap:10px">
+      <div style="flex:1;display:flex;flex-direction:column;gap:7px">
+        <span style="font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:#8b9099">X</span>
+        <div style="height:32px;border:1px solid rgba(0,0,0,.12);border-radius:7px;display:flex;align-items:center;padding:0 11px;font:12.5px ui-monospace,Menlo,monospace;color:#16181c">1240</div>
+      </div>
+      <div style="flex:1;display:flex;flex-direction:column;gap:7px">
+        <span style="font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:#8b9099">Y</span>
+        <div style="height:32px;border:1px solid rgba(0,0,0,.12);border-radius:7px;display:flex;align-items:center;padding:0 11px;font:12.5px ui-monospace,Menlo,monospace;color:#16181c">680</div>
+      </div>
+      <div style="flex:1;display:flex;flex-direction:column;gap:7px">
+        <span style="font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:#8b9099">Pause</span>
+        <div style="height:32px;border:1px solid rgba(0,0,0,.12);border-radius:7px;display:flex;align-items:center;padding:0 11px;font:12.5px ui-monospace,Menlo,monospace;color:#16181c">0,20 s</div>
+      </div>
+    </div>
+    <div style="border:1px dashed rgba(0,0,0,.16);border-radius:8px;background:repeating-linear-gradient(135deg,#fafaf9 0 7px,#f2f2f0 7px 14px);height:112px;display:flex;align-items:center;justify-content:center">
+      <span style="font:11px ui-monospace,Menlo,monospace;color:#8b9099">screenshot des klickziels</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="height:32px;padding:0 13px;display:flex;align-items:center;border:1px solid rgba(0,0,0,.12);border-radius:8px;font-size:12.5px;color:#31353b">Position neu wählen</div>
+      <div style="flex:1"></div>
+      <div style="height:32px;padding:0 14px;display:flex;align-items:center;border-radius:8px;background:#2a66d9;font-size:13px;font-weight:600;color:#fff">Speichern</div>
+    </div>
+    <div style="display:flex;gap:14px;font-size:12.5px;color:#8b9099;border-top:1px solid rgba(0,0,0,.07);padding-top:12px">
+      <span>Duplizieren</span><span>Nach oben</span><span>Nach unten</span><span style="color:#b2422f">Löschen</span>
+    </div>
+  </div>
+</div>
+</div>
+
+</div>
+<p class="dv-next">Weiter: „<a class="dv-oid" href="#1a">1a</a> als dunkles Theme zeigen“ · „<a class="dv-oid" href="#1a">1a</a> mit Icon-Sidebar statt Textbaum“ · „Onboarding + erste Aufnahme als Flow“</p>
+</section>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{}"></script>
+</body>
+</html>
