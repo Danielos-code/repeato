@@ -3,6 +3,7 @@
 A desktop macro recorder and player for Windows (and Linux/X11) — record mouse and keyboard
 input once, replay it as many times as you like.
 
+![Tests](https://github.com/Danielos-code/repeato/actions/workflows/test.yml/badge.svg)
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 ![Java](https://img.shields.io/badge/java-21-orange.svg)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20(X11)-lightgrey.svg)

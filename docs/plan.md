@@ -1129,7 +1129,7 @@ bereits manuell testet (`CLAUDE.md`, Abschnitt „Entwicklungsumgebung“). Eine
 | **Code-Signing** | Kein Zertifikat vorhanden. Windows SmartScreen zeigt beim ersten Start eine Warnung — hinnehmbar für den Eigenbedarf, kein Vertriebsprodukt. |
 | **Auto-Update-Mechanismus** | `jpackage` liefert keinen mit; ein eigener wäre deutlich mehr Aufwand als der Nutzen für ein Einzelplatz-Tool rechtfertigt. |
 | **Linux-/macOS-Pakete** | Siehe oben — bleibt unter „Nahe dran“ in §21, nicht Teil dieses Abschnitts. |
-| **CI-Automatisierung des Windows-Builds** | Kein CI-System im Projekt vorgesehen; der Nutzer baut manuell auf der Windows-Maschine, analog zur bestehenden manuellen Abnahme. |
+| **CI-Automatisierung des Windows-Builds (CD)** | Automatischer Installer-Build/-Release bei jedem Tag bräuchte einen `windows-latest`-Runner samt WiX-Setup — Aufwand steht für ein Projekt mit seltenen Releases (privat/Familie) nicht im Verhältnis zum Nutzen. Der Nutzer baut den Installer weiterhin manuell, analog zur bestehenden manuellen Abnahme. Reines CI für die Testsuite (ohne Installer-Build) ist seit 2026-09-13 eingerichtet, siehe §25. |
 
 ### Nachzuziehende Änderungen bei Umsetzung
 
@@ -1146,3 +1146,25 @@ bereits manuell testet (`CLAUDE.md`, Abschnitt „Entwicklungsumgebung“). Eine
 
 **Umgesetzt am 2026-09-12** (S11) — die Abweichungen von der ursprünglichen Planung stehen
 oben in diesem Abschnitt statt im Code versteckt (Workflow in `CLAUDE.md`).
+
+---
+
+## 25. Continuous Integration für die Testsuite (umgesetzt, 2026-09-13)
+
+Nachtrag vom 13.09.2026 — Nutzerwunsch: Regressionen automatisch auffangen, ohne dass `mvn
+test` von Hand angestoßen werden muss, plus ein ehrlicher „Tests bestehen"-Badge für die
+README (Recruiter-Publikum, siehe README-Erstellung).
+
+**Bewusst kleiner Schnitt gegenüber vollem CI/CD:** Nur die bereits automatisiert testbare
+Kern-Logik läuft in CI — GitHub-Actions-Runner haben keinen Bildschirm, `Robot` und
+JNativeHook liefen dort ohnehin nie (dieselbe Einschränkung wie auf der Wayland-Maschine,
+`CLAUDE.md` „Entwicklungsumgebung"). Die manuelle Abnahmeliste in `PROGRESS.md` bleibt davon
+unberührt — CI ersetzt sie nicht, sondern deckt exakt den Teil ab, der schon jetzt ohne
+Bildschirm läuft.
+
+- `.github/workflows/test.yml`: bei jedem Push/PR auf `master` `mvn -B test` auf
+  `ubuntu-latest` mit Temurin 21 (`actions/setup-java@v4`, Maven-Dependency-Cache eingebaut).
+- Kein Installer-Build, kein Release-Automatismus — das bleibt bewusst Handarbeit
+  (Begründung siehe §24, „Bewusst nicht enthalten").
+- README trägt seither den Live-Badge
+  `https://github.com/Danielos-code/repeato/actions/workflows/test.yml/badge.svg`.

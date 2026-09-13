@@ -19,6 +19,7 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 | **Zuletzt abgeschlossen** | S9 · Einstellungen, Logging, Abnahme (vom Nutzer manuell abgenommen, 2026-09-08) |
 | **Nächster Schritt** | S11 manuell abnehmen (Abnahmeliste Punkt 32, idealerweise auf einem Rechner ohne Java); S10 manuell abnehmen (Punkte 29–31); Mehrmonitor-Fix (unten) manuell auf Windows nachtesten |
 | **Blockiert durch** | nichts |
+| **CI** | `.github/workflows/test.yml` führt seit 2026-09-13 `mvn test` bei jedem Push/PR aus (`docs/plan.md` §25) — deckt nur die automatisiert testbare Kern-Logik ab, ersetzt nicht die manuelle Abnahme unten |
 
 **Gesamt:** 10 von 10 MVP-Slices abgeschlossen, S10 als Nachtrag-Slice implementiert und
 wartet auf manuelle Abnahme. S11 (Windows-Installer, Nachtrag-Slice nach `docs/plan.md` §24)
