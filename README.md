@@ -1,0 +1,126 @@
+# Repeato
+
+A desktop macro recorder and player for Windows (and Linux/X11) — record mouse and keyboard
+input once, replay it as many times as you like.
+
+![License](https://img.shields.io/badge/license-MIT-blue.svg)
+![Java](https://img.shields.io/badge/java-21-orange.svg)
+![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20(X11)-lightgrey.svg)
+
+## Features
+
+- **Record & replay** mouse movement, clicks (incl. double-click and drag), scrolling, and
+  keyboard input (single keys, held keys, key combinations, and raw text) — captured with
+  global input hooks, so the window doesn't need focus.
+- **Playback control** — adjustable speed (0.25x–5x), fixed or infinite repeat count, pause
+  between runs, global pause/resume and emergency-stop hotkeys, dry-run mode, and a start
+  countdown.
+- **Emergency-stop with cleanup** — held keys and mouse buttons are always released on stop,
+  on error, and via a shutdown hook, so a macro can never leave `Ctrl` or a mouse button stuck
+  system-wide.
+- **Step editor** — inspect, edit, reorder, or delete individual recorded steps before saving.
+- **Click screenshots** — an optional thumbnail captured right before each click, so you can
+  see what a step actually clicked on.
+- **Scheduling** — run a macro once, daily, or weekly, with a warning window before it fires
+  and safe handling of missed runs.
+- **Autostart** — register Repeato to start with Windows or Linux, optionally minimized to
+  the system tray.
+- **Human-editable storage** — every macro is a plain JSON file under `~/.repeato/macros/`,
+  organized into folders as categories. No database, no index file — the filesystem is the
+  single source of truth, and files can be hand-edited.
+
+## Installation
+
+### Windows
+
+Download the latest installer (`Repeato-<version>.exe`) from the
+[Releases page](https://github.com/Danielos-code/repeato/releases), double-click, and follow
+the installer. It bundles its own Java runtime, so no separate Java installation is required.
+
+> Windows SmartScreen may warn about the installer because it isn't code-signed. Click
+> "More info" → "Run anyway" to proceed.
+
+### From source
+
+Requires JDK 21+ and Maven.
+
+```bash
+mvn package
+java -jar target/repeato-*.jar
+```
+
+To build a Windows installer yourself (on Windows, with the
+[WiX Toolset v3](https://wixtoolset.org/) installed):
+
+```powershell
+mvn -DskipTests package
+jpackage --type exe --input target --main-jar repeato-0.1.0-SNAPSHOT.jar `
+  --main-class org.repeato.Main --name Repeato --app-version 0.1.0 `
+  --vendor "Repeato" --description "Macro recorder and player" `
+  --dest target\installer --win-shortcut --win-menu --win-menu-group "Repeato" `
+  --win-dir-chooser --win-per-user-install --license-file LICENSE
+```
+
+`jpackage` always builds for the OS it runs on, so the Windows installer must be built on
+Windows.
+
+## Architecture
+
+The core has no dependency on Swing, JNativeHook, or `java.awt.Robot` — those live entirely
+behind two small interfaces, `InputSource` (recording) and `InputSink` (playback), each with
+exactly one platform-specific implementation. This keeps the recorder, compactor, store,
+player, and scheduler testable with plain JUnit, with no display or OS input hooks required —
+`mvn test` runs headless in CI-style environments.
+
+A few decisions that keep the core correct and testable:
+
+- **Action types are an open registry, not a fixed enum.** Jackson resolves new action types
+  polymorphically via a `type` field, so the JSON format stays backward-compatible as new
+  action types are added.
+- **Adapters translate, they don't decide.** Every decision (what counts as a click, when to
+  suppress an echoed event, when to release a stuck modifier) lives in the core; adapters
+  (Swing UI, JNativeHook, Robot) only translate between the core and the OS.
+- **Time is injectable.** The player and scheduler run against a pluggable clock, so tests
+  don't have to wait out real macro delays or scheduled times.
+- **Self-echo suppression.** The recording hook also sees the events the player itself sends
+  during a run — those are filtered out so a macro can't trigger its own emergency-stop or
+  record itself.
+
+## Tech stack
+
+| | |
+|---|---|
+| Language | Java 21 |
+| Build | Maven |
+| UI | Swing + [FlatLaf](https://www.formdev.com/flatlaf/) |
+| Global input hooks | [JNativeHook](https://github.com/kwhat/jnativehook) |
+| Native monitor geometry (Windows) | [JNA](https://github.com/java-native-access/jna) |
+| Serialization | Jackson (`jackson-databind`, `jackson-datatype-jsr310`) |
+| Logging | SLF4J + Logback |
+| Testing | JUnit 5, JaCoCo (branch coverage) |
+| Packaging | Maven Shade (fat JAR), `jpackage` + WiX (Windows installer) |
+
+## Development
+
+```bash
+mvn test                                   # all tests
+mvn test -Dtest=CompactorTest              # a single test class
+mvn package                                # build the executable fat JAR
+```
+
+Development follows TDD with branch-coverage tracking (`target/site/jacoco/index.html` after
+`mvn test`). Code that talks to real OS input, a real screen, or a real filesystem clock is
+covered by fake/logging implementations wherever practical; the handful of adapters that
+genuinely need a live graphical session or real hardware (global hooks, `Robot`) are verified
+manually — see `docs/PROGRESS.md` for the manual acceptance checklist.
+
+## Data storage
+
+Macros live as JSON files under `~/.repeato/macros/`. Subfolders are categories. The file
+name is the macro's identity — there's no separate `name` field and no index to keep in
+sync — so macros can be renamed, moved, or edited directly in a text editor without breaking
+anything.
+
+## License
+
+[MIT](LICENSE)

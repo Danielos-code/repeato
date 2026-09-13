@@ -15,16 +15,17 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 
 | | |
 |---|---|
-| **Aktiver Slice** | S10 · Menü, Ansichtsmodus, Speicherort — implementiert, manuelle Abnahme steht aus |
+| **Aktiver Slice** | S11 · Native Windows-Paketierung (jpackage) — Installer gebaut, GitHub Release `v0.1.0` veröffentlicht, manuelle Abnahme steht aus |
 | **Zuletzt abgeschlossen** | S9 · Einstellungen, Logging, Abnahme (vom Nutzer manuell abgenommen, 2026-09-08) |
-| **Nächster Schritt** | S10 manuell abnehmen (Abnahmeliste Punkte 29–31); Mehrmonitor-Fix (unten) manuell auf Windows nachtesten |
+| **Nächster Schritt** | S11 manuell abnehmen (Abnahmeliste Punkt 32, idealerweise auf einem Rechner ohne Java); S10 manuell abnehmen (Punkte 29–31); Mehrmonitor-Fix (unten) manuell auf Windows nachtesten |
 | **Blockiert durch** | nichts |
 
 **Gesamt:** 10 von 10 MVP-Slices abgeschlossen, S10 als Nachtrag-Slice implementiert und
-wartet auf manuelle Abnahme. Mehrmonitor-Bug („Wiedergabe auf dem zweiten Monitor trifft“,
-`docs/plan.md` §6) implementiert (2026-09-10, native Monitor-Geometrie über JNA statt
-AWT-Hochrechnung) und unit-getestet — **manuelle Abnahme mit den echten zwei Monitoren
-steht noch aus**, blockiert aber keinen Slice.
+wartet auf manuelle Abnahme. S11 (Windows-Installer, Nachtrag-Slice nach `docs/plan.md` §24)
+ebenfalls implementiert und wartet auf manuelle Abnahme. Mehrmonitor-Bug („Wiedergabe auf dem
+zweiten Monitor trifft“, `docs/plan.md` §6) implementiert (2026-09-10, native
+Monitor-Geometrie über JNA statt AWT-Hochrechnung) und unit-getestet — **manuelle Abnahme mit
+den echten zwei Monitoren steht noch aus**, blockiert aber keinen Slice.
 
 ---
 
@@ -47,6 +48,7 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 | S8 | Zeitplan & Autostart | ✅ | Makro startet zur geplanten Zeit mit Vorwarnung |
 | S9 | Einstellungen, Logging, Abnahme | ✅ | Manuelle Abnahmeliste vollständig durch |
 | S10 | Menü, Ansichtsmodus, Speicherort | 🟡 | Menüreihenfolge, Kompakt-Modus, Speicherort-Dialog manuell abgenommen |
+| S11 | Native Windows-Paketierung (jpackage) | 🟡 | Installer installiert und startet Repeato ohne separat installiertes Java |
 
 ---
 
@@ -427,6 +429,36 @@ bisherigen Swing-Slices **nur manuell verifizierbar** (`docs/plan.md` §18).
 
 ---
 
+## S11 · Native Windows-Paketierung (jpackage) 🟡
+
+Nachtrag-Slice vom 2026-09-12, nach `docs/plan.md` §24. Nutzerwunsch: Repeato als einzelne
+Datei weitergeben können (konkreter Anlass: an die Mutter des Nutzers), ohne Projektordner
+oder separat installiertes Java.
+
+- [x] Fat-JAR (`mvn -DskipTests package`) als Grundlage — unverändert, `maven-shade-plugin`
+  bestand schon seit S9.
+- [x] WiX Toolset v3.14 auf der Windows-Maschine installiert (`winget install --id
+  WiXToolset.WiXToolset`).
+- [x] Windows-Installer per direktem `jpackage --type exe`-Aufruf gebaut (Abweichung von der
+  in §24 ursprünglich geplanten `jpackage-maven-plugin`/`dist-windows`-Profil-Lösung, siehe
+  „Abweichungen von der Spezifikation“ unten und §24 in `plan.md`) — Ergebnis:
+  `target/installer/Repeato-0.1.0.exe`, ~86 MB, gebündelte Java-Runtime, Startmenü-/
+  Desktop-Verknüpfung, Deinstallation über „Apps“.
+- [x] GitHub CLI (`gh`) auf der Windows-Maschine installiert und per Device-Flow
+  authentifiziert (`Danielos-code`).
+- [x] Tag `v0.1.0` gepusht, GitHub Release `v0.1.0` mit der Installer-exe als Anhang angelegt:
+  https://github.com/Danielos-code/repeato/releases/tag/v0.1.0. `target/` bleibt über
+  `.gitignore` von Commits ausgeschlossen — Build-Artefakte werden nur als Release-Anhang
+  verteilt, nicht committet.
+- [ ] Manuelle Abnahme (Punkt 32) — insbesondere auf einem Rechner **ohne** installiertes
+  Java, da der Build-/Testrechner selbst ein systemweites JDK hat und ein Lauf dort die
+  Eigenständigkeit der gebündelten Runtime nicht beweist.
+
+**Keine neuen automatisierten Tests** — reiner Build-/Packaging-Schritt außerhalb des Kerns,
+wie alle bisherigen Paketierungs-Slices nur manuell verifizierbar (`docs/plan.md` §18).
+
+---
+
 ## Manuelle Abnahme
 
 Vom **Nutzer** auf Windows oder in einer Linux-Xorg-Sitzung durchzuführen.
@@ -465,6 +497,7 @@ Auf der Entwicklungsmaschine (Wayland) nicht prüfbar. Quelle: `docs/plan.md` §
 | 29 | Menüleiste zeigt die Reihenfolge Einstellungen, Zeitplan, Ansicht | S10 | ⬜ |
 | 30 | „Ansicht → Kompakter Modus" reduziert das Fenster auf Aufnahme/Stopp/Wiedergabe, stellt beim Zurückschalten das vorherige Layout wieder her, Zustand bleibt nach Neustart erhalten | S10 | ⬜ |
 | 31 | „Einstellungen → Durchsuchen…" öffnet einen Verzeichnisauswahldialog und übernimmt den gewählten Pfad korrekt ins Textfeld; Speicherortwechsel wirkt wie zuvor erst nach Neustart | S10 | ⬜ |
+| 32 | `Repeato-0.1.0.exe` installiert und startet Repeato auf einem Windows-Rechner ohne separat installiertes Java (Installations-Assistent, Startmenü-/Desktop-Verknüpfung, Deinstallation über „Apps") | S11 | ⬜ |
 
 Hinweis zu #9/#10: Die dortige Abnahme fand vermutlich bei 100 % Skalierung statt — der
 DPI-Bug (#23) trat erst bei 150 % zutage. Kein Widerspruch, aber #23/#24 sind die genauere
@@ -493,6 +526,8 @@ Nachtrag-Status eintragen. Leer heißt: keine Abweichung.
 | Datum | Abweichung | Grund | In `plan.md` nachgezogen |
 |---|---|---|---|
 | 2026-09-06 | `ScreenInfo`/`recordedScreens`/`currentScreens` beschreiben jetzt physische statt logische Pixel; `RobotInputSink` rechnet vor `Robot.mouseMove` in Javas logischen Raum um (`backend.robot.DisplayScaling`) | DPI-Bug: `JNativeHook` meldet physische, `Robot`/`GraphicsDevice` logische Pixel — bei Skalierung ≠ 100 % driftete jeder Klick | ✅ §6 |
+| 2026-09-12 | Windows-Installer wird per direktem `jpackage`-CLI-Aufruf gebaut statt über ein `dist-windows`-Maven-Profil mit `jpackage-maven-plugin` | Für einen einzelnen manuell angestoßenen Build bringt das Plugin keinen Gewinn gegenüber dem direkten Aufruf; Architektur-Invariante bleibt gewahrt, da `mvn test`/`mvn package` weiterhin ohne WiX durchlaufen | ✅ §24 |
+| 2026-09-12 | `--type exe` ist entgegen der ursprünglichen Annahme in §24 **nicht** Inno-Setup-basiert, sondern nutzt ebenfalls WiX (Burn-Bootstrapper um die MSI) | Erst beim Bauen festgestellt (WiX v3.14 war für `--type exe` erforderlich, `candle.exe`/`light.exe`) | ✅ §24 |
 
 ---
 
@@ -500,8 +535,9 @@ Nachtrag-Status eintragen. Leer heißt: keine Abweichung.
 
 Keine Aufgaben, nur die Richtung. Vollständig mit Begründung in `docs/plan.md` §21.
 
-**Nahe dran:** native Pakete via `jpackage` · CLI-Modus · Tags · Lauf-Historie in der UI ·
-Zwischenablage als eigener Aktionstyp · Hotkeys pro Makro · Undo/Redo im Editor
+**Nahe dran:** native Pakete für Linux (`.deb`/AppImage) via `jpackage` — Windows-Installer
+ist seit S11 umgesetzt · CLI-Modus · Tags · Lauf-Historie in der UI · Zwischenablage als
+eigener Aktionstyp · Hotkeys pro Makro · Undo/Redo im Editor
 
 **Mittelfristig:** Makro-Verkettung (`RUN_MACRO`) · `WINDOW_RELATIVE`-Koordinaten ·
 weitere Trigger (Datei-Watcher) · natives Linux-Backend über `/dev/input` + `/dev/uinput`

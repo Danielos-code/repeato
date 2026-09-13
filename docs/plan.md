@@ -913,7 +913,7 @@ Vom Nutzer auf Windows bzw. in einer Linux-Xorg-Sitzung durchzuführen:
 | **Tags** | Bräuchten Index oder Volldatei-Scan. Ordner reichen für einige Dutzend Makros. |
 | **Undo/Redo, Drag-and-drop im Editor** | Umfangsdisziplin. |
 | **Dateisystem-Watcher** | Änderungszeitpunkt-Prüfung beim Speichern reicht für einen seltenen Fall. |
-| **Native Pakete (`jpackage`)** | Erst wenn v1 stabil ist. |
+| **Native Pakete (`jpackage`)** | Für Windows umgesetzt, siehe §24. Linux-/macOS-Pakete bleiben unter „Nahe dran" in §21. |
 | **Wayland-Unterstützung** | Siehe Abschnitt 2. |
 | **Sichern/Wiederherstellen der Zwischenablage als Garantie** | Wird versucht, aber nicht zugesichert. |
 
@@ -942,8 +942,8 @@ Grob nach Nähe zum MVP sortiert. Keine Zusagen, nur die Richtung.
 
 ### Nahe dran
 
-- **Native Pakete via `jpackage`** — `.exe`/`.msi` und `.deb`/AppImage mit gebündelter
-  Java-Runtime, damit beim Nutzer kein Java installiert sein muss.
+- **Native Pakete für Linux (`.deb`/AppImage)** via `jpackage` — der Windows-Installer ist
+  umgesetzt, siehe §24; Linux/macOS bleibt hier offen.
 - **CLI-Modus** — `--play <pfad> --repeat N --speed X --dry-run`, `--list`. Macht das
   Werkzeug skriptfähig (Windows-Aufgabenplaner, cron). *Nicht headless-fähig:* `Robot`
   braucht eine grafische Sitzung.
@@ -1038,13 +1038,15 @@ der geringe Zusatznutzen nicht rechtfertigt.
 
 ---
 
-## 24. Native Windows-Paketierung mit `jpackage` (geplant, noch nicht umgesetzt)
+## 24. Native Windows-Paketierung mit `jpackage` (umgesetzt, S11, 2026-09-12)
 
 Nachtrag vom 09.09.2026 — Nutzerwunsch: Repeato ohne Umweg über IDE/`java -jar` starten
 können. Das ist eine bewusste Abweichung von §19/§21: dort stand „Native Pakete (`jpackage`)
-— erst wenn v1 stabil ist“. Mit MVP + S10 durch die manuelle Abnahme gilt dieser Zeitpunkt
-jetzt als erreicht; §19 und §21 werden entsprechend nachgezogen (siehe unten), sobald dieser
-Abschnitt umgesetzt ist.
+— erst wenn v1 stabil ist“. Mit MVP + S10 durch die manuelle Abnahme galt dieser Zeitpunkt
+als erreicht; §19 und §21 sind entsprechend nachgezogen.
+
+**Umgesetzt am 2026-09-12** (S11, siehe `docs/PROGRESS.md`) — mit zwei Abweichungen von der
+ursprünglichen Planung unten in diesem Abschnitt, statt im Code versteckt.
 
 ### Ziel
 
@@ -1074,28 +1076,51 @@ bereits manuell testet (`CLAUDE.md`, Abschnitt „Entwicklungsumgebung“). Eine
 ### Voraussetzungen auf der Windows-Maschine
 
 - Temurin JDK 21 (vorhanden) — `jpackage` ist darin enthalten, keine separate Installation.
-- **WiX Toolset v3** — wird von `jpackage` für den `--type msi`-Installer vorausgesetzt und
-  muss einmalig auf der Windows-Maschine installiert werden. Ohne WiX bleibt nur
-  `--type exe` (Innosetup-basiert, ebenfalls von `jpackage` unterstützt, kein zusätzliches
-  Tool) oder `--type app-image` (kein Installer, nur ein startbarer Ordner).
+- **WiX Toolset v3** — wird von `jpackage` sowohl für `--type msi` als auch für
+  `--type exe` vorausgesetzt (Korrektur gegenüber der ursprünglichen Annahme unten: `exe` ist
+  **nicht** Inno-Setup-basiert, sondern ein WiX-Burn-Bootstrapper, der die MSI kapselt —
+  dieselbe Toolchain, kein separates Werkzeug). Ohne WiX bleibt nur `--type app-image` (kein
+  Installer, nur ein startbarer Ordner). Auf der Windows-Maschine bereits vorhanden
+  (WiX Toolset v3.14, via `winget install --id WiXToolset.WiXToolset`), `candle.exe`/
+  `light.exe` liegen unter `C:\Program Files (x86)\WiX Toolset v3.14\bin` und müssen der
+  `PATH`-Variable der jeweiligen Shell hinzugefügt werden, bevor `jpackage` läuft.
 
 ### Umsetzung
 
 - Das bestehende Fat-JAR (`maven-shade-plugin`, `mvn package`) bleibt unverändert bestehen —
   es ist weiterhin der Weg für Entwickler und für Linux/Xorg.
-- Neues Maven-Profil (Arbeitstitel `dist-windows`) mit dem
-  `org.panteleyev:jpackage-maven-plugin`, **nicht** an die Standard-`package`-Phase
-  gebunden. Grund: `mvn package`/`mvn test` müssen auf der Linux-Entwicklungsmaschine ohne
-  WiX weiterhin durchlaufen (Architektur-Invariante „der Kern bleibt testbar“, sinngemäß auf
-  den Build übertragen). Der Nutzer stößt die Paketierung auf Windows gezielt an, z. B.
-  `mvn -Pdist-windows jpackage:jpackage`.
-- Plugin-Konfiguration zeigt auf das bereits gebaute Fat-JAR (`input`/`main-jar`,
-  `main-class org.repeato.Main`), Ausgabeverzeichnis z. B. `target/dist`.
-- **App-Icon fehlt noch:** Das Tray-Icon wird zur Laufzeit gezeichnet
-  (`TrayIconController.iconImage`), es existiert keine statische `.ico`-Datei. `jpackage`
-  braucht für `--icon` eine `.ico` für Windows. Entweder eine einfache `.ico` ergänzen
-  (z. B. aus dem Tray-Kreis exportiert) oder bewusst auf das `jpackage`-Standardicon
-  verzichten — offene Frage, siehe §20.
+- **Abweichung von der Planung:** Statt eines `dist-windows`-Maven-Profils mit
+  `org.panteleyev:jpackage-maven-plugin` wird `jpackage` direkt über die Kommandozeile
+  aufgerufen, mit `--input target --main-jar repeato-0.1.0-SNAPSHOT.jar` gegen das bereits
+  gebaute Fat-JAR. Grund: Für einen einzelnen manuell angestoßenen Build auf der
+  Windows-Maschine bringt das zusätzliche Plugin keinen Gewinn gegenüber einem direkten
+  Aufruf; die Architektur-Invariante bleibt trotzdem gewahrt, weil `mvn test`/`mvn package`
+  auf der Linux-Entwicklungsmaschine unverändert ohne WiX durchlaufen — nur der zusätzliche,
+  separate `jpackage`-Aufruf braucht WiX, nicht der normale Build. Genauer Befehl:
+
+  ```powershell
+  mvn -DskipTests package
+  $env:PATH = "C:\Program Files (x86)\WiX Toolset v3.14\bin;$env:PATH"
+  jpackage --type exe --input target --main-jar repeato-0.1.0-SNAPSHOT.jar `
+    --main-class org.repeato.Main --name Repeato --app-version 0.1.0 `
+    --vendor "Repeato" --description "Makro-Recorder und -Player" `
+    --dest target\installer --win-shortcut --win-menu --win-menu-group "Repeato" `
+    --win-dir-chooser --win-per-user-install --license-file LICENSE
+  ```
+
+- Ausgabe: `target/installer/Repeato-<version>.exe` (~86 MB, gebündelte Java-Runtime
+  eingeschlossen).
+- **App-Icon:** bewusst auf das `jpackage`-Standardicon verzichtet (offene Frage aus §20
+  damit in diese Richtung entschieden) — das Tray-Icon wird weiterhin zur Laufzeit gezeichnet
+  (`TrayIconController.iconImage`), eine statische `.ico` existiert nicht und wäre nur für den
+  Installer/Startmenü-Eintrag relevant. Kann bei Bedarf später ergänzt werden
+  (`--icon <pfad>.ico`).
+- **Vertrieb:** Fertige Installer werden nicht ins Git-Repo committet (`target/` ist über
+  `.gitignore` ausgeschlossen — Build-Artefakte gehören nicht in die Commit-Historie). Statt
+  dessen als Anhang an ein GitHub Release: `gh release create v<version>
+  target/installer/Repeato-<version>.exe`. Release `v0.1.0` ist so angelegt
+  (https://github.com/Danielos-code/repeato/releases/tag/v0.1.0); das Repo ist privat, der
+  Link ist also nur für eingeladene Collaborators sichtbar.
 
 ### Bewusst nicht enthalten
 
@@ -1108,13 +1133,16 @@ bereits manuell testet (`CLAUDE.md`, Abschnitt „Entwicklungsumgebung“). Eine
 
 ### Nachzuziehende Änderungen bei Umsetzung
 
-- §19, Tabelle „Bewusst nicht im MVP“: Zeile „Native Pakete (`jpackage`)“ entfernen bzw. auf
-  diesen Abschnitt verweisen, statt zwei widersprüchliche Aussagen im Dokument stehen zu
-  lassen.
-- §21, „Nahe dran“: Eintrag „Native Pakete via `jpackage`“ entfernen, sobald umgesetzt.
-- `docs/PROGRESS.md`: neuer Slice (Arbeitstitel S11) nach demselben Muster wie S10.
-- Neue Abnahmeliste-Position: Installer installiert und startet Repeato auf einem
-  Windows-Rechner ohne separat installiertes JDK/JRE.
+- [x] §19, Tabelle „Bewusst nicht im MVP“: Zeile „Native Pakete (`jpackage`)“ verweist jetzt
+  hierher.
+- [x] §21, „Nahe dran“: Eintrag auf Linux-/macOS-Pakete eingegrenzt.
+- [x] `docs/PROGRESS.md`: Slice S11 angelegt.
+- [ ] Abnahmeliste-Position #32: Installer installiert und startet Repeato auf einem
+  Windows-Rechner ohne separat installiertes JDK/JRE — **noch nicht rigoros geprüft**: der
+  Build- und Testrechner hat selbst ein Temurin/OpenJDK 24 systemweit installiert, ein Lauf
+  dort belegt also nicht zuverlässig, dass die im Installer gebündelte Runtime wirklich
+  eigenständig reicht. Verifikation entweder auf einem Rechner ganz ohne Java (z. B. dem der
+  Mutter, für die der Installer gedacht ist) oder mit temporär aus `PATH` entferntem Java.
 
-**Noch nicht umgesetzt** — dieser Abschnitt ist reine Planung, wartet auf Freigabe (Workflow
-in `CLAUDE.md`).
+**Umgesetzt am 2026-09-12** (S11) — die Abweichungen von der ursprünglichen Planung stehen
+oben in diesem Abschnitt statt im Code versteckt (Workflow in `CLAUDE.md`).
