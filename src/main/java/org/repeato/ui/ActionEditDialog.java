@@ -1,72 +1,248 @@
 package org.repeato.ui;
 
 import org.repeato.model.action.Action;
+import org.repeato.model.action.ClickAction;
+import org.repeato.model.action.DragAction;
 import org.repeato.model.action.PointerAction;
 import org.repeato.model.action.TypeTextAction;
+import org.repeato.ui.theme.RepeatoTheme;
 
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.Icon;
+import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.JDialog;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
 import javax.swing.JTextArea;
+import javax.swing.JTextField;
+import javax.swing.KeyStroke;
 import javax.swing.SpinnerNumberModel;
+import javax.swing.SwingConstants;
+import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Component;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
-import java.awt.Insets;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.Frame;
+import java.awt.GridLayout;
+import java.awt.event.KeyEvent;
 
 /**
- * Bearbeiten-Dialog für einen einzelnen Schritt (`docs/plan.md` §14) — reines Swing, kein
- * Kern-Code (Architekturregel 1), deshalb nur manuell abnehmbar.
+ * Bearbeiten-Dialog für einen einzelnen Schritt (`docs/plan.md` §14), optisch an Mockup 1h
+ * angeglichen (`docs/plan.md` §26, Slice S-UI4) — reines Swing, kein Kern-Code
+ * (Architekturregel 1), deshalb nur manuell abnehmbar. Bleibt bewusst ein {@link JDialog}
+ * mit nativem Rahmen statt eines eingebetteten Seitenpanels (Nutzer-Entscheidung, §26).
  *
  * <p>Editierbar ist immer {@code delay}; je nach Aktionstyp kommen {@code text}
  * ({@link TypeTextAction}) oder {@code x}/{@code y} ({@link PointerAction}, also CLICK,
  * MOUSE_DOWN, MOUSE_UP) dazu. DRAG und MOVE haben statt einfacher Koordinaten einen
  * verdichteten Pfad (`path[]`) aus der Pfadvereinfachung — den nur über UI-Endpunkte zu
  * ändern würde einen inkonsistenten Pfad erzeugen, deshalb bleibt dort nur das Delay-Feld
- * editierbar; der Pfad ist bei Bedarf von Hand im JSON änderbar.
+ * editierbar; der Pfad ist bei Bedarf von Hand im JSON änderbar. Der Aktionstyp selbst ist
+ * nicht umschaltbar — das wäre eine neue Funktion, §26 ist ausdrücklich „nur Optik".
  *
- * <p>Die übergebene {@link Action} wird bei OK in-place mutiert, bei Abbruch unverändert
- * gelassen — der Aufrufer braucht deshalb keine Rückgabe außer dem Bestätigt-Flag.
+ * <p>Mockup 1h zeigt zusätzlich „Position neu wählen" — das würde eine Bildschirm-Aufnahme
+ * für eine neue Koordinate voraussetzen (neue Funktionalität, nicht in `docs/plan.md` §26
+ * S-UI4 aufgeführt) und ist deshalb bewusst weggelassen; die Koordinaten bleiben über die
+ * X/Y-Felder von Hand änderbar.
  */
-final class ActionEditDialog {
+final class ActionEditDialog extends JDialog {
 
-    private ActionEditDialog() {
+    /** Was der Nutzer im Dialog ausgelöst hat — {@link #edit} wertet das im Aufrufer aus. */
+    enum Result { SAVED, DUPLICATE, MOVE_UP, MOVE_DOWN, DELETE, CANCELLED }
+
+    private static final int FIELD_WIDTH_PX = 340;
+    private static final int SCREENSHOT_HEIGHT_PX = 90;
+
+    private final Action action;
+    private Result result = Result.CANCELLED;
+
+    private JSpinner delaySpinner;
+    private JTextArea textArea;
+    private JSpinner xSpinner;
+    private JSpinner ySpinner;
+
+    private ActionEditDialog(Frame owner, Action action, int index, int stepCount, Icon thumbnail) {
+        super(owner, "Schritt bearbeiten", true);
+        this.action = action;
+
+        JPanel body = new JPanel();
+        body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
+        body.setBorder(BorderFactory.createEmptyBorder(16, 18, 16, 18));
+        body.add(header(index, action));
+        body.add(Box.createVerticalStrut(14));
+        body.add(fieldColumn("Aktionstyp", readOnlyField(ActionTableModel.typeLabel(action))));
+        body.add(Box.createVerticalStrut(12));
+        body.add(actionFields(action));
+        if (action instanceof ClickAction || action instanceof DragAction) {
+            body.add(Box.createVerticalStrut(12));
+            body.add(screenshotBox(thumbnail));
+        }
+
+        setContentPane(new JPanel(new BorderLayout()));
+        getContentPane().add(body, BorderLayout.CENTER);
+        getContentPane().add(footer(index, stepCount), BorderLayout.SOUTH);
+
+        getRootPane().registerKeyboardAction(e -> closeWith(Result.CANCELLED),
+                KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
+
+        pack();
+        setResizable(false);
+        setLocationRelativeTo(owner);
     }
 
-    /** Zeigt den Dialog; liefert {@code true}, wenn mit OK bestätigt wurde. */
-    static boolean edit(Component parent, Action action) {
-        JPanel panel = new JPanel(new GridBagLayout());
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(4, 4, 4, 4);
-        gbc.fill = GridBagConstraints.HORIZONTAL;
-        int row = 0;
+    private Component header(int index, Action action) {
+        JLabel caption = new JLabel(String.format("SCHRITT %02d", index + 1));
+        caption.setFont(RepeatoTheme.monospace(11));
+        caption.setForeground(RepeatoTheme.textFaint());
 
-        JSpinner delaySpinner = new JSpinner(new SpinnerNumberModel(action.delay, 0, Integer.MAX_VALUE, 50));
-        row = addField(panel, gbc, row, "Delay (ms):", delaySpinner);
+        JLabel type = new JLabel(ActionTableModel.typeLabel(action));
+        type.setFont(type.getFont().deriveFont(Font.BOLD, 14.5f));
+        type.setForeground(RepeatoTheme.textPrimary());
 
-        JTextArea textArea = null;
-        JSpinner xSpinner = null;
-        JSpinner ySpinner = null;
+        JPanel row = new JPanel();
+        row.setLayout(new BoxLayout(row, BoxLayout.X_AXIS));
+        row.setAlignmentX(Component.LEFT_ALIGNMENT);
+        row.add(caption);
+        row.add(Box.createHorizontalStrut(10));
+        row.add(type);
+        row.add(Box.createHorizontalGlue());
+        return row;
+    }
+
+    private Component actionFields(Action action) {
+        delaySpinner = new JSpinner(new SpinnerNumberModel(action.delay, 0, Integer.MAX_VALUE, 50));
 
         if (action instanceof TypeTextAction typeText) {
-            textArea = new JTextArea(typeText.text != null ? typeText.text : "", 6, 30);
-            row = addField(panel, gbc, row, "Text:", new JScrollPane(textArea));
-        } else if (action instanceof PointerAction pointer) {
+            JPanel column = new JPanel();
+            column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
+            column.setAlignmentX(Component.LEFT_ALIGNMENT);
+            textArea = new JTextArea(typeText.text != null ? typeText.text : "", 5, 30);
+            textArea.setLineWrap(true);
+            textArea.setWrapStyleWord(true);
+            column.add(fieldColumn("Text", new JScrollPane(textArea)));
+            column.add(Box.createVerticalStrut(12));
+            column.add(fieldColumn("Pause (ms)", delaySpinner));
+            return column;
+        }
+        if (action instanceof PointerAction pointer) {
             xSpinner = new JSpinner(new SpinnerNumberModel(pointer.x, -1e6, 1e6, 1));
-            row = addField(panel, gbc, row, "X:", xSpinner);
             ySpinner = new JSpinner(new SpinnerNumberModel(pointer.y, -1e6, 1e6, 1));
-            row = addField(panel, gbc, row, "Y:", ySpinner);
+            JPanel row = new JPanel(new GridLayout(1, 3, 10, 0));
+            row.setAlignmentX(Component.LEFT_ALIGNMENT);
+            row.add(fieldColumn("X", xSpinner));
+            row.add(fieldColumn("Y", ySpinner));
+            row.add(fieldColumn("Pause (ms)", delaySpinner));
+            return row;
         }
+        return fieldColumn("Pause (ms)", delaySpinner);
+    }
 
-        int choice = JOptionPane.showConfirmDialog(parent, panel, "Schritt bearbeiten",
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-        if (choice != JOptionPane.OK_OPTION) {
-            return false;
+    private Component screenshotBox(Icon thumbnail) {
+        JLabel label = new JLabel();
+        label.setHorizontalAlignment(SwingConstants.CENTER);
+        if (thumbnail != null) {
+            label.setIcon(thumbnail);
+        } else {
+            label.setText("kein Screenshot vorhanden");
+            label.setFont(RepeatoTheme.monospace(11));
+            label.setForeground(RepeatoTheme.textMuted());
         }
+        label.setAlignmentX(Component.LEFT_ALIGNMENT);
+        label.setPreferredSize(new Dimension(FIELD_WIDTH_PX, SCREENSHOT_HEIGHT_PX));
+        label.setMaximumSize(new Dimension(Integer.MAX_VALUE, SCREENSHOT_HEIGHT_PX));
+        label.setBorder(BorderFactory.createDashedBorder(RepeatoTheme.textFaint()));
+        label.setBackground(RepeatoTheme.surfaceSubtle());
+        label.setOpaque(true);
+        return label;
+    }
 
+    private Component footer(int index, int stepCount) {
+        JButton cancelButton = new JButton("Abbrechen");
+        cancelButton.addActionListener(e -> closeWith(Result.CANCELLED));
+        JButton saveButton = new JButton("Speichern");
+        saveButton.putClientProperty("FlatLaf.style",
+                "background:" + RepeatoTheme.ACCENT_HEX + ";foreground:#ffffff;focusWidth:0;borderWidth:0");
+        saveButton.addActionListener(e -> {
+            applyEdits();
+            closeWith(Result.SAVED);
+        });
+
+        JPanel primaryRow = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        primaryRow.add(cancelButton);
+        primaryRow.add(saveButton);
+
+        JButton duplicateLink = linkButton("Duplizieren", RepeatoTheme.textMuted());
+        duplicateLink.addActionListener(e -> closeWith(Result.DUPLICATE));
+        JButton moveUpLink = linkButton("Nach oben", RepeatoTheme.textMuted());
+        moveUpLink.setEnabled(index > 0);
+        moveUpLink.addActionListener(e -> closeWith(Result.MOVE_UP));
+        JButton moveDownLink = linkButton("Nach unten", RepeatoTheme.textMuted());
+        moveDownLink.setEnabled(index < stepCount - 1);
+        moveDownLink.addActionListener(e -> closeWith(Result.MOVE_DOWN));
+        JButton deleteLink = linkButton("Löschen", RepeatoTheme.DANGER);
+        deleteLink.addActionListener(e -> closeWith(Result.DELETE));
+
+        JPanel linkRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 14, 0));
+        linkRow.add(duplicateLink);
+        linkRow.add(moveUpLink);
+        linkRow.add(moveDownLink);
+        linkRow.add(deleteLink);
+        linkRow.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, RepeatoTheme.divider()),
+                BorderFactory.createEmptyBorder(4, 4, 4, 4)));
+
+        JPanel footer = new JPanel(new BorderLayout());
+        footer.setBorder(BorderFactory.createEmptyBorder(0, 12, 8, 12));
+        footer.add(primaryRow, BorderLayout.NORTH);
+        footer.add(linkRow, BorderLayout.SOUTH);
+        return footer;
+    }
+
+    private static JButton linkButton(String text, Color foreground) {
+        JButton button = new JButton(text);
+        button.setForeground(foreground);
+        button.setFont(button.getFont().deriveFont(Font.PLAIN, 12.5f));
+        button.setContentAreaFilled(false);
+        button.setBorderPainted(false);
+        button.setFocusPainted(false);
+        button.setBorder(BorderFactory.createEmptyBorder(6, 0, 6, 0));
+        button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        return button;
+    }
+
+    private JTextField readOnlyField(String text) {
+        JTextField field = new JTextField(text);
+        field.setEditable(false);
+        field.setFocusable(false);
+        return field;
+    }
+
+    private JPanel fieldColumn(String label, JComponent field) {
+        JLabel labelComponent = new JLabel(label.toUpperCase());
+        labelComponent.setFont(labelComponent.getFont().deriveFont(Font.PLAIN, 11f));
+        labelComponent.setForeground(RepeatoTheme.textMuted());
+        labelComponent.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        field.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        JPanel column = new JPanel();
+        column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
+        column.setAlignmentX(Component.LEFT_ALIGNMENT);
+        column.add(labelComponent);
+        column.add(Box.createVerticalStrut(4));
+        column.add(field);
+        return column;
+    }
+
+    private void applyEdits() {
         action.delay = (int) delaySpinner.getValue();
         if (action instanceof TypeTextAction typeText) {
             typeText.text = textArea.getText();
@@ -74,17 +250,23 @@ final class ActionEditDialog {
             pointer.x = (double) xSpinner.getValue();
             pointer.y = (double) ySpinner.getValue();
         }
-        return true;
     }
 
-    private static int addField(JPanel panel, GridBagConstraints gbc, int row, String label, JComponent field) {
-        gbc.gridx = 0;
-        gbc.gridy = row;
-        gbc.weightx = 0;
-        panel.add(new JLabel(label), gbc);
-        gbc.gridx = 1;
-        gbc.weightx = 1;
-        panel.add(field, gbc);
-        return row + 1;
+    private void closeWith(Result result) {
+        this.result = result;
+        setVisible(false);
+        dispose();
+    }
+
+    /**
+     * Zeigt den Dialog modal und liefert, was der Nutzer ausgelöst hat. Bei {@link Result#SAVED}
+     * ist {@code action} bereits in-place aktualisiert; bei den übrigen Ergebnissen außer
+     * {@link Result#CANCELLED} obliegt die eigentliche Aktion (Duplizieren/Verschieben/Löschen)
+     * dem Aufrufer, der dafür bereits über {@link ActionTableModel} verfügt.
+     */
+    static Result edit(Frame owner, Action action, int index, int stepCount, Icon thumbnail) {
+        ActionEditDialog dialog = new ActionEditDialog(owner, action, index, stepCount, thumbnail);
+        dialog.setVisible(true);
+        return dialog.result;
     }
 }

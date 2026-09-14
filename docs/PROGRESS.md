@@ -15,9 +15,9 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 
 | | |
 |---|---|
-| **Aktiver Slice** | S-UI3 · Aufnahme-Leiste + Countdown-Overlay — implementiert, wartet auf manuelle Abnahme |
+| **Aktiver Slice** | S-UI4 · Schritt-Editor (Mockup 1h) — implementiert, wartet auf manuelle Abnahme |
 | **Zuletzt abgeschlossen** | S9 · Einstellungen, Logging, Abnahme (vom Nutzer manuell abgenommen, 2026-09-08) |
-| **Nächster Schritt** | S-UI1–S-UI3 manuell abnehmen (Punkte 33–37), dann S-UI4 (Schritt-Editor, Mockup 1h); daneben weiterhin offen: S11 manuell abnehmen (Abnahmeliste Punkt 32), S10 manuell abnehmen (Punkte 29–31), Mehrmonitor-Fix manuell auf Windows nachtesten |
+| **Nächster Schritt** | S-UI1–S-UI4 manuell abnehmen (Punkte 33–42), dann S-UI5 (Einstellungen, Mockup 1f); daneben weiterhin offen: S11 manuell abnehmen (Abnahmeliste Punkt 32), S10 manuell abnehmen (Punkte 29–31), Mehrmonitor-Fix manuell auf Windows nachtesten |
 | **Blockiert durch** | nichts |
 | **CI** | `.github/workflows/test.yml` führt seit 2026-09-13 `mvn test` bei jedem Push/PR aus (`docs/plan.md` §25) — deckt nur die automatisiert testbare Kern-Logik ab, ersetzt nicht die manuelle Abnahme unten |
 
@@ -54,7 +54,7 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 | S-UI1 | Design-Fundament + Werkzeugleiste (Mockup 1a Teil 1) | 🟡 | `RepeatoTheme`/`ToggleSwitch`/`SegmentedControl`/`Badge` stehen, Werkzeugleiste im neuen Look — implementiert, gebaut, per Screenshot gegen Mockup geprüft; wartet auf manuelle Nutzer-Abnahme |
 | S-UI2 | Hauptfenster fertigstellen (Mockup 1a Teil 2) | 🟡 | Baum (Kategorien + Schritt-Zähler), Schrittliste (alternierend + Monospace), Kopfzeile, Statuszeile im neuen Look — implementiert, gebaut, per Screenshot geprüft; wartet auf manuelle Abnahme |
 | S-UI3 | Aufnahme-Leiste + Countdown-Overlay (Mockup 1c, 1d) | 🟡 | Schwebende Leiste, Countdown-Karte und neues Vorwarnfenster ersetzen den Status-Label-Countdown — implementiert, gebaut, per Screenshot gegen die Mockups geprüft; wartet auf manuelle Abnahme |
-| S-UI4 | Schritt-Editor (Mockup 1h) | ⬜ | `ActionEditDialog` im neuen Look, Verhalten unverändert |
+| S-UI4 | Schritt-Editor (Mockup 1h) | 🟡 | `ActionEditDialog` im neuen Look, plus Duplizieren/Verschieben/Löschen direkt im Dialog — implementiert, gebaut, `mvn test` grün (258 Tests); Bildschirmprüfung gegen Mockup 1h in dieser Sitzung nicht automatisierbar (Fensterfokus ließ sich per Skript nicht zuverlässig setzen), wartet auf manuelle Abnahme |
 | S-UI5 | Einstellungen (Mockup 1f) | ⬜ | `SettingsDialog` als `JDialog` mit Seiten-Navigation |
 | S-UI6 | Kompakt-Modus + Tray (Mockup 1g) | ⬜ | Kompakt-Leiste im neuen Look (beide Themes); Tray-Grenze dokumentiert |
 | S-UI7 | Zeitplan-Übersicht (Mockup 1e) | ⬜ | `ScheduleOverviewDialog` über alle Makros, `active`/`lastRunAt` runden |
@@ -521,6 +521,47 @@ dem genannten Fehler:
 
 ---
 
+## S-UI4 · Schritt-Editor 🟡
+
+Mockup 1h, `docs/plan.md` §26 (Abschnitt „S-UI4"). `ActionEditDialog` war bisher ein reiner
+`JOptionPane`-Helfer mit GridBagLayout-Formular; jetzt ein eigenständiger, dekorierter
+`JDialog` (native Titelleiste bleibt, Nutzer-Entscheidung #1 aus §26) im Mockup-Look:
+Kopfzeile mit Schrittnummer + Aktionstyp, beschriftete Felder (Aktionstyp als nicht
+editierbare Anzeige, X/Y/Pause bzw. Text/Pause je nach Aktionstyp), Screenshot-Vorschau bei
+CLICK/DRAG (vorhandenes Thumbnail aus `ActionTableModel` wiederverwendet, sonst Platzhalter
+„kein Screenshot vorhanden"), und eine neue Fußzeile mit Duplizieren/Nach oben/Nach
+unten/Löschen als Text-Links neben dem bisherigen Speichern/Abbrechen.
+
+**Zwei Abweichungen vom Mockup, aus `docs/plan.md` §26 S-UI4 begründet:**
+
+| Mockup zeigt | Entscheidung | Grund |
+|---|---|---|
+| „Position neu wählen" (Klick-Position live neu erfassen) | **weggelassen** | Würde eine Bildschirm-Erfassungs-UI voraussetzen — neue Funktionalität, in der Slice-Beschreibung `docs/plan.md` §26 S-UI4 nicht aufgeführt. Koordinaten bleiben über die X/Y-Felder von Hand änderbar. |
+| Aktionstyp als Dropdown mit Chevron | **nicht editierbar** (reine Anzeige) | Aktionstyp umschalten wäre eine neue Funktion; ein Dropdown-Chevron auf einem nicht klickbaren Feld wäre irreführend, deshalb schlichtes deaktiviertes Textfeld statt nachgebauter Dropdown-Optik. |
+
+**Neu (Funktionserweiterung, mit dem Mockup begründet):** Duplizieren/Nach oben/Nach
+unten/Löschen standen bisher nur als Werkzeugleisten-Knöpfe neben der Schrittliste; Mockup 1h
+zeigt sie zusätzlich im Editor selbst. `ActionTableModel.duplicate(row)` fügt eine über
+Jackson (`convertValue`, keine geprüfte Ausnahme, siehe Klassenkommentar) angefertigte Kopie
+direkt dahinter ein — funktioniert für jeden Aktionstyp ohne Anpassung (offene Registry,
+Architekturregel 3). Die drei Fußzeilen-Links wirken **sofort** auf die im Modell
+gespeicherte Aktion, unabhängig von noch nicht gespeicherten Änderungen im Formular — sie
+sind als Kurzbefehle gedacht, nicht als Teil des Speichern-Flusses.
+
+**Automatisiert getestet**
+- [x] `ActionTableModel.duplicate` — Kopie landet direkt hinter dem Original, hat dieselben
+  Feldwerte, funktioniert auch als letzte Zeile (`ActionTableModelTest`, Branch-Coverage
+  vollständig)
+
+**Nur manuell abnehmbar** (reines Swing, Architekturregel 1)
+- [x] `ActionEditDialog` neu gebaut, `mvn package` erfolgreich
+- [ ] Bildschirmprüfung gegen Mockup 1h — in dieser Sitzung nicht automatisierbar (mehrere
+  eigene Fenster des Nutzers auf dem Desktop, Fensterfokus ließ sich per Skript nicht
+  zuverlässig auf das Repeato-Fenster lenken, ohne blind in fremde Fenster zu klicken); Punkte
+  38–42 unten stehen für die manuelle Abnahme durch den Nutzer
+
+---
+
 ## Manuelle Abnahme
 
 Vom **Nutzer** auf Windows oder in einer Linux-Xorg-Sitzung durchzuführen.
@@ -565,6 +606,11 @@ Auf der Entwicklungsmaschine (Wayland) nicht prüfbar. Quelle: `docs/plan.md` §
 | 35 | „Stoppen" in der Leiste führt zum Speichern-Dialog, „Verwerfen" nach Rückfrage nicht | S-UI3 | ⬜ |
 | 36 | Not-Aus während Countdown und während Aufnahme lässt kein schwebendes Fenster zurück | S-UI3 | ⬜ |
 | 37 | Vorwarnfenster zeigt Zeitplan und Fortschrittsbalken; „Jetzt starten" startet sofort | S-UI3 | ⬜ |
+| 38 | Schritt-Editor per Doppelklick: Kopfzeile zeigt Schrittnummer + Aktionstyp, Felder (X/Y/Pause bzw. Text/Pause) passend zum Aktionstyp, „Speichern" übernimmt Änderungen, „Abbrechen"/Fenster schließen verwirft sie | S-UI4 | ⬜ |
+| 39 | Screenshot-Box zeigt bei CLICK/DRAG mit vorhandenem Thumbnail das Bild, sonst „kein Screenshot vorhanden"; bei anderen Aktionstypen fehlt die Box ganz | S-UI4 | ⬜ |
+| 40 | „Duplizieren" im Editor fügt eine Kopie direkt hinter dem Schritt ein und schließt den Dialog, Schrittliste aktualisiert sich | S-UI4 | ⬜ |
+| 41 | „Nach oben"/„Nach unten" im Editor verschieben den Schritt (am ersten/letzten Schritt deaktiviert), „Löschen" entfernt ihn — jeweils Dialog schließt sich danach | S-UI4 | ⬜ |
+| 42 | `Esc` schließt den Schritt-Editor wie „Abbrechen" | S-UI4 | ⬜ |
 
 Hinweis zu #9/#10: Die dortige Abnahme fand vermutlich bei 100 % Skalierung statt — der
 DPI-Bug (#23) trat erst bei 150 % zutage. Kein Widerspruch, aber #23/#24 sind die genauere

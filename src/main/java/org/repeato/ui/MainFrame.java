@@ -704,9 +704,22 @@ public class MainFrame extends JFrame {
             return;
         }
         Action action = actionTableModel.getAction(row);
-        if (ActionEditDialog.edit(this, action)) {
-            actionTableModel.fireRowChanged(row);
-            setDirty(true);
+        ActionEditDialog.Result result = ActionEditDialog.edit(this, action, row, actionTableModel.getRowCount(),
+                actionTableModel.thumbnailIcon(row));
+        switch (result) {
+            case SAVED -> {
+                actionTableModel.fireRowChanged(row);
+                setDirty(true);
+            }
+            case DUPLICATE -> {
+                int newRow = actionTableModel.duplicate(row);
+                actionTable.getSelectionModel().setSelectionInterval(newRow, newRow);
+                setDirty(true);
+            }
+            case MOVE_UP -> moveSelectedStep(-1);
+            case MOVE_DOWN -> moveSelectedStep(1);
+            case DELETE -> deleteSelectedStep();
+            case CANCELLED -> { }
         }
     }
 

@@ -882,6 +882,8 @@ Vom Nutzer auf Windows bzw. in einer Linux-Xorg-Sitzung durchzuführen:
 - [ ] „Stoppen" in der Leiste führt zum Speichern-Dialog, „Verwerfen" nach Rückfrage nicht (S-UI3)
 - [ ] Not-Aus während Countdown und während Aufnahme lässt kein schwebendes Fenster zurück (S-UI3)
 - [ ] Vorwarnfenster zeigt Zeitplan und Fortschrittsbalken; „Jetzt starten" startet sofort (S-UI3)
+- [ ] Schritt-Editor: Felder passend zum Aktionstyp, Speichern übernimmt, Abbrechen/`Esc` verwirft (S-UI4)
+- [ ] Schritt-Editor: Duplizieren/Nach oben/Nach unten/Löschen wirken sofort und schließen den Dialog (S-UI4)
 - [ ] Makro läuft nach Löschen des `.thumbs`-Ordners weiterhin
 - [ ] Autostart-Häkchen legt den Eintrag an und entfernt ihn wieder
 
@@ -1255,3 +1257,29 @@ der aufgezeichneten Anwendung verschwände.
 Aufnahme — der globale Hook sieht sie wie jeden anderen Klick. Das gilt heute schon für den
 Stopp-Knopf in der Werkzeugleiste; die Selbstfilterung aus §8 deckt nur Tasten ab. Sauber ist
 weiterhin nur der Hotkey.
+
+### S-UI4: Schritt-Editor (umgesetzt 2026-09-14)
+
+`ActionEditDialog` optisch an Mockup 1h angeglichen — vom `JOptionPane`-Helfer zu einem
+eigenständigen, weiterhin **nativ dekorierten** `JDialog` (Nutzer-Entscheidung #1, oben: die
+Ampelpunkte des Mockups betreffen nur die drei schwebenden Overlays aus S-UI3, nicht die
+normalen App-Dialoge). Aktionstyp/X/Y/Pause bzw. Text/Pause als beschriftete Felder,
+Screenshot-Vorschau bei CLICK/DRAG (bestehendes Thumbnail aus `ActionTableModel`
+wiederverwendet statt neu geladen), Fußzeile mit Speichern/Abbrechen plus einer zweiten Zeile
+Duplizieren/Nach oben/Nach unten/Löschen.
+
+Zwei Abweichungen vom Mockup:
+
+| Mockup zeigt | Entscheidung | Grund |
+|---|---|---|
+| „Position neu wählen" | **weggelassen** | Bräuchte eine Bildschirm-Erfassungs-UI für eine neue Koordinate — neue Funktionalität, nicht Teil dieser Slice-Beschreibung. Koordinaten bleiben über X/Y von Hand änderbar. |
+| Aktionstyp als Dropdown | **nicht editierbares Textfeld statt Dropdown-Optik** | Der Aktionstyp ist nicht umschaltbar (das wäre eine neue Funktion); ein Dropdown-Chevron auf einem nicht klickbaren Feld wäre irreführend. |
+
+**Bewusste Funktionserweiterung, durch das Mockup veranlasst:** Duplizieren/Verschieben/
+Löschen standen bisher nur als Werkzeugleisten-Knöpfe neben der Schrittliste, Mockup 1h zeigt
+sie zusätzlich im Editor. `ActionTableModel.duplicate(row)` kopiert die Aktion über
+`ObjectMapper.convertValue` (keine geprüfte Ausnahme, anders als der ursprünglich erwogene
+Umweg über einen JSON-String) — funktioniert für jeden Aktionstyp ohne Anpassung, weil die
+Aktions-Registry offen ist (Architekturregel 3). Die drei Fußzeilen-Links wirken sofort auf
+die gespeicherte Aktion, unabhängig von noch ungespeicherten Formular-Änderungen — sie sind
+als Kurzbefehle gedacht, nicht Teil des Speichern-Flusses.

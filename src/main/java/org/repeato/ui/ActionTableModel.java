@@ -10,6 +10,7 @@ import org.repeato.model.action.MouseUpAction;
 import org.repeato.model.action.MoveAction;
 import org.repeato.model.action.ScrollAction;
 import org.repeato.model.action.TypeTextAction;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import javax.imageio.ImageIO;
 import javax.swing.Icon;
@@ -36,6 +37,8 @@ public class ActionTableModel extends AbstractTableModel {
     private static final int DETAILS_MAX_LENGTH = 40;
     private static final int PREVIEW_WIDTH = 60;
     private static final int PREVIEW_HEIGHT = 40;
+    /** Nur für {@link #duplicate(int)} — reine In-Memory-Kopie über die polymorphe Registry (Invariante 3). */
+    private static final ObjectMapper COPY_MAPPER = new ObjectMapper();
 
     private List<Action> actions = new ArrayList<>();
     private Path thumbsDir;
@@ -86,6 +89,26 @@ public class ActionTableModel extends AbstractTableModel {
     /** Nach dem Bearbeiten-Dialog aufrufen — der Dialog mutiert die {@link Action} in-place. */
     public void fireRowChanged(int row) {
         fireTableRowsUpdated(row, row);
+    }
+
+    /**
+     * Fügt direkt hinter {@code row} eine Kopie der dortigen Aktion ein (Schritt-Editor,
+     * `docs/plan.md` §26 S-UI4) und liefert deren Zeilenindex. Die Kopie läuft über
+     * Jackson statt über eine Kopiermethode je Aktionsklasse, damit neue Aktionstypen
+     * (offene Registry, Architekturregel 3) ohne Anpassung hier duplizierbar bleiben; das
+     * transiente {@link Action#capturedThumbnail} ist ohnehin `@JsonIgnore` und bleibt leer,
+     * die duplizierte Zeile referenziert also, falls vorhanden, dasselbe {@code thumb}-Bild.
+     * {@code convertValue} statt eines Umwegs über einen JSON-String, damit hier keine
+     * geprüfte {@code JsonProcessingException} abzufangen ist, die bei den ausschließlich aus
+     * einfachen Feldern bestehenden Aktionsklassen ohnehin nie eintritt.
+     */
+    public int duplicate(int row) {
+        Action original = actions.get(row);
+        Action copy = COPY_MAPPER.convertValue(original, Action.class);
+        int newRow = row + 1;
+        actions.add(newRow, copy);
+        fireTableRowsInserted(newRow, newRow);
+        return newRow;
     }
 
     /** Unabhängige Kopie der aktuellen Liste, zum Bau des zu speichernden {@code Macro}. */
@@ -153,7 +176,8 @@ public class ActionTableModel extends AbstractTableModel {
         }
     }
 
-    private String typeLabel(Action action) {
+    /** Auch vom Schritt-Editor genutzt ({@link ActionEditDialog}), daher paketsichtbar statt privat. */
+    static String typeLabel(Action action) {
         String simpleName = action.getClass().getSimpleName();
         String withoutSuffix = simpleName.endsWith("Action")
                 ? simpleName.substring(0, simpleName.length() - "Action".length())

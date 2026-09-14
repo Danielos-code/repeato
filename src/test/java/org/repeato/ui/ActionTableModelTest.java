@@ -150,6 +150,61 @@ class ActionTableModelTest {
     }
 
     @Test
+    void dupliziertFuegtKopieDirektDahinterEin() {
+        ClickAction erste = new ClickAction();
+        erste.x = 10;
+        erste.y = 20;
+        erste.button = MouseButton.LEFT;
+        erste.delay = 250;
+        WaitAction zweite = new WaitAction();
+        model.setActions(List.of(erste, zweite));
+
+        int newRow = model.duplicate(0);
+
+        assertEquals(1, newRow);
+        assertEquals(3, model.getRowCount());
+        assertSame(erste, model.getAction(0));
+        assertNotSame(erste, model.getAction(1));
+        assertSame(zweite, model.getAction(2));
+    }
+
+    @Test
+    void duplikatHatDieselbenFeldwerteWieDasOriginal() {
+        ClickAction original = new ClickAction();
+        original.x = 10;
+        original.y = 20;
+        original.button = MouseButton.LEFT;
+        original.count = 2;
+        original.delay = 250;
+        model.setActions(List.of(original));
+
+        model.duplicate(0);
+        Action copy = model.getAction(1);
+
+        assertEquals(ClickAction.class, copy.getClass());
+        ClickAction click = (ClickAction) copy;
+        assertEquals(10, click.x);
+        assertEquals(20, click.y);
+        assertEquals(MouseButton.LEFT, click.button);
+        assertEquals(2, click.count);
+        assertEquals(250, click.delay);
+    }
+
+    @Test
+    void dupliziertDieLetzteZeileHaengtHinten() {
+        WaitAction erste = new WaitAction();
+        WaitAction zweite = new WaitAction();
+        model.setActions(List.of(erste, zweite));
+
+        int newRow = model.duplicate(1);
+
+        assertEquals(2, newRow);
+        assertEquals(3, model.getRowCount());
+        assertSame(zweite, model.getAction(1));
+        assertNotSame(zweite, model.getAction(2));
+    }
+
+    @Test
     void snapshotLiefertUnabhaengigeKopie() {
         WaitAction wait = new WaitAction();
         model.setActions(List.of(wait));
