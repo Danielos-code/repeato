@@ -160,8 +160,8 @@ public final class Main {
                 try {
                     LoadedMacro loaded = store.load(macroRelativePath);
                     Macro macro = loaded.macro();
-                    String description = macro.description != null ? macro.description : entry.macroPath;
-                    frame.triggerScheduledRun(macro, description);
+                    String macroName = macro.description != null ? macro.description : entry.macroPath;
+                    frame.triggerScheduledRun(macro, macroName, entry);
                 } catch (IOException e) {
                     log.warn("Zeitplan-Makro konnte nicht geladen werden: {}", entry.macroPath, e);
                     frame.reportScheduleNotice("Zeitplan-Makro konnte nicht geladen werden: " + entry.macroPath);

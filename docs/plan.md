@@ -877,6 +877,11 @@ Vom Nutzer auf Windows bzw. in einer Linux-Xorg-Sitzung durchzuführen:
 - [ ] Geschwindigkeitsfaktor 0,25× und 5× verhalten sich plausibel
 - [ ] Klick-Screenshots zeigen den Zustand **vor** dem Klick
 - [ ] Geplanter Start zeigt das Vorwarnfenster und lässt sich abbrechen
+- [ ] Countdown-Karte erscheint vor Aufnahme und Wiedergabe mittig und lässt sich mit `Esc` abbrechen (S-UI3)
+- [ ] Aufnahme-Leiste liegt sichtbar über der aufgezeichneten Anwendung, die Laufzeit läuft, und die Anwendung behält den Tastaturfokus (S-UI3)
+- [ ] „Stoppen" in der Leiste führt zum Speichern-Dialog, „Verwerfen" nach Rückfrage nicht (S-UI3)
+- [ ] Not-Aus während Countdown und während Aufnahme lässt kein schwebendes Fenster zurück (S-UI3)
+- [ ] Vorwarnfenster zeigt Zeitplan und Fortschrittsbalken; „Jetzt starten" startet sofort (S-UI3)
 - [ ] Makro läuft nach Löschen des `.thumbs`-Ordners weiterhin
 - [ ] Autostart-Häkchen legt den Eintrag an und entfernt ihn wieder
 
@@ -1217,3 +1222,36 @@ Windows-Standard-Optik.
 
 Umsetzung in Slices S-UI0…S-UI8, Details und Datei-Zuordnung siehe Plan-Datei der Session
 (`~/.claude/plans/cryptic-juggling-lampson.md`) bzw. `PROGRESS.md`.
+
+### S-UI3: Aufnahme-Leiste und Countdown-Overlay (umgesetzt 2026-09-14)
+
+Aufnahme- und Startzustand standen bis hierher nur in der Statuszeile des Hauptfensters — also
+genau dann unsichtbar, wenn sie gebraucht werden: sobald der Fokus in der aufgezeichneten
+Anwendung liegt oder das Fenster im Tray hängt. Mockup 1c ersetzt das durch eine schwebende
+Leiste, Mockup 1d durch eine Countdown-Karte; das bestehende Vorwarnfenster für geplante Läufe
+(§13) bekommt das Kartenlayout aus 1d rechts.
+
+Vier Abweichungen von den Mockups, mit dem Nutzer geklärt:
+
+| Mockup zeigt | Entscheidung | Grund |
+|---|---|---|
+| „Pause" in der Aufnahme-Leiste | **weggelassen** | Eine Aufnahme-Pause gibt es weder im `Recorder` noch in §8 — das wäre neue Funktionalität, und §26 ist ausdrücklich „nur Optik". Kann später als eigenes Feature nachgezogen werden. |
+| „9 Schritte erfasst" | **nur Laufzeit `00:14`** | Während der Aufnahme liegen nur Rohereignisse vor; die Schrittzahl entsteht erst beim Verdichten im `Compactor` nach dem Stoppen (§8). Eine Live-Näherung wäre eine Zahl, die sich beim Speichern noch einmal ändert. |
+| „Aufnahme verwerfen?" | **umgesetzt**, ausgelöst über einen neuen „Verwerfen"-Knopf in der Leiste | Bisher gab es während der Aufnahme keinen Verwerfen-Weg, und das Abbrechen des Speichern-Dialogs verwarf stillschweigend. Die Aufnahme läuft während der Rückfrage weiter, „Weiter aufnehmen" muss deshalb nichts fortsetzen. |
+| „Jetzt starten" im Vorwarnfenster | **umgesetzt** | Reine UI-Abkürzung: bricht den Countdown ab und startet sofort — derselbe Pfad wie ein abgelaufener Countdown. |
+
+Die drei schwebenden Fenster (Aufnahme-Leiste, Countdown-Karte, Vorwarnfenster) sind
+**undekoriert**, wie in den Mockups. Das ist kein Widerspruch zu Punkt 1 oben — der betrifft
+das Hauptfenster, das seine native Titelleiste behält. Die Schlagschatten der Mockups entfallen
+(in Swing nicht sauber darstellbar), die abgerundeten Ecken laufen über Fenster-Transparenz und
+fallen auf rechteckig zurück, wo die Grafikumgebung sie nicht unterstützt.
+
+**Die Aufnahme-Leiste ist bewusst nicht fokussierbar** — sie darf der aufgezeichneten Anwendung
+den Tastaturfokus nicht wegnehmen, sonst landen Tastendrücke im falschen Fenster. Die
+Verwerfen-Rückfrage setzt sich dagegen selbst auf „immer im Vordergrund", weil sie sonst hinter
+der aufgezeichneten Anwendung verschwände.
+
+**Bekannte Grenze:** Klicks auf die Leiste und auf die Rückfrage landen in der laufenden
+Aufnahme — der globale Hook sieht sie wie jeden anderen Klick. Das gilt heute schon für den
+Stopp-Knopf in der Werkzeugleiste; die Selbstfilterung aus §8 deckt nur Tasten ab. Sauber ist
+weiterhin nur der Hotkey.

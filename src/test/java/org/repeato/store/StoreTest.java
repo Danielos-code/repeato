@@ -275,6 +275,24 @@ class StoreTest {
         assertEquals(Path.of("neu.macro.json"), neuerPfad);
     }
 
+    // --- Dateiname als Identität (`docs/plan.md` §12) ------------------------------------
+
+    @Test
+    void baseNameSchneidetDieMakroEndungAb() {
+        assertEquals("rechnung", Store.baseName(Path.of("Archiv", "rechnung.macro.json")));
+    }
+
+    @Test
+    void baseNameLaesstFremdeEndungenStehen() {
+        assertEquals("notiz.txt", Store.baseName(Path.of("notiz.txt")));
+    }
+
+    /** Nur die echte Endung fällt weg — eine Datei mit angehängtem Suffix bleibt vollständig. */
+    @Test
+    void baseNameSchneidetNurAmEndeAb() {
+        assertEquals("rechnung.macro.json.bak", Store.baseName(Path.of("rechnung.macro.json.bak")));
+    }
+
     private static void assumeSupportsPosixPermissions() {
         org.junit.jupiter.api.Assumptions.assumeTrue(
                 java.nio.file.FileSystems.getDefault().supportedFileAttributeViews().contains("posix"));

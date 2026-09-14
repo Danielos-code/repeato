@@ -8,8 +8,6 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
-import java.awt.Graphics2D;
-import java.awt.RenderingHints;
 
 /**
  * Kleine, farbig hinterlegte Pille für Kategorie-Zähler, den DRY-RUN-Hinweis und den
@@ -45,14 +43,10 @@ public class Badge extends JLabel {
 
     @Override
     protected void paintComponent(Graphics g) {
-        Graphics2D g2 = (Graphics2D) g.create();
-        try {
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        Paints.antialiased(g, g2 -> {
             g2.setColor(background);
             g2.fillRoundRect(0, 0, getWidth(), getHeight(), RepeatoTheme.RADIUS_BADGE, RepeatoTheme.RADIUS_BADGE);
-        } finally {
-            g2.dispose();
-        }
+        });
         super.paintComponent(g);
     }
 }

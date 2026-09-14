@@ -85,8 +85,8 @@ public class Store {
                     entries.add(new TreeEntry.Category(
                             fileName, childRelativeDir, listChildren(entry, childRelativeDir)));
                 } else if (fileName.endsWith(MACRO_EXTENSION)) {
-                    String name = fileName.substring(0, fileName.length() - MACRO_EXTENSION.length());
-                    entries.add(new TreeEntry.MacroEntry(name, relativeDir.resolve(fileName)));
+                    entries.add(new TreeEntry.MacroEntry(
+                            baseName(entry), relativeDir.resolve(fileName)));
                 }
             }
         }
@@ -134,14 +134,23 @@ public class Store {
     }
 
     /**
+     * Dateiname ohne {@link #MACRO_EXTENSION} — die Identität eines Makros ist sein Dateiname
+     * (`docs/plan.md` §12), angezeigt wird er überall ohne Endung. Ein Name, der nicht auf die
+     * Makro-Endung endet, bleibt unverändert.
+     */
+    public static String baseName(Path path) {
+        String fileName = path.getFileName().toString();
+        return fileName.endsWith(MACRO_EXTENSION)
+                ? fileName.substring(0, fileName.length() - MACRO_EXTENSION.length())
+                : fileName;
+    }
+
+    /**
      * Leitet aus dem Makro-Pfad den absoluten Pfad seines `.thumbs`-Nebenordners ab
      * (`docs/plan.md` §11) — auch für die UI (Vorschauspalte), deshalb öffentlich.
      */
     public Path thumbsDir(Path relativePath) {
-        String fileName = relativePath.getFileName().toString();
-        String baseName = fileName.endsWith(MACRO_EXTENSION)
-                ? fileName.substring(0, fileName.length() - MACRO_EXTENSION.length())
-                : fileName;
+        String baseName = baseName(relativePath);
         Path parent = relativePath.getParent();
         Path relativeThumbsDir = parent != null
                 ? parent.resolve(baseName + THUMBS_SUFFIX)

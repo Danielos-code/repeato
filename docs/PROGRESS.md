@@ -15,9 +15,9 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 
 | | |
 |---|---|
-| **Aktiver Slice** | S-UI2 · UI-Redesign, Hauptfenster fertigstellen — implementiert, wartet auf manuelle Abnahme |
+| **Aktiver Slice** | S-UI3 · Aufnahme-Leiste + Countdown-Overlay — implementiert, wartet auf manuelle Abnahme |
 | **Zuletzt abgeschlossen** | S9 · Einstellungen, Logging, Abnahme (vom Nutzer manuell abgenommen, 2026-09-08) |
-| **Nächster Schritt** | S-UI1+S-UI2 manuell abnehmen, dann S-UI3 (Aufnahme-Leiste + Countdown-Overlay); daneben weiterhin offen: S11 manuell abnehmen (Abnahmeliste Punkt 32), S10 manuell abnehmen (Punkte 29–31), Mehrmonitor-Fix manuell auf Windows nachtesten |
+| **Nächster Schritt** | S-UI1–S-UI3 manuell abnehmen (Punkte 33–37), dann S-UI4 (Schritt-Editor, Mockup 1h); daneben weiterhin offen: S11 manuell abnehmen (Abnahmeliste Punkt 32), S10 manuell abnehmen (Punkte 29–31), Mehrmonitor-Fix manuell auf Windows nachtesten |
 | **Blockiert durch** | nichts |
 | **CI** | `.github/workflows/test.yml` führt seit 2026-09-13 `mvn test` bei jedem Push/PR aus (`docs/plan.md` §25) — deckt nur die automatisiert testbare Kern-Logik ab, ersetzt nicht die manuelle Abnahme unten |
 
@@ -53,7 +53,7 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 | S-UI0 | UI-Redesign: Doku (`docs/plan.md` §26) | ✅ | §26 + §23-Korrektur stehen, Slices unten angelegt |
 | S-UI1 | Design-Fundament + Werkzeugleiste (Mockup 1a Teil 1) | 🟡 | `RepeatoTheme`/`ToggleSwitch`/`SegmentedControl`/`Badge` stehen, Werkzeugleiste im neuen Look — implementiert, gebaut, per Screenshot gegen Mockup geprüft; wartet auf manuelle Nutzer-Abnahme |
 | S-UI2 | Hauptfenster fertigstellen (Mockup 1a Teil 2) | 🟡 | Baum (Kategorien + Schritt-Zähler), Schrittliste (alternierend + Monospace), Kopfzeile, Statuszeile im neuen Look — implementiert, gebaut, per Screenshot geprüft; wartet auf manuelle Abnahme |
-| S-UI3 | Aufnahme-Leiste + Countdown-Overlay (Mockup 1c, 1d) | ⬜ | Neue schwebende Fenster ersetzen Status-Label-Countdown |
+| S-UI3 | Aufnahme-Leiste + Countdown-Overlay (Mockup 1c, 1d) | 🟡 | Schwebende Leiste, Countdown-Karte und neues Vorwarnfenster ersetzen den Status-Label-Countdown — implementiert, gebaut, per Screenshot gegen die Mockups geprüft; wartet auf manuelle Abnahme |
 | S-UI4 | Schritt-Editor (Mockup 1h) | ⬜ | `ActionEditDialog` im neuen Look, Verhalten unverändert |
 | S-UI5 | Einstellungen (Mockup 1f) | ⬜ | `SettingsDialog` als `JDialog` mit Seiten-Navigation |
 | S-UI6 | Kompakt-Modus + Tray (Mockup 1g) | ⬜ | Kompakt-Leiste im neuen Look (beide Themes); Tray-Grenze dokumentiert |
@@ -471,6 +471,56 @@ wie alle bisherigen Paketierungs-Slices nur manuell verifizierbar (`docs/plan.md
 
 ---
 
+## S-UI3 · Aufnahme-Leiste + Countdown-Overlay 🟡
+
+Mockups 1c/1d, `docs/plan.md` §26 (Abschnitt „S-UI3"). Ausgangslage: Aufnahme- und
+Countdown-Zustand standen nur in der Statuszeile des Hauptfensters und waren damit genau dann
+unsichtbar, wenn sie gebraucht werden.
+
+**Automatisiert getestet** (reine Formatierung, ohne Bildschirm prüfbar)
+- [x] `DurationText.mmss` — Laufzeit der Aufnahme und Restzeit des geplanten Laufs (`DurationTextTest`)
+- [x] `ScheduleText` — „täglich 07:30" / „wöchentlich Mo., Mi. · 06:00" / „einmalig 16.09.2026 06:00",
+  inklusive von Hand editierter Einträge ohne Tage bzw. ohne Datum (`ScheduleTextTest`);
+  `ScheduleTableModel` nutzt jetzt dieselben Bausteine statt eigener privater Kopien
+- [x] `HotkeyText.display` — Anzeigeform „Strg+Alt+R" neben der bestehenden maschinenlesbaren
+  `format`-Form (`HotkeyTextTest`)
+- [x] Branch-Coverage der drei Klassen vollständig (jacoco)
+- [x] `Store.baseName` — Dateiname ohne `.macro.json`, vorher dreimal ausgeschrieben (`StoreTest`)
+
+**Nur manuell abnehmbar** (reines Swing, Architekturregel 1)
+- [x] `RecordingBar` — schwebende, nicht fokussierbare Leiste mit Laufzeit, „Verwerfen",
+  „Stoppen" und Hotkey-Hinweis
+- [x] `CountdownOverlay` ersetzt `CountdownRunner` — dunkle Karte statt Text in der Statuszeile,
+  Abbruch weiterhin über `countdownCancelled` (Not-Aus/Stopp-Knopf), zusätzlich `Esc`
+- [x] `ScheduledStartWindow` im Kartenlayout aus Mockup 1d mit Zeitplan-Zeile,
+  Fortschrittsbalken und „Jetzt starten"
+- [x] Gemeinsame Bausteine `CardPanel`, `PillButton`, `DotIndicator`, `OverlayWindows`
+- [x] Auf der Entwicklungsmaschine (aktuell Xorg) per Screenshot gegen die Mockups geprüft:
+  Leiste, Countdown-Karte, Vorwarnfenster und Verwerfen-Rückfrage
+- [ ] Manuelle Abnahme durch den Nutzer (Punkte 33–37)
+
+**Bewusst weggelassen:** der „Pause"-Knopf der Aufnahme-Leiste (Aufnahme-Pause wäre neue
+Funktionalität) und der Live-Schrittzähler (Schrittzahl entsteht erst im `Compactor`) — beides
+mit Begründung in `docs/plan.md` §26.
+
+**Refactoring-Durchgang (2026-09-14)**, nach der Implementierung, Verhalten unverändert außer
+dem genannten Fehler:
+- Fehler behoben: `ScheduleText.describeWhen` zeigte bei einem von Hand editierten
+  `OnceSchedule` ohne `date` den Text „null" in der Zeitplan-Tabelle — jetzt leer, mit Test
+- `Store.baseName` aus drei Kopien der „Endung abschneiden"-Logik herausgezogen
+  (`Store.listChildren`, `Store.thumbsDir`, `MainFrame.macroDisplayName`)
+- `widgets.Paints.antialiased` bündelt den sechsfach wiederholten Vorspann beim Selberzeichnen
+  (`Graphics` kopieren, Kantenglättung an, `dispose` im `finally`)
+- `RepeatoTheme.monospace(size)` und `RepeatoTheme.divider()` — Schrift und Trennlinie standen
+  als `new Font(...)` bzw. als theme-abhängige Farbe außerhalb der Theme-Klasse
+- `MainFrame.cancelCountdown()` statt derselben zwei Zeilen in `onStopClicked` und `notAus`;
+  Antworten der Verwerfen-Rückfrage als Konstanten statt als wiederholte Zeichenketten
+- Feste Pixelwerte und Tick-Intervalle der Overlays als benannte Konstanten; voll qualifizierte
+  Klassennamen (`java.awt.…`) durch Imports ersetzt
+- Unerreichbarer Zweig in `HotkeyText.parse` entfernt (Branch-Coverage dort jetzt vollständig)
+
+---
+
 ## Manuelle Abnahme
 
 Vom **Nutzer** auf Windows oder in einer Linux-Xorg-Sitzung durchzuführen.
@@ -510,6 +560,11 @@ Auf der Entwicklungsmaschine (Wayland) nicht prüfbar. Quelle: `docs/plan.md` §
 | 30 | „Ansicht → Kompakter Modus" reduziert das Fenster auf Aufnahme/Stopp/Wiedergabe, stellt beim Zurückschalten das vorherige Layout wieder her, Zustand bleibt nach Neustart erhalten | S10 | ⬜ |
 | 31 | „Einstellungen → Durchsuchen…" öffnet einen Verzeichnisauswahldialog und übernimmt den gewählten Pfad korrekt ins Textfeld; Speicherortwechsel wirkt wie zuvor erst nach Neustart | S10 | ⬜ |
 | 32 | `Repeato-0.1.0.exe` installiert und startet Repeato auf einem Windows-Rechner ohne separat installiertes Java (Installations-Assistent, Startmenü-/Desktop-Verknüpfung, Deinstallation über „Apps") | S11 | ⬜ |
+| 33 | Countdown-Karte erscheint vor Aufnahme und Wiedergabe mittig und lässt sich mit `Esc` abbrechen | S-UI3 | ⬜ |
+| 34 | Aufnahme-Leiste liegt sichtbar über der aufgezeichneten Anwendung, die Laufzeit läuft, und die Anwendung behält den Tastaturfokus | S-UI3 | ⬜ |
+| 35 | „Stoppen" in der Leiste führt zum Speichern-Dialog, „Verwerfen" nach Rückfrage nicht | S-UI3 | ⬜ |
+| 36 | Not-Aus während Countdown und während Aufnahme lässt kein schwebendes Fenster zurück | S-UI3 | ⬜ |
+| 37 | Vorwarnfenster zeigt Zeitplan und Fortschrittsbalken; „Jetzt starten" startet sofort | S-UI3 | ⬜ |
 
 Hinweis zu #9/#10: Die dortige Abnahme fand vermutlich bei 100 % Skalierung statt — der
 DPI-Bug (#23) trat erst bei 150 % zutage. Kein Widerspruch, aber #23/#24 sind die genauere

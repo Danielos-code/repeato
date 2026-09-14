@@ -2,6 +2,7 @@ package org.repeato.ui.theme;
 
 import javax.swing.UIManager;
 import java.awt.Color;
+import java.awt.Font;
 
 /**
  * Farb-/Radius-Konstanten für das UI-Redesign (`docs/plan.md` §26), aus dem Mockup-CSS
@@ -38,6 +39,17 @@ public final class RepeatoTheme {
     public static final Color DANGER_DARK = Color.decode(DANGER_DARK_HEX);
     public static final Color DANGER_BG = Color.decode(DANGER_BG_HEX);
 
+    // --- Schwebende Overlays (Aufnahme-Leiste, Countdown-Karte; Mockups 1c/1d) -----------
+    // Bewusst nicht theme-abhängig: Die Overlays liegen über fremden Anwendungen, nicht über
+    // der eigenen Oberfläche — sie sollen sich in beiden Themes gleich deutlich von dem
+    // abheben, was zufällig darunter liegt.
+    public static final Color OVERLAY_BG = Color.decode("#16181c");
+    public static final Color RECORD_DOT = Color.decode("#e2604a");
+    public static final Color OVERLAY_TEXT = Color.WHITE;
+    public static final Color OVERLAY_TEXT_SECONDARY = new Color(255, 255, 255, 179);
+    public static final Color OVERLAY_TEXT_FAINT = new Color(255, 255, 255, 115);
+    public static final Color OVERLAY_FILL_SUBTLE = new Color(255, 255, 255, 31);
+
     // --- Text-Stufen (Hell/Dunkel) ------------------------------------------------------
     private static final String TEXT_PRIMARY_LIGHT_HEX = "#16181c";
     private static final String TEXT_PRIMARY_DARK_HEX = "#e8eaed";
@@ -70,6 +82,11 @@ public final class RepeatoTheme {
     /** Windows-Äquivalent zu `ui-monospace`/Menlo im Mockup, für Koordinaten/Dauern/Hotkeys. */
     public static final String MONOSPACE_FONT = "Consolas";
 
+    /** Monospace-Schrift in der gewünschten Größe — für Koordinaten, Dauern und Hotkey-Hinweise. */
+    public static Font monospace(int size) {
+        return new Font(MONOSPACE_FONT, Font.PLAIN, size);
+    }
+
     /**
      * Globale FlatLaf-Overrides für Hell/Dunkel — nach {@code UIManager.setLookAndFeel(...)}
      * aufzurufen (Boot: {@code Main.main}; Laufzeit-Wechsel: {@code MainFrame#applyTheme}).
@@ -93,6 +110,14 @@ public final class RepeatoTheme {
         UIManager.put("Tree.selectionBackground", selectionTint());
         UIManager.put("Tree.selectionForeground", textPrimary());
         UIManager.put("Tree.selectionInactiveBackground", selectionTint());
+    }
+
+    /**
+     * Trennlinie auf einer Fläche — bewusst halbtransparent statt als eigener Hex-Wert, damit
+     * sie auf Karten und auf dem Fensterhintergrund gleich dezent bleibt.
+     */
+    public static Color divider() {
+        return dark ? new Color(255, 255, 255, 28) : new Color(0, 0, 0, 26);
     }
 
     /** Ob gerade das dunkle Theme aktiv ist — von {@link #apply(boolean)} gesetzt. */

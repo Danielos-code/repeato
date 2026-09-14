@@ -26,8 +26,10 @@ import org.repeato.recorder.Recorder;
 import org.repeato.recorder.RecorderConfig;
 import org.repeato.recorder.ScreenCapture;
 import org.repeato.recorder.SystemClock;
+import org.repeato.schedule.ScheduleEntry;
 import org.repeato.schedule.ScheduleStore;
 import org.repeato.schedule.Scheduler;
+import org.repeato.settings.HotkeyText;
 import org.repeato.settings.Settings;
 import org.repeato.settings.SettingsStore;
 import org.repeato.store.ExternalChangeException;
@@ -43,6 +45,7 @@ import org.slf4j.LoggerFactory;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JCheckBoxMenuItem;
+import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JMenu;
@@ -101,6 +104,10 @@ public class MainFrame extends JFrame {
 
     private static final Logger log = LoggerFactory.getLogger(MainFrame.class);
 
+    /** Beschriftungen der Rückfrage vor dem Verwerfen — zugleich der Rückgabewert des Dialogs. */
+    private static final String DISCARD_OPTION = "Verwerfen";
+    private static final String KEEP_RECORDING_OPTION = "Weiter aufnehmen";
+
     private final Store store;
     private final JNativeHookInputSource globalHook;
     private final ControlCenter controlCenter;
@@ -155,6 +162,8 @@ public class MainFrame extends JFrame {
     private final Optional<AutostartInstaller> autostartInstaller;
     private Settings settings;
     private ScheduledStartWindow activeScheduledStartWindow;
+    private CountdownOverlay activeCountdown;
+    private RecordingBar recordingBar;
 
     public MainFrame(Store store, JNativeHookInputSource globalHook, ControlCenter controlCenter,
                       HotkeyDispatcher hotkeys, EchoSuppressor echo, ScheduleStore scheduleStore,
@@ -385,7 +394,7 @@ public class MainFrame extends JFrame {
                     c.setBackground(row % 2 == 0 ? RepeatoTheme.surface() : RepeatoTheme.surfaceSubtle());
                 }
                 if (column == 0 || column == 2) {
-                    c.setFont(new java.awt.Font(RepeatoTheme.MONOSPACE_FONT, java.awt.Font.PLAIN, 12));
+                    c.setFont(RepeatoTheme.monospace(12));
                 }
                 return c;
             }
@@ -579,7 +588,7 @@ public class MainFrame extends JFrame {
 
     private JLabel buildStatusBar() {
         statusLabel.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
-        statusLabel.setFont(new java.awt.Font(RepeatoTheme.MONOSPACE_FONT, java.awt.Font.PLAIN, 11));
+        statusLabel.setFont(RepeatoTheme.monospace(11));
         statusLabel.setForeground(RepeatoTheme.textMuted());
         return statusLabel;
     }
@@ -783,8 +792,31 @@ public class MainFrame extends JFrame {
         countdownCancelled = false;
         recordButton.setEnabled(false);
         playButton.setEnabled(false);
-        CountdownRunner.run(statusLabel, settings.countdownSecondsManual, () -> countdownCancelled,
+        showCountdown("Aufnahme", "Stoppen mit " + stopRecordingHotkeyText(),
                 this::startRecordingNow, this::enableRecordAndPlayButtons);
+    }
+
+    /**
+     * Countdown-Karte vor Aufnahme und Wiedergabe (S-UI3, Mockup 1d links) — {@code
+     * countdownCancelled} bleibt die Abbruchquelle für Not-Aus-Hotkey und Stopp-Knopf, die
+     * Karte kennt zusätzlich Esc und ihren eigenen Abbrechen-Knopf.
+     */
+    private void showCountdown(String title, String subtitle, Runnable onFinish, Runnable onCancel) {
+        activeCountdown = CountdownOverlay.show(this, title, subtitle, settings.countdownSecondsManual,
+                () -> countdownCancelled,
+                () -> {
+                    activeCountdown = null;
+                    onFinish.run();
+                },
+                () -> {
+                    activeCountdown = null;
+                    setStatus("Abgebrochen");
+                    onCancel.run();
+                });
+    }
+
+    private String stopRecordingHotkeyText() {
+        return HotkeyText.display(settings.hotkeyToggleRecording);
     }
 
     private void startRecordingNow() {
@@ -798,16 +830,11 @@ public class MainFrame extends JFrame {
         playButton.setEnabled(false);
         setState(TrayIconController.State.RECORDING);
         setStatus("Aufnahme läuft …");
+        recordingBar = RecordingBar.show(stopRecordingHotkeyText(), this::stopRecording, this::discardRecording);
     }
 
     private void stopRecording() {
-        controlCenter.setRecorder(null);
-        recording = false;
-        recordButton.setText("● Aufnahme");
-        enableRecordAndPlayButtons();
-        setState(TrayIconController.State.IDLE);
-
-        List<RawEvent> events = recorder.events();
+        List<RawEvent> events = endRecording();
         if (events.isEmpty()) {
             setStatus("Aufnahme beendet — keine Ereignisse");
             return;
@@ -816,6 +843,58 @@ public class MainFrame extends JFrame {
         List<Action> actions = Compactor.compact(
                 events, recorder.thumbnails(), settings.defaultCoordinateMode, screens, true);
         promptAndSaveNewMacro(actions, screens);
+    }
+
+    /**
+     * „Verwerfen" in der Aufnahme-Leiste (Mockup 1c): beendet die Aufnahme ohne Speichern-Dialog.
+     * Mit Rückfrage, weil sonst eine lange Aufnahme mit einem Klick weg wäre — die Aufnahme läuft
+     * während der Rückfrage weiter, „Weiter aufnehmen" muss also nichts fortsetzen.
+     */
+    private void discardRecording() {
+        if (!recording || !confirmDiscardRecording()) {
+            return;
+        }
+        int discarded = endRecording().size();
+        setStatus("Aufnahme verworfen (" + discarded + " Ereignisse nicht gespeichert)");
+    }
+
+    /**
+     * Der Dialog muss selbst {@code alwaysOnTop} sein — das Hauptfenster liegt während einer
+     * Aufnahme typischerweise hinter der aufgezeichneten Anwendung, und die Aufnahme-Leiste ist
+     * kein Fenster, das seine Kindfenster nach vorn zieht.
+     */
+    private boolean confirmDiscardRecording() {
+        JOptionPane pane = new JOptionPane(
+                "<html><div style='width:320px'>Die bisher erfassten Schritte werden nicht gespeichert.<br>"
+                        + "Mit „Stoppen\" kannst du sie stattdessen als neues Makro ablegen.</div></html>",
+                JOptionPane.WARNING_MESSAGE, JOptionPane.YES_NO_OPTION, null,
+                new Object[]{DISCARD_OPTION, KEEP_RECORDING_OPTION}, KEEP_RECORDING_OPTION);
+        JDialog dialog = pane.createDialog(recordingBar, "Aufnahme verwerfen?");
+        dialog.setAlwaysOnTop(true);
+        dialog.setVisible(true);
+        dialog.dispose();
+        return DISCARD_OPTION.equals(pane.getValue());
+    }
+
+    /**
+     * Gemeinsamer Abschluss von Stoppen und Verwerfen: Hook abklemmen, Oberfläche zurückstellen,
+     * schwebende Leiste schließen — und die Rohereignisse für den Aufrufer zurückgeben.
+     */
+    private List<RawEvent> endRecording() {
+        controlCenter.setRecorder(null);
+        recording = false;
+        recordButton.setText("● Aufnahme");
+        enableRecordAndPlayButtons();
+        setState(TrayIconController.State.IDLE);
+        closeRecordingBar();
+        return recorder.events();
+    }
+
+    private void closeRecordingBar() {
+        if (recordingBar != null) {
+            recordingBar.close();
+            recordingBar = null;
+        }
     }
 
     /**
@@ -887,11 +966,24 @@ public class MainFrame extends JFrame {
         playButton.setEnabled(false);
         recordButton.setEnabled(false);
         stopButton.setEnabled(true);
-        CountdownRunner.run(statusLabel, settings.countdownSecondsManual, () -> countdownCancelled,
-                this::startPlaybackNow, () -> {
-                    enableRecordAndPlayButtons();
-                    stopButton.setEnabled(false);
-                });
+        showCountdown(macroDisplayName(), playbackSummary(), this::startPlaybackNow, () -> {
+            enableRecordAndPlayButtons();
+            stopButton.setEnabled(false);
+        });
+    }
+
+    /** Dateiname ohne Endung — Identität eines Makros ist der Dateiname (`docs/plan.md` §12). */
+    private String macroDisplayName() {
+        return Store.baseName(currentLoaded.relativePath());
+    }
+
+    /** Untertitel der Countdown-Karte: die Wiedergabeparameter, mit denen gleich gestartet wird (Mockup 1d). */
+    private String playbackSummary() {
+        String speed = String.valueOf(speedSpinner.getValue()).replace('.', ',') + "× Geschwindigkeit";
+        String repeats = infiniteCheckBox.isSelected()
+                ? "endlos"
+                : repeatSpinner.getValue() + " Durchläufe";
+        return speed + " · " + repeats + (dryRunCheckBox.isSelected() ? " · Dry-Run" : "");
     }
 
     private void startPlaybackNow() {
@@ -993,8 +1085,20 @@ public class MainFrame extends JFrame {
 
     /** Stop-Knopf: bricht sowohl einen laufenden Countdown als auch eine laufende Wiedergabe ab. */
     private void onStopClicked() {
-        countdownCancelled = true;
+        cancelCountdown();
         stopPlayback();
+    }
+
+    /**
+     * {@code countdownCancelled} bleibt gesetzt, auch wenn gerade keine Karte offen ist: Der
+     * Countdown fragt das Feld pro Tick ab, und ein Abbruch darf nicht davon abhängen, ob die
+     * Karte selbst erreichbar war.
+     */
+    private void cancelCountdown() {
+        countdownCancelled = true;
+        if (activeCountdown != null) {
+            activeCountdown.cancel();
+        }
     }
 
     /**
@@ -1003,7 +1107,7 @@ public class MainFrame extends JFrame {
      * (`docs/plan.md` §10).
      */
     private void notAus() {
-        countdownCancelled = true;
+        cancelCountdown();
         if (activeScheduledStartWindow != null) {
             activeScheduledStartWindow.cancel();
         } else if (recording) {
@@ -1019,12 +1123,13 @@ public class MainFrame extends JFrame {
      * Reagiert auf einen fälligen Zeitplan-Lauf ({@link Scheduler.Listener#onDue}) — vom
      * Scheduler-Hintergrundthread aus `Main` aufgerufen, deshalb der Sprung auf den EDT.
      */
-    public void triggerScheduledRun(Macro macro, String description) {
+    public void triggerScheduledRun(Macro macro, String macroName, ScheduleEntry entry) {
         SwingUtilities.invokeLater(() -> {
             if (activeScheduledStartWindow != null) {
                 return; // überlappende geplante Läufe sind nicht vorgesehen
             }
-            activeScheduledStartWindow = ScheduledStartWindow.show(this, description, settings.countdownSecondsScheduled,
+            activeScheduledStartWindow = ScheduledStartWindow.show(this, macroName, ScheduleText.describe(entry),
+                    settings.countdownSecondsScheduled,
                     () -> {
                         activeScheduledStartWindow = null;
                         playMacro(macro, scheduledPlaybackOptions());
@@ -1102,7 +1207,7 @@ public class MainFrame extends JFrame {
 
     private void exitApplication() {
         if (recording) {
-            stopRecording();
+            stopRecording(); // schließt die Aufnahme-Leiste mit
         }
         if (player != null) {
             player.requestStop();

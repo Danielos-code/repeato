@@ -1,24 +1,18 @@
 package org.repeato.ui;
 
-import org.repeato.schedule.DailySchedule;
-import org.repeato.schedule.OnceSchedule;
 import org.repeato.schedule.ScheduleCalculator;
 import org.repeato.schedule.ScheduleClock;
 import org.repeato.schedule.ScheduleEntry;
 import org.repeato.schedule.SystemScheduleClock;
-import org.repeato.schedule.WeeklySchedule;
 
 import javax.swing.table.AbstractTableModel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
-import java.time.format.TextStyle;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 /**
  * Zeitplan-Liste eines einzelnen Makros im {@code ScheduleDialog} (`docs/plan.md` §13) — analog
@@ -97,31 +91,12 @@ public class ScheduleTableModel extends AbstractTableModel {
     public Object getValueAt(int row, int column) {
         ScheduleEntry entry = entries.get(row);
         return switch (column) {
-            case 0 -> typeLabel(entry);
+            case 0 -> ScheduleText.typeLabel(entry);
             case 1 -> entry.time.toString();
-            case 2 -> describeWhen(entry);
+            case 2 -> ScheduleText.describeWhen(entry);
             case 3 -> describeNextRun(entry);
             case 4 -> isOrphaned(entry) ? "verwaist" : "";
             default -> "";
-        };
-    }
-
-    private String typeLabel(ScheduleEntry entry) {
-        return switch (entry) {
-            case OnceSchedule ignored -> "EINMALIG";
-            case DailySchedule ignored -> "TÄGLICH";
-            case WeeklySchedule ignored -> "WÖCHENTLICH";
-        };
-    }
-
-    private String describeWhen(ScheduleEntry entry) {
-        return switch (entry) {
-            case OnceSchedule once -> once.date.toString();
-            case DailySchedule ignored -> "";
-            case WeeklySchedule weekly -> weekly.daysOfWeek.stream()
-                    .sorted()
-                    .map(day -> day.getDisplayName(TextStyle.SHORT, Locale.GERMAN))
-                    .collect(Collectors.joining(", "));
         };
     }
 

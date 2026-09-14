@@ -7,8 +7,6 @@ import javax.swing.SwingConstants;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics;
-import java.awt.Graphics2D;
-import java.awt.RenderingHints;
 
 /**
  * iOS-artiger Pillen-Schalter (Mockup-Durchgang `docs/plan.md` §26) — FlatLaf/Swing bringen
@@ -55,9 +53,7 @@ public class ToggleSwitch extends JToggleButton {
 
     @Override
     protected void paintComponent(Graphics g) {
-        Graphics2D g2 = (Graphics2D) g.create();
-        try {
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        Paints.antialiased(g, g2 -> {
             int w = getWidth();
             int h = getHeight();
             Color track = isSelected() ? currentAccent() : RepeatoTheme.toggleTrackOff();
@@ -68,9 +64,7 @@ public class ToggleSwitch extends JToggleButton {
             int knobX = isSelected() ? w - INSET - knobSize : INSET;
             g2.setColor(Color.WHITE);
             g2.fillOval(knobX, INSET, knobSize, knobSize);
-        } finally {
-            g2.dispose();
-        }
+        });
     }
 
     /** Fällt auf die statische Akzentfarbe zurück, falls kein Theme-Override gesetzt ist. */

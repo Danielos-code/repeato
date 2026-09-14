@@ -41,6 +41,11 @@ class HotkeyTextTest {
     }
 
     @Test
+    void nullTextIstUngueltig() {
+        assertTrue(HotkeyText.parse(null).isEmpty());
+    }
+
+    @Test
     void unbekannterTastennameIstUngueltig() {
         assertTrue(HotkeyText.parse("CTRL,NICHT_EXISTENT").isEmpty());
     }
@@ -53,5 +58,29 @@ class HotkeyTextTest {
     @Test
     void formatiertZurueckAlsKommagetrennteListe() {
         assertEquals("CTRL,ALT,R", HotkeyText.format(List.of("CTRL", "ALT", "R")));
+    }
+
+    // --- Anzeigeform (S-UI3): Hotkey-Hinweis in Aufnahme-Leiste und Countdown-Karte -------
+
+    @Test
+    void zeigtModifierMitDeutschenNamenUndPluszeichen() {
+        assertEquals("Strg+Alt+R", HotkeyText.display(List.of("CTRL", "ALT", "R")));
+    }
+
+    @Test
+    void zeigtWeitereModifierDeutsch() {
+        assertEquals("Umschalt+Windows+F1", HotkeyText.display(List.of("SHIFT", "META", "F1")));
+    }
+
+    @Test
+    void zeigtEinzelneTasteInGemischterSchreibweise() {
+        assertEquals("Pause", HotkeyText.display(List.of("PAUSE")));
+    }
+
+    /** Ein nicht belegter Hotkey (`docs/plan.md` §15: frei belegbar) darf kein "null" anzeigen. */
+    @Test
+    void zeigtLeereBelegungAlsLeerenText() {
+        assertEquals("", HotkeyText.display(List.of()));
+        assertEquals("", HotkeyText.display(null));
     }
 }
