@@ -49,7 +49,7 @@ public final class Main {
         SettingsStore settingsStore = new SettingsStore(Store.defaultRoot());
         Settings settings = loadSettingsForStartup(settingsStore);
 
-        boolean dark = "DARK".equals(settings.theme);
+        boolean dark = settings.isDarkTheme();
         try {
             UIManager.setLookAndFeel(dark ? new FlatDarkLaf() : new FlatLightLaf());
             RepeatoTheme.apply(dark);

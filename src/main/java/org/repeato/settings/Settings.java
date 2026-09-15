@@ -1,5 +1,6 @@
 package org.repeato.settings;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import org.repeato.control.ControlAction;
 import org.repeato.model.CoordinateMode;
 
@@ -47,6 +48,16 @@ public class Settings {
 
     /** {@code "LIGHT"} oder {@code "DARK"}. */
     public String theme = "LIGHT";
+
+    /**
+     * Einzige Stelle, die {@link #theme} gegen den String {@code "DARK"} prüft.
+     * {@code @JsonIgnore}, weil Jackson einen parameterlosen {@code isXxx()}-Getter sonst als
+     * eigenes, beim Rundlauf unbekanntes Feld {@code darkTheme} mitserialisiert hätte.
+     */
+    @JsonIgnore
+    public boolean isDarkTheme() {
+        return "DARK".equals(theme);
+    }
 
     /** Steuert den Kompakt-Modus im „Ansicht"-Menü — analog {@code theme}. */
     public boolean compactMode = false;

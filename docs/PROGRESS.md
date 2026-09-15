@@ -15,9 +15,9 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 
 | | |
 |---|---|
-| **Aktiver Slice** | S-UI4 · Schritt-Editor (Mockup 1h) — implementiert, wartet auf manuelle Abnahme |
+| **Aktiver Slice** | S-UI5 · Einstellungen (Mockup 1f) — implementiert, wartet auf manuelle Abnahme |
 | **Zuletzt abgeschlossen** | S9 · Einstellungen, Logging, Abnahme (vom Nutzer manuell abgenommen, 2026-09-08) |
-| **Nächster Schritt** | S-UI1–S-UI4 manuell abnehmen (Punkte 33–42), dann S-UI5 (Einstellungen, Mockup 1f); daneben weiterhin offen: S11 manuell abnehmen (Abnahmeliste Punkt 32), S10 manuell abnehmen (Punkte 29–31), Mehrmonitor-Fix manuell auf Windows nachtesten |
+| **Nächster Schritt** | S-UI1–S-UI5 manuell abnehmen (Punkte 33–46), dann S-UI6 (Kompakt-Modus + Tray, Mockup 1g); daneben weiterhin offen: S11 manuell abnehmen (Abnahmeliste Punkt 32), S10 manuell abnehmen (Punkte 29–31), Mehrmonitor-Fix manuell auf Windows nachtesten |
 | **Blockiert durch** | nichts |
 | **CI** | `.github/workflows/test.yml` führt seit 2026-09-13 `mvn test` bei jedem Push/PR aus (`docs/plan.md` §25) — deckt nur die automatisiert testbare Kern-Logik ab, ersetzt nicht die manuelle Abnahme unten |
 
@@ -55,7 +55,7 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 | S-UI2 | Hauptfenster fertigstellen (Mockup 1a Teil 2) | 🟡 | Baum (Kategorien + Schritt-Zähler), Schrittliste (alternierend + Monospace), Kopfzeile, Statuszeile im neuen Look — implementiert, gebaut, per Screenshot geprüft; wartet auf manuelle Abnahme |
 | S-UI3 | Aufnahme-Leiste + Countdown-Overlay (Mockup 1c, 1d) | 🟡 | Schwebende Leiste, Countdown-Karte und neues Vorwarnfenster ersetzen den Status-Label-Countdown — implementiert, gebaut, per Screenshot gegen die Mockups geprüft; wartet auf manuelle Abnahme |
 | S-UI4 | Schritt-Editor (Mockup 1h) | 🟡 | `ActionEditDialog` im neuen Look, plus Duplizieren/Verschieben/Löschen direkt im Dialog — implementiert, gebaut, `mvn test` grün (258 Tests); Bildschirmprüfung gegen Mockup 1h in dieser Sitzung nicht automatisierbar (Fensterfokus ließ sich per Skript nicht zuverlässig setzen), wartet auf manuelle Abnahme |
-| S-UI5 | Einstellungen (Mockup 1f) | ⬜ | `SettingsDialog` als `JDialog` mit Seiten-Navigation |
+| S-UI5 | Einstellungen (Mockup 1f) | 🟡 | `SettingsDialog` als `JDialog` mit Seiten-Navigation — implementiert, gebaut, per Screenshot gegen Mockup 1f geprüft (Hell-Theme); wartet auf manuelle Abnahme |
 | S-UI6 | Kompakt-Modus + Tray (Mockup 1g) | ⬜ | Kompakt-Leiste im neuen Look (beide Themes); Tray-Grenze dokumentiert |
 | S-UI7 | Zeitplan-Übersicht (Mockup 1e) | ⬜ | `ScheduleOverviewDialog` über alle Makros, `active`/`lastRunAt` runden |
 | S-UI8 | Feinschliff UI-Redesign | ⬜ | Abstände/Typografie/Dunkel-Theme über alle Screens konsistent |
@@ -562,6 +562,42 @@ sind als Kurzbefehle gedacht, nicht als Teil des Speichern-Flusses.
 
 ---
 
+## S-UI5 · Einstellungen 🟡
+
+Mockup 1f, `docs/plan.md` §26 (Abschnitt „S-UI5"). `SettingsDialog` war bisher ein reiner
+`JOptionPane`-Wrapper um ein einspaltiges `GridBagLayout`-Formular; jetzt ein eigenständiger,
+weiterhin nativ dekorierter `JDialog` (Strukturmuster von `ActionEditDialog`, S-UI4) mit
+Kategorie-Navigation links (Allgemein, Hotkeys, Wiedergabe, Darstellung, Erweitert) und den
+Feldern der gewählten Kategorie rechts.
+
+**Drei Abweichungen vom Mockup, mit dem Nutzer geklärt:**
+
+| Mockup zeigt | Entscheidung | Grund |
+|---|---|---|
+| Theme-Schalter „Hell / Dunkel / System" | **Nur Hell/Dunkel** | „System" bräuchte OS-Theme-Erkennung — neue Funktionalität. |
+| Schalter „Beim Schließen im Tray behalten" | **Weggelassen** | Verhalten ist fest verdrahtet, ein Schalter dafür wäre irreführend. |
+| Koordinatenmodus-Karten „Fensterrelativ"/„Absolut" | **„Bildschirmrelativ"/„Absolut (Bildschirm)"** | `WINDOW_RELATIVE` existiert nicht (§6, bewusst „Future"). |
+
+**Bewusste Korrektur gegenüber S9:** Theme (und neu Kompakt-Modus) stecken jetzt auch im
+Dialog, synchron zum „Ansicht"-Menü — `MainFrame.openSettingsDialog()` gleicht nach dem
+Schließen ab und hält beide `JCheckBoxMenuItem`s (jetzt Instanzfelder) aktuell. Details und
+die Kategorie-Zuordnung der 15 Felder in `docs/plan.md` §26.
+
+**Automatisiert getestet:** keine neuen Bausteine — reine Layout-Arbeit auf vorhandenen
+Feldern/Widgets (`SegmentedControl`, `ToggleSwitch`), `mvn test` weiterhin grün (258 Tests).
+
+**Nur manuell abnehmbar** (reines Swing, Architekturregel 1)
+- [x] `SettingsDialog` neu gebaut, `mvn package` erfolgreich
+- [x] Auf der Entwicklungsmaschine (Xorg) per Screenshot gegen Mockup 1f geprüft: alle fünf
+  Kategorien im Hell-Theme (Kategorie-Navigation, Speicherort+Durchsuchen, Koordinatenmodus-
+  Karten, Hotkey-Felder, Delay-Kappung-Abhängigkeit, Theme-Segmented-Control, alle Toggles)
+- [ ] Dunkel-Theme-Screenshot in dieser Sitzung nicht verwertbar — ein Wegwerf-Testharness
+  scheiterte an einem X11/GTK-Rendering-Artefakt (reproduzierbar auch mit einem hartcodierten
+  Testfenster ganz ohne Bezug zu `SettingsDialog`, siehe `docs/plan.md` §26 S-UI5); Punkte
+  43–46 unten stehen für die manuelle Abnahme durch den Nutzer
+
+---
+
 ## Manuelle Abnahme
 
 Vom **Nutzer** auf Windows oder in einer Linux-Xorg-Sitzung durchzuführen.
@@ -611,6 +647,10 @@ Auf der Entwicklungsmaschine (Wayland) nicht prüfbar. Quelle: `docs/plan.md` §
 | 40 | „Duplizieren" im Editor fügt eine Kopie direkt hinter dem Schritt ein und schließt den Dialog, Schrittliste aktualisiert sich | S-UI4 | ⬜ |
 | 41 | „Nach oben"/„Nach unten" im Editor verschieben den Schritt (am ersten/letzten Schritt deaktiviert), „Löschen" entfernt ihn — jeweils Dialog schließt sich danach | S-UI4 | ⬜ |
 | 42 | `Esc` schließt den Schritt-Editor wie „Abbrechen" | S-UI4 | ⬜ |
+| 43 | Einstellungen-Dialog: Kategorien links sind klickbar, wechseln die Feldergruppe rechts sofort | S-UI5 | ⬜ |
+| 44 | Theme (Hell/Dunkel) und Kompakt-Modus im Dialog wirken nach „Speichern" wie die bisherigen Menüpunkte und bleiben mit „Ansicht" synchron (beide Richtungen) | S-UI5 | ⬜ |
+| 45 | Koordinatenmodus-Karte anklicken übernimmt den gewählten Modus nach „Speichern" korrekt (`SCREEN_RELATIVE`/`ABSOLUTE`) | S-UI5 | ⬜ |
+| 46 | „Durchsuchen…" öffnet weiterhin den Verzeichnisauswahldialog; ungültige Hotkey-Eingabe zeigt die Warnung und hält den Dialog offen statt ihn zu schließen | S-UI5 | ⬜ |
 
 Hinweis zu #9/#10: Die dortige Abnahme fand vermutlich bei 100 % Skalierung statt — der
 DPI-Bug (#23) trat erst bei 150 % zutage. Kein Widerspruch, aber #23/#24 sind die genauere

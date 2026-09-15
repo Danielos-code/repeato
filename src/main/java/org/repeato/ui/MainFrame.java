@@ -141,6 +141,9 @@ public class MainFrame extends JFrame {
     private JSplitPane splitPane;
     private JPanel extraControlsPanel;
     private Dimension expandedSize = new Dimension(900, 600);
+    /** Für den Sync mit dem Einstellungen-Dialog (S-UI5) nach {@link #openSettingsDialog()}. */
+    private JCheckBoxMenuItem darkThemeMenuItem;
+    private JCheckBoxMenuItem compactModeMenuItem;
 
     private LoadedMacro currentLoaded;
     private TrayIconController tray;
@@ -252,12 +255,12 @@ public class MainFrame extends JFrame {
 
     private JMenu buildViewMenu() {
         JMenu viewMenu = new JMenu("Ansicht");
-        JCheckBoxMenuItem darkTheme = new JCheckBoxMenuItem("Dunkles Thema", "DARK".equals(settings.theme));
-        darkTheme.addActionListener(e -> onThemeToggled(darkTheme.isSelected()));
-        viewMenu.add(darkTheme);
-        JCheckBoxMenuItem compactMode = new JCheckBoxMenuItem("Kompakter Modus", settings.compactMode);
-        compactMode.addActionListener(e -> onCompactModeToggled(compactMode.isSelected()));
-        viewMenu.add(compactMode);
+        darkThemeMenuItem = new JCheckBoxMenuItem("Dunkles Thema", settings.isDarkTheme());
+        darkThemeMenuItem.addActionListener(e -> onThemeToggled(darkThemeMenuItem.isSelected()));
+        viewMenu.add(darkThemeMenuItem);
+        compactModeMenuItem = new JCheckBoxMenuItem("Kompakter Modus", settings.compactMode);
+        compactModeMenuItem.addActionListener(e -> onCompactModeToggled(compactModeMenuItem.isSelected()));
+        viewMenu.add(compactModeMenuItem);
         return viewMenu;
     }
 
@@ -271,12 +274,26 @@ public class MainFrame extends JFrame {
 
     /** Öffnet den Einstellungen-Dialog (S9, `docs/plan.md` §15) und wendet gültige Änderungen sofort an. */
     private void openSettingsDialog() {
+        boolean darkBefore = settings.isDarkTheme();
+        boolean compactBefore = settings.compactMode;
+
         if (!SettingsDialog.edit(this, settings)) {
             return;
         }
         trySaveSettings();
         screenshotsCheckBox.setSelected(settings.screenshotsEnabled);
         hotkeys.rebind(settings.hotkeyBindings());
+
+        boolean darkAfter = settings.isDarkTheme();
+        if (darkAfter != darkBefore) {
+            applyTheme(darkAfter);
+        }
+        darkThemeMenuItem.setSelected(darkAfter);
+        if (settings.compactMode != compactBefore) {
+            applyCompactMode(settings.compactMode);
+        }
+        compactModeMenuItem.setSelected(settings.compactMode);
+
         setStatus("Einstellungen gespeichert");
     }
 

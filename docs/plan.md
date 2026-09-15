@@ -1283,3 +1283,69 @@ Umweg über einen JSON-String) — funktioniert für jeden Aktionstyp ohne Anpas
 Aktions-Registry offen ist (Architekturregel 3). Die drei Fußzeilen-Links wirken sofort auf
 die gespeicherte Aktion, unabhängig von noch ungespeicherten Formular-Änderungen — sie sind
 als Kurzbefehle gedacht, nicht Teil des Speichern-Flusses.
+
+### S-UI5: Einstellungen (umgesetzt 2026-09-15)
+
+`SettingsDialog` war bisher ein reiner `JOptionPane`-Wrapper um ein langes
+`GridBagLayout`-Formular mit allen 15 Feldern in einer Spalte. Mockup 1f zeigt stattdessen ein
+zweispaltiges Layout: links eine Kategorie-Navigation (Allgemein, Hotkeys, Wiedergabe,
+Darstellung, Erweitert), rechts die Felder der gewählten Kategorie. Umgesetzt als
+eigenständiger, weiterhin nativ dekorierter `JDialog` nach dem Strukturmuster von
+`ActionEditDialog` (S-UI4) statt des `JOptionPane`-Wrappers.
+
+Das Mockup selbst legt die Zuordnung der 15 Felder auf die fünf Kategorien nicht fest (es
+zeigt nur einen statischen Screenshot mit „Allgemein" aktiv und allen Feldgruppen sichtbar).
+Gewählte Aufteilung: **Allgemein** — Speicherort der Makros, Koordinatenmodus; **Hotkeys** —
+die drei Hotkey-Felder; **Wiedergabe** — Wiederholungspause, Delay-Kappung, beide
+Countdown-Dauern, Tippintervall; **Darstellung** — Theme, Kompakt-Modus; **Erweitert** —
+Klick-Screenshots (an/aus + Ausschnittmaße), Maus-Abtastschwellen.
+
+Drei Abweichungen vom Mockup, mit dem Nutzer geklärt:
+
+| Mockup zeigt | Entscheidung | Grund |
+|---|---|---|
+| Theme-Schalter „Hell / Dunkel / System" (3-fach) | **Nur Hell/Dunkel** (`SegmentedControl`, 2 Optionen) | „System" bräuchte OS-Theme-Erkennung — neue Funktionalität, nicht Teil dieser Slice. |
+| Schalter „Beim Schließen im Tray behalten" | **Weggelassen** | Verhalten ist fest verdrahtet (Fenster schließen ≠ Beenden, immer aktiv). Ein Schalter für eine nicht vorhandene Konfigurierbarkeit wäre irreführend — analog zu „Position neu wählen" in S-UI4. |
+| Koordinatenmodus-Karten „Fensterrelativ" / „Absolut" | **„Bildschirmrelativ" (`SCREEN_RELATIVE`) / „Absolut (Bildschirm)" (`ABSOLUTE`)** | `WINDOW_RELATIVE` existiert nicht — laut §6 bewusst „Future, nicht im MVP". Karten sind auf die echten zwei Modi ummünzt. |
+
+**Bewusste Korrektur gegenüber S9:** Der bisherige Klassenkommentar von `SettingsDialog`
+begründete explizit, warum Theme *nicht* im Dialog steckt („zweites Steuerelement für
+denselben Wert liefe auseinander"). Mit Mockup 1f wird das aufgehoben — Theme (und neu auch
+Kompakt-Modus) bekommen hier einen Platz, synchron zum bestehenden „Dunkles Thema"/„Kompakter
+Modus"-Menüpunkt in „Ansicht". `MainFrame.openSettingsDialog()` merkt sich `settings.theme`/
+`settings.compactMode` vor dem Öffnen, ruft nach dem Schließen bei Änderung `applyTheme(...)`/
+`applyCompactMode(...)` auf und setzt die beiden `JCheckBoxMenuItem`s (jetzt Instanzfelder
+statt lokaler Variablen in `buildViewMenu()`) neu — beide Steuerelemente schreiben/lesen
+exakt `settings.theme`/`settings.compactMode`, kein zweiter Zustand.
+
+**Widget-Wiederverwendung:** `SegmentedControl` (Theme), `ToggleSwitch` (Kompakt-Modus,
+Klick-Screenshots, Delay-Kappung — ersetzt die bisherigen `JCheckBox`en). Für die
+auswählbaren Koordinatenmodus-Karten gibt es kein bestehendes Widget (`CardPanel` hat keinen
+Selektionszustand, `fill`/`borderColor` sind `final`) — zwei dialog-lokale `JPanel`s mit
+eigenem `paintComponent` (blauer Rahmen + Tönung wenn ausgewählt) übernehmen das, ebenso die
+Kategorie-Navigation links (`NavRow`, dieselbe Technik). Kein neues Widget in `ui/widgets`,
+da nur hier gebraucht.
+
+**Layout-Falle beim Umsetzen:** Ein einfaches `JPanel` hat standardmäßig eine unbegrenzte
+`maximumSize`. Da die Kategorie-Inhalte über `CardLayout` geschaltet werden und `CardLayout`
+den sichtbaren Karteireiter immer auf die Größe der **größten** Karte streckt, verschluckte
+ohne Gegenmaßnahme ausgerechnet die erste Zeile der kürzesten Kategorie („Allgemein") den
+gesamten Höhenüberschuss zur längsten („Wiedergabe") — sichtbar als ein auf ein Vielfaches
+aufgeblähtes Eingabefeld. Behoben, indem jede über die neue Hilfsmethode `addColumn(...)`
+eingefügte Zeile ihre `maximumSize`-Höhe auf die eigene `preferredSize`-Höhe gedeckelt bekommt
+(Breite bleibt `MAX_VALUE`, damit z. B. `switchRow`s Glue-Trick zum Rechtsbündigen weiter
+funktioniert).
+
+**Validierung beim Speichern, kleine Korrektur:** Bisher schloss der Dialog bei ungültiger
+Hotkey-Eingabe trotz Warnung kommentarlos (`JOptionPane.showConfirmDialog` lieferte `false`,
+Eingabe verloren). Als echter `JDialog` bleibt er jetzt bei ungültiger Eingabe offen (Warnung
+zeigen, nicht schließen).
+
+**Selbstprüfung:** Auf der Xorg-Entwicklungssitzung per Screenshot gegen Mockup 1f geprüft
+(alle fünf Kategorien, Hell-Theme) — Layout, Kategorie-Navigation, Koordinatenmodus-Karten,
+Toggles und Segmented-Control entsprechen dem Mockup. Ein automatisierter Dunkel-Theme-
+Screenshot über einen Wegwerf-Testharness scheiterte an einem Rendering-Artefakt dieser
+X11/GTK-Umgebung (reproduzierbar auch mit einem hartcodierten Testfenster ganz ohne Bezug zu
+`SettingsDialog` — vermutlich ein Compositor-/Fenstermanager-Effekt bei dunkel dekorierten
+Fenstern, nicht im Code begründet); die Dunkel-Darstellung ist deshalb wie gehabt nur manuell
+zu bestätigen (`docs/plan.md` §18).
