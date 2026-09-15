@@ -1184,12 +1184,15 @@ Bildschirm läuft.
 
 Nachtrag vom 13.09.2026 — Nutzer hat Mockups (`docs/design/repeato-mockups.dc.html`, 8 Screens 1a–1h)
 für einen neuen visuellen Look vorgelegt. Ziel ist die **optische** Umsetzung der bestehenden
-Funktionalität, kein neues Feature-Set — mit drei ausdrücklich mit dem Nutzer geklärten
+Funktionalität, kein neues Feature-Set — mit vier ausdrücklich mit dem Nutzer geklärten
 Ausnahmen, die über reine Optik hinausgehen:
 
-1. **Fensterrahmen bleibt nativ.** Die macOS-artigen Ampelpunkte in den Mockups werden nicht
-   nachgebaut — native Windows-Titelleiste und -Fensterverwaltung (Verschieben, Snap) bleiben
-   erhalten. Nur der Fensterinhalt wird neu gestaltet.
+1. **Fensterrahmen bleibt nativ — außer im Kompakt-Modus.** Die macOS-artigen Ampelpunkte in
+   den Mockups werden nicht nachgebaut — native Windows-Titelleiste und -Fensterverwaltung
+   (Verschieben, Snap) bleiben für das Hauptfenster erhalten, nur der Fensterinhalt wird neu
+   gestaltet. **Ausnahme (S-UI6, geklärt 2026-09-15):** Der Kompakt-Modus (Mockup 1g) wird
+   mockup-treu als eigenes undekoriertes, abgerundetes schwebendes Fenster gebaut statt als
+   geschrumpftes Hauptfenster — Details im S-UI6-Abschnitt unten.
 2. **Schritt-Editor bleibt Dialog.** Mockup 1h zeigt ihn als eingebettetes Seitenpanel; das
    wird nicht übernommen, um MainFrame nicht strukturell umzubauen — `ActionEditDialog` bleibt
    ein Dialog, nur optisch angeglichen.
@@ -1349,3 +1352,72 @@ X11/GTK-Umgebung (reproduzierbar auch mit einem hartcodierten Testfenster ganz o
 `SettingsDialog` — vermutlich ein Compositor-/Fenstermanager-Effekt bei dunkel dekorierten
 Fenstern, nicht im Code begründet); die Dunkel-Darstellung ist deshalb wie gehabt nur manuell
 zu bestätigen (`docs/plan.md` §18).
+
+### S-UI6: Kompakt-Modus + Tray (umgesetzt 2026-09-15)
+
+Mockup 1g (Artboard-Label „Kompakt-Modus (dunkel) · Tray-Menü") zeigt den Kompakt-Modus nicht
+als geschrumpftes Hauptfenster, sondern als schwebende, abgerundete, undekorierte Karte —
+optisch wie die Aufnahme-Leiste aus S-UI3 (`RecordingBar`), nur dauerhaft statt temporär.
+Bisher schrumpfte `MainFrame` per `setVisible(false)` auf `splitPane`/`statusLabel`/
+`extraControlsPanel` + `pack()`, blieb aber ein natives, dekoriertes Fenster mit Menüleiste.
+
+**Mit dem Nutzer geklärt — vierte Ausnahme zu Punkt 1 oben:** Der Kompakt-Modus wird
+mockup-treu als eigenes schwebendes `JWindow` (`CompactBar`) gebaut, nicht als Restyling des
+geschrumpften Hauptfensters. Konsequenz: **Solange Kompakt-Modus aktiv ist, sind Menüleiste
+und „Einstellungen" nicht erreichbar** — man muss erst über den Erweitern-Knopf („⤢") zurück
+ins Vollfenster. Das ist eine echte Verhaltensänderung gegenüber vorher (die Menüleiste blieb
+bisher im Kompakt-Modus sichtbar), aber bewusstes Ergebnis der gewählten Architektur — alle
+drei Aktionen (Aufnahme/Wiedergabe/Stopp) und die globalen Hotkeys bleiben uneingeschränkt
+nutzbar.
+
+Vier Abweichungen vom Mockup, mit dem Nutzer geklärt:
+
+| Mockup zeigt | Entscheidung | Grund |
+|---|---|---|
+| Dropdown „Rechnungen exportieren ⌄" (Makro wechseln) | **Statisches Label, kein Dropdown, kein Chevron** | Makro wechseln bräuchte den Baum, der im Kompakt-Modus nicht existiert — neue Funktion, nicht Teil dieser Slice. Chevron auf nicht-klickbarem Feld wäre irreführend (gleiche Begründung wie beim Aktionstyp-Feld in S-UI4). |
+| Statuszeile „nächster Lauf 07:30" | **Weggelassen** | Bräuchte eine Scheduler-Abfrage nach dem nächsten Lauf für das aktuell geladene Makro — Gegenstand von S-UI7 (Zeitplan-Übersicht), wird dort einheitlich gebaut statt hier vorgezogen. |
+| Nur „Abspielen"-Knopf + ein kleines Icon | **Alle drei bestehenden Aktionen** (Aufnahme/Wiedergabe/Stopp) bleiben als Knöpfe erhalten | Kompakt-Modus darf keine Funktion verlieren. |
+| Nur dunkle Variante gezeigt | **Folgt dem aktuellen App-Theme (hell/dunkel)** statt der fixen `RepeatoTheme.OVERLAY_*`-Palette | Anders als die S-UI3-Overlays (schweben über fremden Programmen, deshalb bewusst theme-unabhängig dunkel) **ersetzt** der Kompakt-Modus die primäre App-Oberfläche — er folgt deshalb `RepeatoTheme.surface()`/`textPrimary()`/`divider()`. |
+
+**Wiederverwendung statt Neubau:** Die Aktionsreihe in `CompactBar` sind die echten
+`recordButton`/`playButton`/`stopButton`-Instanzen aus `MainFrame`, per Swing-Reparenting
+(`Container.add(vorhandeneKomponente)`) aus dem `mainToolBar` ausgehängt und in die Karte
+gehängt — keine neuen Button-Instanzen, keine doppelte Enable/Disable-Buchführung (die ist an
+über zehn Stellen in `MainFrame` verteilt). Beim Verlassen des Kompakt-Modus wandern sie in
+derselben Reihenfolge zurück in `mainToolBar` (Feldname bewusst nicht `toolBar` — verdeckte
+sonst die gleichnamige lokale Variable in `buildStepEditorToolBar()`). Die
+Wiederholungs-Statuszeile („N× Wiederholungen"/
+„endlos") nutzt eine neue, TDD-gebaute Hilfsklasse `CompactStatusText` (Pendant zu
+`DurationText`/`ScheduleText`) — automatisiert getestet, da reine Formatierung.
+
+**Vereinfachung als Nebeneffekt:** Da `MainFrame` im Kompakt-Modus jetzt komplett versteckt
+wird statt zu schrumpfen, entfällt der bisherige `expandedSize`/`pack()`/`setSize()`-Mechanismus
+ersatzlos. Eine neue öffentliche Methode `MainFrame.openPrimaryWindow()` bündelt die
+Entscheidung „Kompakt-Karte oder Vollfenster zeigen" für die beiden Aufrufer, die das
+brauchen: den Programmstart (`Main.java`, ersetzt das bisherige `frame.setVisible(true)`) und
+den Tray-„Öffnen"-Menüpunkt (`TrayIconController.install` bekommt dafür einen `Runnable
+onOpen`-Parameter statt direkt eine `Frame`-Referenz zu halten).
+
+**Tray-Grenze weiterhin dokumentiert, keine Änderung nötig:** `TrayIconController` bleibt
+natives AWT-Chrome (`SystemTray`/`TrayIcon`/`PopupMenu`) und lässt sich nicht restylen (siehe
+„Bekannte Grenze" oben) — für S-UI6 wurde hier nur die Callback-Verdrahtung angepasst, keine
+Optik geändert.
+
+**Nachtrag (noch am 2026-09-15, nach Nutzer-Rückmeldung):** Ein undekoriertes Fenster hat
+keine native Titelleiste zum Verschieben — ohne Gegenmaßnahme wäre die Karte für immer an
+ihrer Anfangsposition festgenagelt, was besonders bei mehreren Monitoren oder wenn sie ein
+anderes Fenster verdeckt, unbrauchbar wäre. `CompactBar.makeDraggable(Component)` fängt
+`mousePressed`/`mouseDragged` auf der Kopfzeile (Titel-Label und der leere Rest der
+Kopfzeile, nicht der Erweitern-Knopf) ab und verschiebt das Fenster per `setLocation(...)`
+um die Differenz zur Ausgangsposition — das übliche Rezept für ziehbare undekorierte
+Swing-Fenster. Per Robot-Harness verifiziert (synthetische Maus-Drag-Sequenz, mehrfach
+wiederholt, Zielposition stimmte exakt mit der erwarteten Verschiebung überein).
+
+**Selbstprüfung:** Auf der Xorg-Entwicklungssitzung per Wegwerf-Testharness (Robot-Screenshot,
+X11 — auf der Wayland-Maschine laut Abschnitt „Entwicklungsumgebung" nicht verlässlich)
+gegen Mockup 1g geprüft, Hell- und Dunkel-Theme — Kartenlayout, Kopfzeile mit
+Erweitern-Symbol, Makro-Label, Aktionsreihe und Statuszeile entsprechen dem Mockup und passen
+sich sichtbar dem Theme an. Fenster-Lebenszyklus (Verstecken/Zeigen des Hauptfensters, Tray-
+„Öffnen" im Kompakt-Modus, Start mit `startMinimizedToTray` + `compactMode`) ist nur manuell
+in einer echten Xorg-Sitzung abnehmbar (`docs/plan.md` §18) — dafür bräuchte es den vollen
+App-Start mit JNativeHook/Tray, nicht nur die isolierte Komponente.

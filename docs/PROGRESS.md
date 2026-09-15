@@ -15,9 +15,9 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 
 | | |
 |---|---|
-| **Aktiver Slice** | S-UI5 · Einstellungen (Mockup 1f) — implementiert, wartet auf manuelle Abnahme |
+| **Aktiver Slice** | S-UI6 · Kompakt-Modus + Tray (Mockup 1g) — implementiert, wartet auf manuelle Abnahme |
 | **Zuletzt abgeschlossen** | S9 · Einstellungen, Logging, Abnahme (vom Nutzer manuell abgenommen, 2026-09-08) |
-| **Nächster Schritt** | S-UI1–S-UI5 manuell abnehmen (Punkte 33–46), dann S-UI6 (Kompakt-Modus + Tray, Mockup 1g); daneben weiterhin offen: S11 manuell abnehmen (Abnahmeliste Punkt 32), S10 manuell abnehmen (Punkte 29–31), Mehrmonitor-Fix manuell auf Windows nachtesten |
+| **Nächster Schritt** | S-UI1–S-UI6 manuell abnehmen (Punkte 33–53), dann S-UI7 (Zeitplan-Übersicht, Mockup 1e); daneben weiterhin offen: S11 manuell abnehmen (Abnahmeliste Punkt 32), S10 manuell abnehmen (Punkt 29, 31 — Punkt 30 durch S-UI6 ersetzt), Mehrmonitor-Fix manuell auf Windows nachtesten |
 | **Blockiert durch** | nichts |
 | **CI** | `.github/workflows/test.yml` führt seit 2026-09-13 `mvn test` bei jedem Push/PR aus (`docs/plan.md` §25) — deckt nur die automatisiert testbare Kern-Logik ab, ersetzt nicht die manuelle Abnahme unten |
 
@@ -48,7 +48,7 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 | S7 | Klick-Screenshots | ✅ | Schrittliste zeigt, worauf geklickt wurde |
 | S8 | Zeitplan & Autostart | ✅ | Makro startet zur geplanten Zeit mit Vorwarnung |
 | S9 | Einstellungen, Logging, Abnahme | ✅ | Manuelle Abnahmeliste vollständig durch |
-| S10 | Menü, Ansichtsmodus, Speicherort | 🟡 | Menüreihenfolge, Kompakt-Modus, Speicherort-Dialog manuell abgenommen |
+| S10 | Menü, Ansichtsmodus, Speicherort | 🟡 | Menüreihenfolge, Speicherort-Dialog manuell abgenommen (Kompakt-Modus-Teil durch S-UI6 ersetzt) |
 | S11 | Native Windows-Paketierung (jpackage) | 🟡 | Installer installiert und startet Repeato ohne separat installiertes Java |
 | S-UI0 | UI-Redesign: Doku (`docs/plan.md` §26) | ✅ | §26 + §23-Korrektur stehen, Slices unten angelegt |
 | S-UI1 | Design-Fundament + Werkzeugleiste (Mockup 1a Teil 1) | 🟡 | `RepeatoTheme`/`ToggleSwitch`/`SegmentedControl`/`Badge` stehen, Werkzeugleiste im neuen Look — implementiert, gebaut, per Screenshot gegen Mockup geprüft; wartet auf manuelle Nutzer-Abnahme |
@@ -56,7 +56,7 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 | S-UI3 | Aufnahme-Leiste + Countdown-Overlay (Mockup 1c, 1d) | 🟡 | Schwebende Leiste, Countdown-Karte und neues Vorwarnfenster ersetzen den Status-Label-Countdown — implementiert, gebaut, per Screenshot gegen die Mockups geprüft; wartet auf manuelle Abnahme |
 | S-UI4 | Schritt-Editor (Mockup 1h) | 🟡 | `ActionEditDialog` im neuen Look, plus Duplizieren/Verschieben/Löschen direkt im Dialog — implementiert, gebaut, `mvn test` grün (258 Tests); Bildschirmprüfung gegen Mockup 1h in dieser Sitzung nicht automatisierbar (Fensterfokus ließ sich per Skript nicht zuverlässig setzen), wartet auf manuelle Abnahme |
 | S-UI5 | Einstellungen (Mockup 1f) | 🟡 | `SettingsDialog` als `JDialog` mit Seiten-Navigation — implementiert, gebaut, per Screenshot gegen Mockup 1f geprüft (Hell-Theme); wartet auf manuelle Abnahme |
-| S-UI6 | Kompakt-Modus + Tray (Mockup 1g) | ⬜ | Kompakt-Leiste im neuen Look (beide Themes); Tray-Grenze dokumentiert |
+| S-UI6 | Kompakt-Modus + Tray (Mockup 1g) | 🟡 | Kompakt-Karte als eigenes schwebendes Fenster (beide Themes) statt geschrumpftem Hauptfenster; Tray-„Öffnen" respektiert Kompakt-Modus — implementiert, `mvn test` grün (261 Tests), per Screenshot gegen Mockup 1g geprüft; wartet auf manuelle Abnahme |
 | S-UI7 | Zeitplan-Übersicht (Mockup 1e) | ⬜ | `ScheduleOverviewDialog` über alle Makros, `active`/`lastRunAt` runden |
 | S-UI8 | Feinschliff UI-Redesign | ⬜ | Abstände/Typografie/Dunkel-Theme über alle Screens konsistent |
 
@@ -598,6 +598,48 @@ Feldern/Widgets (`SegmentedControl`, `ToggleSwitch`), `mvn test` weiterhin grün
 
 ---
 
+## S-UI6 · Kompakt-Modus + Tray 🟡
+
+Mockup 1g, `docs/plan.md` §26 (Abschnitt „S-UI6"). Anders als bisher (geschrumpftes
+Hauptfenster) ist der Kompakt-Modus jetzt eine eigene schwebende, undekorierte Karte
+(`CompactBar`, wie `RecordingBar` aus S-UI3) — **vierte Ausnahme** zu §26 Punkt 1 „natives
+Fensterrahmen bleibt", mit dem Nutzer für diese Slice geklärt. Solange Kompakt-Modus aktiv
+ist, sind Menüleiste und „Einstellungen" nicht erreichbar (Vollfenster ist komplett
+versteckt) — man muss erst über den Erweitern-Knopf zurück. Details/Abweichungstabelle in
+`docs/plan.md` §26 S-UI6.
+
+**Wiederverwendung statt Neubau:** Die echten `recordButton`/`playButton`/`stopButton`-
+Instanzen aus `MainFrame` werden per Swing-Reparenting in die Karte gehängt und beim
+Verlassen zurück in die Werkzeugleiste — keine doppelten Button-Instanzen, keine doppelte
+Enable/Disable-Buchführung. Neue öffentliche Methode `MainFrame.openPrimaryWindow()` bündelt
+„Kompakt-Karte oder Vollfenster zeigen" für Programmstart (`Main.java`) und Tray-„Öffnen"
+(`TrayIconController.install` bekommt dafür einen `Runnable onOpen`-Parameter statt direkt
+eine `Frame`-Referenz). Der bisherige `expandedSize`/`pack()`-Mechanismus entfällt ersatzlos.
+
+**Nachtrag nach Nutzer-Rückmeldung (noch am 2026-09-15):** Ein undekoriertes Fenster hat
+keine native Titelleiste zum Verschieben — ohne Gegenmaßnahme wäre die Karte an ihrer
+Anfangsposition festgenagelt. `CompactBar.makeDraggable(...)` fängt Ziehen an der Kopfzeile
+(Titel + leerer Kopfzeilen-Rest, nicht der Erweitern-Knopf) ab und bewegt das Fenster per
+`setLocation(...)`. Per Robot-Harness mit synthetischer Maus-Drag-Sequenz verifiziert
+(mehrfach wiederholt, Zielposition exakt wie erwartet).
+
+**Automatisiert getestet**
+- [x] `CompactStatusText.repeatSummary` — „N× Wiederholung(en)"/„endlos", TDD-first
+  (`CompactStatusTextTest`)
+- [x] `mvn test` weiterhin grün (261 Tests)
+
+**Nur manuell abnehmbar** (reines Swing, Architekturregel 1)
+- [x] `CompactBar` neu gebaut, `mvn compile`/`mvn test` erfolgreich
+- [x] Auf der Entwicklungsmaschine (aktuell Xorg) per Wegwerf-Testharness (Robot-Screenshot)
+  gegen Mockup 1g geprüft, Hell- und Dunkel-Theme — Kartenlayout, Kopfzeile mit
+  Erweitern-Symbol, Makro-Label, Aktionsreihe und Statuszeile passen und folgen dem Theme
+- [ ] Fenster-Lebenszyklus (Verstecken/Zeigen des Hauptfensters, Tray-„Öffnen" im
+  Kompakt-Modus, Start mit `startMinimizedToTray` + `compactMode`) braucht den vollen
+  App-Start mit JNativeHook/Tray — nur in einer echten Xorg-Sitzung oder auf Windows
+  abnehmbar; Punkte 47–53 unten stehen für die manuelle Abnahme durch den Nutzer
+
+---
+
 ## Manuelle Abnahme
 
 Vom **Nutzer** auf Windows oder in einer Linux-Xorg-Sitzung durchzuführen.
@@ -634,7 +676,7 @@ Auf der Entwicklungsmaschine (Wayland) nicht prüfbar. Quelle: `docs/plan.md` §
 | 27 | Einmaliger Hinweis erscheint beim allerersten Start und danach nicht mehr | S9 | ✅ |
 | 28 | Nach Wiedergabe/Aufnahme steht ein neuer Eintrag in `~/.repeato/logs/repeato.log` | S9 | ✅ |
 | 29 | Menüleiste zeigt die Reihenfolge Einstellungen, Zeitplan, Ansicht | S10 | ⬜ |
-| 30 | „Ansicht → Kompakter Modus" reduziert das Fenster auf Aufnahme/Stopp/Wiedergabe, stellt beim Zurückschalten das vorherige Layout wieder her, Zustand bleibt nach Neustart erhalten | S10 | ⬜ |
+| 30 | ~~„Ansicht → Kompakter Modus" reduziert das Fenster …~~ — **durch S-UI6 ersetzt** (eigene schwebende Karte statt geschrumpftem Fenster, siehe Punkte 47–53) | S10 | ❌ |
 | 31 | „Einstellungen → Durchsuchen…" öffnet einen Verzeichnisauswahldialog und übernimmt den gewählten Pfad korrekt ins Textfeld; Speicherortwechsel wirkt wie zuvor erst nach Neustart | S10 | ⬜ |
 | 32 | `Repeato-0.1.0.exe` installiert und startet Repeato auf einem Windows-Rechner ohne separat installiertes Java (Installations-Assistent, Startmenü-/Desktop-Verknüpfung, Deinstallation über „Apps") | S11 | ⬜ |
 | 33 | Countdown-Karte erscheint vor Aufnahme und Wiedergabe mittig und lässt sich mit `Esc` abbrechen | S-UI3 | ⬜ |
@@ -651,6 +693,14 @@ Auf der Entwicklungsmaschine (Wayland) nicht prüfbar. Quelle: `docs/plan.md` §
 | 44 | Theme (Hell/Dunkel) und Kompakt-Modus im Dialog wirken nach „Speichern" wie die bisherigen Menüpunkte und bleiben mit „Ansicht" synchron (beide Richtungen) | S-UI5 | ⬜ |
 | 45 | Koordinatenmodus-Karte anklicken übernimmt den gewählten Modus nach „Speichern" korrekt (`SCREEN_RELATIVE`/`ABSOLUTE`) | S-UI5 | ⬜ |
 | 46 | „Durchsuchen…" öffnet weiterhin den Verzeichnisauswahldialog; ungültige Hotkey-Eingabe zeigt die Warnung und hält den Dialog offen statt ihn zu schließen | S-UI5 | ⬜ |
+| 47 | Kompakt-Modus aktivieren (Menü) lässt das Hauptfenster verschwinden und zeigt die schwebende Karte mit korrektem Makronamen + Wiederholungs-Text | S-UI6 | ⬜ |
+| 48 | Aufnahme/Wiedergabe/Stopp funktionieren aus der Kompakt-Karte heraus identisch zum Vollfenster | S-UI6 | ⬜ |
+| 49 | Erweitern-Knopf („⤢") bringt das Vollfenster zurück, „Ansicht → Kompakter Modus" ist danach unchecked | S-UI6 | ⬜ |
+| 50 | Kompakt-Karte folgt Hell-/Dunkel-Theme beim Wechsel | S-UI6 | ⬜ |
+| 51 | Tray „Öffnen" holt im Kompakt-Modus die Karte nach vorne statt das Vollfenster zu erzwingen; im Vollfenster-Zustand weiterhin das Vollfenster | S-UI6 | ⬜ |
+| 52 | Start mit „Minimiert im Tray starten" **und** Kompakt-Modus zugleich aktiv: nichts erscheint beim Programmstart, erstes „Öffnen" aus dem Tray zeigt korrekt die Karte | S-UI6 | ⬜ |
+| 53 | Globale Hotkeys (Aufnahme-Toggle, Wiedergabe-Start, Stopp) funktionieren, während nur die Kompakt-Karte sichtbar ist | S-UI6 | ⬜ |
+| 54 | Kompakt-Karte lässt sich an der Kopfzeile per Ziehen frei auf dem Bildschirm verschieben (auch über Monitorgrenzen) | S-UI6 | ⬜ |
 
 Hinweis zu #9/#10: Die dortige Abnahme fand vermutlich bei 100 % Skalierung statt — der
 DPI-Bug (#23) trat erst bei 150 % zutage. Kein Widerspruch, aber #23/#24 sind die genauere

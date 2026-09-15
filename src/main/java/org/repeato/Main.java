@@ -90,7 +90,7 @@ public final class Main {
             frame.installTray();
             showFirstRunHintIfNeeded(frame, settingsStore, settings);
             if (!settings.startMinimizedToTray) {
-                frame.setVisible(true);
+                frame.openPrimaryWindow();
             }
         });
     }

@@ -75,6 +75,7 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Frame;
 import java.awt.GridLayout;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -140,10 +141,11 @@ public class MainFrame extends JFrame {
 
     private JSplitPane splitPane;
     private JPanel extraControlsPanel;
-    private Dimension expandedSize = new Dimension(900, 600);
+    private JToolBar mainToolBar;
     /** Für den Sync mit dem Einstellungen-Dialog (S-UI5) nach {@link #openSettingsDialog()}. */
     private JCheckBoxMenuItem darkThemeMenuItem;
     private JCheckBoxMenuItem compactModeMenuItem;
+    private CompactBar compactBar;
 
     private LoadedMacro currentLoaded;
     private TrayIconController tray;
@@ -203,17 +205,31 @@ public class MainFrame extends JFrame {
         stopButton.setEnabled(false);
         pauseButton.setEnabled(false);
 
-        setSize(expandedSize);
+        setSize(900, 600);
         setLocationRelativeTo(null);
-        if (settings.compactMode) {
-            applyCompactMode(true);
-        }
 
         refreshTree();
     }
 
     public void installTray() {
-        tray = TrayIconController.install(this, this::exitApplication).orElse(null);
+        tray = TrayIconController.install(this::openPrimaryWindow, this::exitApplication).orElse(null);
+    }
+
+    /**
+     * Zeigt Kompakt-Karte oder Vollfenster, je nach {@code settings.compactMode} — der einzige
+     * Weg, die App erstmals sichtbar zu machen (Programmstart, Tray „Öffnen"), damit beide
+     * Aufrufer nicht selbst zwischen den beiden Darstellungen unterscheiden müssen (S-UI6,
+     * `docs/plan.md` §26).
+     */
+    public void openPrimaryWindow() {
+        if (settings.compactMode) {
+            showCompactBar();
+            compactBar.toFront();
+        } else {
+            setVisible(true);
+            setExtendedState(Frame.NORMAL);
+            toFront();
+        }
     }
 
     /**
@@ -323,6 +339,7 @@ public class MainFrame extends JFrame {
             }
             settings.autostartEnabled = enable;
             settingsStore.save(settings);
+            setStatus(enable ? "Autostart eingerichtet" : "Autostart entfernt");
         } catch (IOException e) {
             log.warn("Autostart konnte nicht {} werden", enable ? "eingerichtet" : "entfernt", e);
             item.setSelected(!enable);
@@ -337,8 +354,8 @@ public class MainFrame extends JFrame {
     }
 
     private JToolBar buildToolBar() {
-        JToolBar toolBar = new JToolBar();
-        toolBar.setFloatable(false);
+        mainToolBar = new JToolBar();
+        mainToolBar.setFloatable(false);
         recordButton.addActionListener(e -> toggleRecording());
         playButton.addActionListener(e -> startPlayback());
         stopButton.addActionListener(e -> onStopClicked());
@@ -346,10 +363,10 @@ public class MainFrame extends JFrame {
         infiniteCheckBox.addActionListener(e -> repeatSpinner.setEnabled(!infiniteCheckBox.isSelected()));
         styleToolbarButtons();
         wireSpeedPresets();
-        toolBar.add(recordButton);
-        toolBar.add(playButton);
-        toolBar.add(stopButton);
-        toolBar.addSeparator();
+        mainToolBar.add(recordButton);
+        mainToolBar.add(playButton);
+        mainToolBar.add(stopButton);
+        mainToolBar.addSeparator();
 
         extraControlsPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         extraControlsPanel.add(pauseButton);
@@ -361,8 +378,8 @@ public class MainFrame extends JFrame {
         extraControlsPanel.add(toggleWithLabel(infiniteCheckBox, "endlos"));
         extraControlsPanel.add(toggleWithLabel(dryRunCheckBox, "Dry-Run"));
         extraControlsPanel.add(toggleWithLabel(screenshotsCheckBox, "Screenshots"));
-        toolBar.add(extraControlsPanel);
-        return toolBar;
+        mainToolBar.add(extraControlsPanel);
+        return mainToolBar;
     }
 
     /** Play/Stop im Akzent-/Neutral-Look, Aufnahme in Gefahrenfarbe (Mockup 1a, `docs/plan.md` §26). */
@@ -788,12 +805,17 @@ public class MainFrame extends JFrame {
     }
 
     private void updateTitle() {
-        if (currentLoaded == null) {
+        String name = currentMacroName();
+        if (name == null) {
             setTitle("Repeato");
             return;
         }
-        String name = currentLoaded.relativePath().getFileName().toString();
         setTitle("Repeato — " + name + (dirty ? " *" : ""));
+    }
+
+    /** Dateiname des aktuell geladenen Makros ohne Pfad — {@code null}, wenn keins geladen ist. */
+    private String currentMacroName() {
+        return currentLoaded != null ? currentLoaded.relativePath().getFileName().toString() : null;
     }
 
     private String headerText(Macro macro) {
@@ -1282,21 +1304,44 @@ public class MainFrame extends JFrame {
         trySaveSettings();
     }
 
-    /** Kompakt-Modus (`docs/plan.md` §23, S10): blendet alles außer Aufnahme/Stopp/Wiedergabe aus. */
+    /**
+     * Kompakt-Modus (S-UI6, `docs/plan.md` §26, Mockup 1g): eigene schwebende Karte
+     * ({@link CompactBar}) statt geschrumpftem Hauptfenster — deshalb keine Menüleiste im
+     * Kompakt-Modus erreichbar, das Vollfenster wird stattdessen komplett versteckt.
+     */
     private void applyCompactMode(boolean compact) {
         if (compact) {
-            expandedSize = getSize();
-        }
-        splitPane.setVisible(!compact);
-        statusLabel.setVisible(!compact);
-        extraControlsPanel.setVisible(!compact);
-        if (compact) {
-            pack();
+            showCompactBar();
+            setVisible(false);
         } else {
-            setSize(expandedSize);
+            mainToolBar.add(recordButton, 0);
+            mainToolBar.add(playButton, 1);
+            mainToolBar.add(stopButton, 2);
+            mainToolBar.revalidate();
+            mainToolBar.repaint();
+            if (compactBar != null) {
+                compactBar.close();
+                compactBar = null;
+            }
+            setVisible(true);
+            toFront();
         }
-        revalidate();
-        repaint();
+    }
+
+    /** Erzeugt die Kompakt-Karte, falls noch keine offen ist — idempotent für {@link #openPrimaryWindow()}. */
+    private void showCompactBar() {
+        if (compactBar != null) {
+            return;
+        }
+        String name = currentMacroName();
+        String macroLabel = name != null ? name : "Repeato";
+        String repeatSummary = CompactStatusText.repeatSummary(
+                (Integer) repeatSpinner.getValue(), infiniteCheckBox.isSelected());
+        compactBar = CompactBar.show(macroLabel, repeatSummary, recordButton, playButton, stopButton,
+                () -> {
+                    onCompactModeToggled(false);
+                    compactModeMenuItem.setSelected(false);
+                });
     }
 
     /** Bündelt das wiederkehrende Speichern-mit-Logging (`docs/plan.md` §15) für die einfachen Ansicht-/Verhalten-Umschalter. */

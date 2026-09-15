@@ -5,7 +5,6 @@ import org.slf4j.LoggerFactory;
 
 import java.awt.AWTException;
 import java.awt.Color;
-import java.awt.Frame;
 import java.awt.Graphics2D;
 import java.awt.Image;
 import java.awt.MenuItem;
@@ -42,8 +41,14 @@ public final class TrayIconController {
         this.trayIcon = trayIcon;
     }
 
-    /** Liefert leer, wenn die Plattform/Desktop-Umgebung kein Tray anbietet (z. B. manche Linux-Setups ohne Tray-Extension). */
-    public static Optional<TrayIconController> install(Frame frame, Runnable onExit) {
+    /**
+     * Liefert leer, wenn die Plattform/Desktop-Umgebung kein Tray anbietet (z. B. manche
+     * Linux-Setups ohne Tray-Extension). {@code onOpen} entscheidet, was „Öffnen" bedeutet —
+     * seit S-UI6 je nach Kompakt-Modus Vollfenster oder Kompakt-Karte
+     * ({@code MainFrame#openPrimaryWindow()}), deshalb kein direkter {@code Frame}-Zugriff mehr
+     * hier.
+     */
+    public static Optional<TrayIconController> install(Runnable onOpen, Runnable onExit) {
         if (!SystemTray.isSupported()) {
             log.warn("Kein SystemTray verfügbar — Fenster schließen beendet die App direkt");
             return Optional.empty();
@@ -52,7 +57,7 @@ public final class TrayIconController {
 
         PopupMenu menu = new PopupMenu();
         MenuItem open = new MenuItem("Öffnen");
-        open.addActionListener(e -> showFrame(frame));
+        open.addActionListener(e -> onOpen.run());
         MenuItem exit = new MenuItem("Beenden");
         menu.add(open);
         menu.addSeparator();
@@ -60,7 +65,7 @@ public final class TrayIconController {
 
         TrayIcon icon = new TrayIcon(iconImage(State.IDLE), "Repeato", menu);
         icon.setImageAutoSize(true);
-        icon.addActionListener(e -> showFrame(frame));
+        icon.addActionListener(e -> onOpen.run());
 
         try {
             tray.add(icon);
@@ -75,12 +80,6 @@ public final class TrayIconController {
         });
 
         return Optional.of(new TrayIconController(icon));
-    }
-
-    private static void showFrame(Frame frame) {
-        frame.setVisible(true);
-        frame.setExtendedState(Frame.NORMAL);
-        frame.toFront();
     }
 
     public void setState(State state) {
