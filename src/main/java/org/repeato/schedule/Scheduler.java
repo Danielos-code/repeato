@@ -80,6 +80,9 @@ public class Scheduler {
     }
 
     private void checkEntry(ScheduleEntry entry, ZonedDateTime from, ZonedDateTime now) {
+        if (!entry.active) {
+            return;
+        }
         Optional<ZonedDateTime> occurrence = calculator.nextOccurrence(entry, from);
         if (occurrence.isEmpty() || occurrence.get().isAfter(now)) {
             return;
@@ -96,7 +99,17 @@ public class Scheduler {
                     entry.id, scheduledFor);
             listener.onMissed(entry, scheduledFor);
         } else {
+            entry.lastRunAt = scheduledFor.toOffsetDateTime();
+            persistEntries();
             listener.onDue(entry, Path.of(entry.macroPath));
+        }
+    }
+
+    private void persistEntries() {
+        try {
+            scheduleStore.save(entries);
+        } catch (IOException e) {
+            log.warn("Zeitplan konnte nach einem ausgelösten Lauf nicht aktualisiert werden (lastRunAt)", e);
         }
     }
 

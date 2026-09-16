@@ -1421,3 +1421,86 @@ sich sichtbar dem Theme an. Fenster-Lebenszyklus (Verstecken/Zeigen des Hauptfen
 „Öffnen" im Kompakt-Modus, Start mit `startMinimizedToTray` + `compactMode`) ist nur manuell
 in einer echten Xorg-Sitzung abnehmbar (`docs/plan.md` §18) — dafür bräuchte es den vollen
 App-Start mit JNativeHook/Tray, nicht nur die isolierte Komponente.
+
+### S-UI7: Zeitplan-Übersicht (umgesetzt 2026-09-16)
+
+Mockup 1e zeigt eine Zeitplan-Übersicht über alle Makros hinweg — die bewusste Korrektur von
+§23 weiter oben in diesem Abschnitt (Punkt „Bewusste Korrektur von §23"). Neues
+`ScheduleOverviewDialog`, erreichbar über einen neuen Eintrag „Zeitplan-Übersicht…" im
+„Zeitplan"-Menü (oberhalb der bestehenden Autostart-/Tray-Checkboxen). Ergänzt, ersetzt aber
+nicht, die bestehende Pro-Makro-Verwaltung `ScheduleDialog` (weiterhin über das
+Baum-Kontextmenü) — ein Doppelklick auf eine Zeile der Übersicht öffnet genau diesen Dialog
+für das jeweilige Makro; die Übersicht selbst hat bewusst keine eigene Bearbeiten/
+Löschen-Logik, um `ScheduleDialog` als einzige Stelle für Voll-CRUD zu behalten.
+
+**Datenmodell-Erweiterung:** `ScheduleEntry` bekommt zwei neue Felder mit Feldinitialisierer
+(gleiches Migrations-Muster wie `Settings` in S9 — eine alte `schedule.json` ohne diese Felder
+bekommt beim Lesen automatisch Defaults):
+- `active` (Standard `true`) — vom `Scheduler` respektiert: `checkEntry` bricht ganz am Anfang
+  ab, wenn `!entry.active`, löst also weder `onDue` noch `onMissed` noch `onOrphaned` aus. Ein
+  pausierter Eintrag wird beim Reaktivieren nicht nachgeholt, es gilt einfach der nächste
+  reguläre Termin.
+- `lastRunAt` (`OffsetDateTime`, `null` = noch nie gelaufen) — vom `Scheduler` im `onDue`-Zweig
+  auf den geplanten Zeitpunkt (`scheduledFor`, nicht den Erkennungszeitpunkt) gesetzt und sofort
+  über `scheduleStore.save(entries)` persistiert, vor dem eigentlichen `listener.onDue(...)`.
+  Bewusst `OffsetDateTime` statt `ZonedDateTime` — Letzteres rundläuft über `ScheduleCodec`
+  ohne die IANA-Zone (nur der Offset bleibt erhalten), ein beim Testen aufgefallener
+  Jackson-Rundlauf-Unterschied zu `OffsetDateTime`; für die reine Anzeige reicht der Offset,
+  `Macro.createdAt` löst dasselbe Problem seit S1 genauso.
+
+**Neue Formatierungshelfer in `ScheduleText`** (ergänzend zu den S-UI3-Methoden, TDD):
+`repeatSummary(entry)` liefert „einmalig"/„täglich"/„wöchentlich · Mo., Mi." ohne Uhrzeit-Anteil
+(die Übersicht zeigt Uhrzeit bereits in eigenen Spalten). `relativeDate(target, now)` liefert
+„heute"/„gestern"/„morgen" bei Tagesdifferenz -1/0/+1, sonst „{Wochentag-Kürzel} dd.MM."
+innerhalb der laufenden Kalenderwoche (Montag–Sonntag um `now`), sonst nur „dd.MM." — deckt die
+drei Mockup-Beispiele ab.
+
+**`ScheduleOverviewTableModel`** (neu, automatisiert testbar): fünf Spalten `Makro |
+Wiederholung | Nächster Lauf | Letzter Lauf | Aktiv` über alle Einträge aller Makros, anders
+als `ScheduleTableModel` (ein Makro je Dialog). Makro-Anzeigename kommt aus
+`Store.baseName(...)` statt der Makro-Beschreibung — dieselbe Bezeichnung wie im Baum, ohne
+jede Makrodatei nur für den Namen laden zu müssen. Spalte „Aktiv" ist editierbar
+(`Boolean`-Spaltenklasse), `setValueAt` mutiert `entry.active` direkt; Persistenz übernimmt der
+Dialog (Modell mutiert, Dialog speichert — gleiches Trennungsmuster wie `ScheduleTableModel`/
+`ScheduleDialog`).
+
+**`ScheduleOverviewDialog`** (neu, nur manuell abnehmbar): eigenständiger, nativ dekorierter
+`JDialog` nach dem Strukturmuster von `SettingsDialog`/`ActionEditDialog`. Kopfzeile mit
+Anzahl **eindeutiger** `macroPath`-Werte („N geplante Makros") und einem „Mit Windows
+starten"-`ToggleSwitch`; Tabelle mit grau ausgeblendeten Zeilen für pausierte Einträge
+(eigener `TableCellRenderer`, Vordergrundfarbe nach `entry.active`) und `ToggleSwitch` statt
+Standard-Checkbox in der „Aktiv"-Spalte (eigener `TableCellRenderer`/`TableCellEditor`); unten
+eine „Neuer Zeitplan"-Leiste (Makro-Auswahl, `SegmentedControl` einmalig/täglich/wöchentlich,
+Stunde/Minute-Spinner, „Hinzufügen"-Knopf im Akzent-Stil).
+
+Zwei Abweichungen vom Mockup, mit Begründung:
+
+| Mockup zeigt | Entscheidung | Grund |
+|---|---|---|
+| Zusätzlicher „Makro planen"-Knopf oben rechts neben dem Toggle | **Weggelassen** | Die untere „Neuer Zeitplan"-Leiste deckt exakt dieselbe Aktion vollständig ab (Makro + Typ + Zeit + Hinzufügen) — ein zweiter Einstiegspunkt für dieselbe Aktion wäre reine Redundanz. |
+| „Wöchentlich" in der unteren Leiste legt direkt mit Zeit aus der Leiste an | Bei „wöchentlich" öffnet „Hinzufügen" stattdessen den bestehenden `ScheduleEntryEditDialog` (mit vorbelegtem Makro) | Die kompakte Leiste hat keinen Platz für eine Wochentage-Auswahl; `ScheduleEntryEditDialog` deckt das schon vollständig ab (Uhrzeit + Wochentage) — kein Grund, das nachzubauen. Bei „einmalig"/„täglich" legt „Hinzufügen" den Eintrag direkt aus der Leiste an (bei „einmalig" mit dem heutigen Datum als Default, mangels Datumsfeld in der Leiste — nachträglich über Doppelklick → `ScheduleDialog` → „Bearbeiten…" änderbar). |
+
+**„Mit Windows starten"-Toggle:** `MainFrame.onAutostartToggled` wurde in eine
+wiederverwendbare Methode `applyAutostart(boolean enable): boolean` extrahiert
+(Erfolg/Fehlschlag als Rückgabewert statt direkter `JCheckBoxMenuItem`-Kopplung), die sowohl
+der bestehende Menüpunkt als auch der neue Schalter im Übersicht-Dialog aufrufen — beide
+bleiben danach synchron (gleiches Sync-Muster wie Theme/Kompakt-Modus zwischen Menü und
+`SettingsDialog`, S-UI5).
+
+**Bewusst nicht Teil dieser Slice:** der volle Tray-Kontextmenü-Ausbau aus Mockup 1g
+(„Zuletzt abspielen", „Zeitplan pausieren" als globaler Schalter, „Einstellungen" im Menü) —
+das ist Mockup-1g/S-UI6-Scope, und ein globaler „alle Zeitpläne pausieren"-Schalter ist eine
+andere Funktion als das neue Pro-Eintrag-`active`-Feld hier. Ebenfalls nicht enthalten: Live-
+Aktualisierung der Tabelle während der Dialog offen bleibt, wenn der `Scheduler` im
+Hintergrund tickt — der Dialog liest einmalig beim Öffnen (und nach jeder eigenen Änderung
+neu), wie `ScheduleDialog` es für den Pro-Makro-Fall auch tut.
+
+**Selbstprüfung:** Auf der Xorg-Entwicklungssitzung per Wegwerf-Testharness (Robot-Screenshot)
+gegen Mockup 1e geprüft, Hell- und Dunkel-Theme — Kopfzeile, Tabellenlayout, graue
+Inaktiv-Zeile, Toggle-Optik und „Neuer Zeitplan"-Leiste entsprechen dem Mockup und folgen dem
+Theme. Dabei einen Anzeigefehler gefunden und behoben: „Letzter Lauf" zeigte anfangs volle
+Sekunden-/Nanosekunden-Präzision (`ZonedDateTime.toLocalTime().toString()`) statt „HH:mm" —
+jetzt über einen festen `DateTimeFormatter`, mit TDD-Testfall
+(`ScheduleOverviewTableModelTest.letzterLaufRundetAufMinutenOhneSekundenAnzuzeigen`). Rest wie
+alle bisherigen Swing-Slices **nur manuell verifizierbar** (`docs/plan.md` §18) —
+Scheduler-Verhalten über einen Neustart hinweg, Toggle-Wirkung auf laufende Zeitplan-Ticks.

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 
 import java.time.LocalTime;
+import java.time.OffsetDateTime;
 
 /**
  * Ein geplanter Start (`docs/plan.md` §13). Anders als {@link org.repeato.model.action.Action}
@@ -29,4 +30,10 @@ public sealed abstract class ScheduleEntry permits OnceSchedule, DailySchedule, 
     public String macroPath;
 
     public LocalTime time;
+
+    /** Vom {@link Scheduler} beim Auslösen respektiert — pausierte Einträge lösen nichts aus. */
+    public boolean active = true;
+
+    /** Vom {@link Scheduler} nach jedem ausgelösten Lauf gesetzt; {@code null} = noch nie gelaufen. */
+    public OffsetDateTime lastRunAt;
 }

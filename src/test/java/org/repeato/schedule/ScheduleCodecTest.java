@@ -6,11 +6,14 @@ import java.io.IOException;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ScheduleCodecTest {
@@ -32,6 +35,8 @@ class ScheduleCodecTest {
         daily.id = "daily-1";
         daily.macroPath = "Test.macro.json";
         daily.time = LocalTime.parse("18:30");
+        daily.active = false;
+        daily.lastRunAt = OffsetDateTime.parse("2026-09-09T07:30:00+02:00");
 
         WeeklySchedule weekly = new WeeklySchedule();
         weekly.id = "weekly-1";
@@ -52,9 +57,25 @@ class ScheduleCodecTest {
 
         DailySchedule readDaily = assertInstanceOf(DailySchedule.class, read.entries.get(1));
         assertEquals(daily.time, readDaily.time);
+        assertFalse(readDaily.active);
+        assertEquals(daily.lastRunAt, readDaily.lastRunAt);
 
         WeeklySchedule readWeekly = assertInstanceOf(WeeklySchedule.class, read.entries.get(2));
         assertEquals(weekly.daysOfWeek, readWeekly.daysOfWeek);
+        assertTrue(readWeekly.active);
+        assertNull(readWeekly.lastRunAt);
+    }
+
+    @Test
+    void alteDateiOhneActiveUndLastRunAtBekommtDefaults() throws IOException {
+        String json = "{\"formatVersion\": 1, \"entries\": [{\"type\": \"DAILY\", \"id\": \"d1\", "
+                + "\"macroPath\": \"Test.macro.json\", \"time\": \"09:00\"}]}";
+
+        Schedule read = codec.readFromString(json);
+
+        DailySchedule entry = assertInstanceOf(DailySchedule.class, read.entries.get(0));
+        assertTrue(entry.active);
+        assertNull(entry.lastRunAt);
     }
 
     @Test

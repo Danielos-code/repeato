@@ -15,9 +15,9 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 
 | | |
 |---|---|
-| **Aktiver Slice** | S-UI6 · Kompakt-Modus + Tray (Mockup 1g) — implementiert, wartet auf manuelle Abnahme |
+| **Aktiver Slice** | S-UI7 · Zeitplan-Übersicht (Mockup 1e) — implementiert, wartet auf manuelle Abnahme |
 | **Zuletzt abgeschlossen** | S9 · Einstellungen, Logging, Abnahme (vom Nutzer manuell abgenommen, 2026-09-08) |
-| **Nächster Schritt** | S-UI1–S-UI6 manuell abnehmen (Punkte 33–53), dann S-UI7 (Zeitplan-Übersicht, Mockup 1e); daneben weiterhin offen: S11 manuell abnehmen (Abnahmeliste Punkt 32), S10 manuell abnehmen (Punkt 29, 31 — Punkt 30 durch S-UI6 ersetzt), Mehrmonitor-Fix manuell auf Windows nachtesten |
+| **Nächster Schritt** | S-UI1–S-UI7 manuell abnehmen (Punkte 33–58), dann S-UI8 (Feinschliff UI-Redesign); daneben weiterhin offen: S11 manuell abnehmen (Abnahmeliste Punkt 32), S10 manuell abnehmen (Punkt 29, 31 — Punkt 30 durch S-UI6 ersetzt), Mehrmonitor-Fix manuell auf Windows nachtesten |
 | **Blockiert durch** | nichts |
 | **CI** | `.github/workflows/test.yml` führt seit 2026-09-13 `mvn test` bei jedem Push/PR aus (`docs/plan.md` §25) — deckt nur die automatisiert testbare Kern-Logik ab, ersetzt nicht die manuelle Abnahme unten |
 
@@ -57,7 +57,7 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 | S-UI4 | Schritt-Editor (Mockup 1h) | 🟡 | `ActionEditDialog` im neuen Look, plus Duplizieren/Verschieben/Löschen direkt im Dialog — implementiert, gebaut, `mvn test` grün (258 Tests); Bildschirmprüfung gegen Mockup 1h in dieser Sitzung nicht automatisierbar (Fensterfokus ließ sich per Skript nicht zuverlässig setzen), wartet auf manuelle Abnahme |
 | S-UI5 | Einstellungen (Mockup 1f) | 🟡 | `SettingsDialog` als `JDialog` mit Seiten-Navigation — implementiert, gebaut, per Screenshot gegen Mockup 1f geprüft (Hell-Theme); wartet auf manuelle Abnahme |
 | S-UI6 | Kompakt-Modus + Tray (Mockup 1g) | 🟡 | Kompakt-Karte als eigenes schwebendes Fenster (beide Themes) statt geschrumpftem Hauptfenster; Tray-„Öffnen" respektiert Kompakt-Modus — implementiert, `mvn test` grün (261 Tests), per Screenshot gegen Mockup 1g geprüft; wartet auf manuelle Abnahme |
-| S-UI7 | Zeitplan-Übersicht (Mockup 1e) | ⬜ | `ScheduleOverviewDialog` über alle Makros, `active`/`lastRunAt` runden |
+| S-UI7 | Zeitplan-Übersicht (Mockup 1e) | 🟡 | `ScheduleOverviewDialog` über alle Makros, `active`/`lastRunAt` runden — implementiert, `mvn test` grün (277 Tests), per Screenshot gegen Mockup 1e geprüft (Hell/Dunkel); wartet auf manuelle Abnahme |
 | S-UI8 | Feinschliff UI-Redesign | ⬜ | Abstände/Typografie/Dunkel-Theme über alle Screens konsistent |
 
 Plan-Details: `~/.claude/plans/cryptic-juggling-lampson.md` sowie `docs/plan.md` §26.
@@ -640,6 +640,50 @@ Anfangsposition festgenagelt. `CompactBar.makeDraggable(...)` fängt Ziehen an d
 
 ---
 
+## S-UI7 · Zeitplan-Übersicht 🟡
+
+Mockup 1e, `docs/plan.md` §26 (Abschnitt „S-UI7"). Ergänzt die bestehende Pro-Makro-Verwaltung
+(`ScheduleDialog`, weiterhin über das Baum-Kontextmenü) um eine globale Übersicht aller
+Zeitplan-Einträge über alle Makros hinweg — bewusste Korrektur von §23, siehe §26.
+
+**Datenmodell:** `ScheduleEntry` um `active` (Standard `true`) und `lastRunAt`
+(`OffsetDateTime`, `null` = noch nie gelaufen) erweitert, Feldinitialisierer statt
+Format-Versionssprung (altes `schedule.json` bekommt automatisch Defaults, wie bei `Settings`
+in S9). `Scheduler.checkEntry` überspringt pausierte Einträge (`!entry.active`) komplett —
+weder `onDue` noch `onMissed` noch `onOrphaned` — und setzt/persistiert `lastRunAt` beim
+Auslösen (`scheduledFor`, nicht der Erkennungszeitpunkt).
+
+**Automatisiert getestet**
+- [x] `SchedulerTest` (+2): pausierte Einträge lösen nichts aus; `onDue` setzt `lastRunAt` und
+  persistiert durch
+- [x] `ScheduleCodecTest` (+2): Rundlauf inkl. `active`/`lastRunAt`, alte Datei ohne diese
+  Felder bekommt Defaults
+- [x] `ScheduleTextTest` (+5): `repeatSummary` (Wiederholung ohne Uhrzeit) und `relativeDate`
+  (heute/gestern/morgen, Wochentag-Kürzel innerhalb der laufenden Woche, sonst nur Datum)
+- [x] `ScheduleOverviewTableModelTest` (neu, 9): alle fünf Spalten je Aktionstyp, „Aktiv" als
+  editierbare `Boolean`-Spalte, „Letzter Lauf" rundet auf Minuten (Fehler beim
+  Screenshot-Abgleich gefunden und mit Testfall behoben — siehe unten)
+
+**Nur manuell abnehmbar** (reines Swing, Architekturregel 1)
+- [x] `ScheduleOverviewDialog` neu gebaut (Kopfzeile mit Anzahl + „Mit Windows starten"-
+  Toggle, Tabelle mit grau ausgeblendeten pausierten Zeilen und `ToggleSwitch` in der
+  „Aktiv"-Spalte, „Neuer Zeitplan"-Leiste unten), `mvn package` erfolgreich
+- [x] Neuer Menüpunkt „Zeitplan-Übersicht…" im „Zeitplan"-Menü, oberhalb der bestehenden
+  Autostart-/Tray-Checkboxen
+- [x] `MainFrame.applyAutostart(boolean): boolean` aus `onAutostartToggled` extrahiert, vom
+  Menüpunkt und vom neuen Übersicht-Toggle gemeinsam genutzt — beide bleiben synchron
+- [x] Auf der Entwicklungsmaschine (Xorg) per Wegwerf-Testharness (Robot-Screenshot) gegen
+  Mockup 1e geprüft, Hell- und Dunkel-Theme — dabei den Sekunden/Nanosekunden-Anzeigefehler
+  bei „Letzter Lauf" gefunden und behoben (siehe Testliste oben)
+- [ ] Manuelle Abnahme durch den Nutzer (Punkte 55–58)
+
+**Zwei Abweichungen vom Mockup** (Begründung in `docs/plan.md` §26 S-UI7): der zusätzliche
+„Makro planen"-Knopf oben rechts fehlt (redundant zur „Neuer Zeitplan"-Leiste unten); bei
+„wöchentlich" öffnet „Hinzufügen" den bestehenden `ScheduleEntryEditDialog` statt direkt aus
+der Leiste anzulegen (kein Platz für eine Wochentage-Auswahl dort).
+
+---
+
 ## Manuelle Abnahme
 
 Vom **Nutzer** auf Windows oder in einer Linux-Xorg-Sitzung durchzuführen.
@@ -701,6 +745,10 @@ Auf der Entwicklungsmaschine (Wayland) nicht prüfbar. Quelle: `docs/plan.md` §
 | 52 | Start mit „Minimiert im Tray starten" **und** Kompakt-Modus zugleich aktiv: nichts erscheint beim Programmstart, erstes „Öffnen" aus dem Tray zeigt korrekt die Karte | S-UI6 | ⬜ |
 | 53 | Globale Hotkeys (Aufnahme-Toggle, Wiedergabe-Start, Stopp) funktionieren, während nur die Kompakt-Karte sichtbar ist | S-UI6 | ⬜ |
 | 54 | Kompakt-Karte lässt sich an der Kopfzeile per Ziehen frei auf dem Bildschirm verschieben (auch über Monitorgrenzen) | S-UI6 | ⬜ |
+| 55 | Zeitplan-Übersicht (Menü „Zeitplan" → „Zeitplan-Übersicht…") zeigt alle Einträge aller Makros korrekt (Wiederholung, Nächster/Letzter Lauf, Aktiv-Status) | S-UI7 | ⬜ |
+| 56 | „Aktiv"-Toggle pausiert/reaktiviert einen Eintrag sofort, pausierte Zeile bleibt grau markiert und der Scheduler löst für sie nichts mehr aus (auch nach Neustart der App) | S-UI7 | ⬜ |
+| 57 | Neuer Zeitplan über die untere Leiste: „einmalig"/„täglich" legt direkt an, „wöchentlich" öffnet den bekannten Zeitplan-Eintrag-Dialog vorbelegt mit dem gewählten Makro; Doppelklick auf eine Zeile öffnet den bestehenden Pro-Makro-Zeitplan-Dialog | S-UI7 | ⬜ |
+| 58 | „Mit Windows starten"-Toggle im Übersicht-Dialog bleibt synchron mit dem Menüpunkt „Zeitplan → Autostart einrichten" (beide Richtungen) | S-UI7 | ⬜ |
 
 Hinweis zu #9/#10: Die dortige Abnahme fand vermutlich bei 100 % Skalierung statt — der
 DPI-Bug (#23) trat erst bei 150 % zutage. Kein Widerspruch, aber #23/#24 sind die genauere

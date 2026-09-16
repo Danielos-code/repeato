@@ -145,6 +145,7 @@ public class MainFrame extends JFrame {
     /** Für den Sync mit dem Einstellungen-Dialog (S-UI5) nach {@link #openSettingsDialog()}. */
     private JCheckBoxMenuItem darkThemeMenuItem;
     private JCheckBoxMenuItem compactModeMenuItem;
+    private JCheckBoxMenuItem autostartMenuItem;
     private CompactBar compactBar;
 
     private LoadedMacro currentLoaded;
@@ -317,10 +318,15 @@ public class MainFrame extends JFrame {
     private JMenu buildScheduleMenu() {
         JMenu scheduleMenu = new JMenu("Zeitplan");
 
-        JCheckBoxMenuItem autostartItem = new JCheckBoxMenuItem("Autostart einrichten", settings.autostartEnabled);
-        autostartItem.setEnabled(autostartInstaller.isPresent());
-        autostartItem.addActionListener(e -> onAutostartToggled(autostartItem));
-        scheduleMenu.add(autostartItem);
+        JMenuItem overviewItem = new JMenuItem("Zeitplan-Übersicht…");
+        overviewItem.addActionListener(e -> openScheduleOverviewDialog());
+        scheduleMenu.add(overviewItem);
+        scheduleMenu.addSeparator();
+
+        autostartMenuItem = new JCheckBoxMenuItem("Autostart einrichten", settings.autostartEnabled);
+        autostartMenuItem.setEnabled(autostartInstaller.isPresent());
+        autostartMenuItem.addActionListener(e -> onAutostartToggled(autostartMenuItem));
+        scheduleMenu.add(autostartMenuItem);
 
         JCheckBoxMenuItem minimizedItem = new JCheckBoxMenuItem("Minimiert im Tray starten", settings.startMinimizedToTray);
         minimizedItem.addActionListener(e -> onStartMinimizedToggled(minimizedItem));
@@ -329,8 +335,27 @@ public class MainFrame extends JFrame {
         return scheduleMenu;
     }
 
+    private void openScheduleOverviewDialog() {
+        new ScheduleOverviewDialog(this, store, scheduleStore, scheduler, settings, autostartInstaller,
+                this::applyAutostart).setVisible(true);
+    }
+
     private void onAutostartToggled(JCheckBoxMenuItem item) {
         boolean enable = item.isSelected();
+        if (!applyAutostart(enable)) {
+            item.setSelected(!enable);
+        }
+    }
+
+    /**
+     * Richtet Autostart ein/entfernt ihn und persistiert {@code settings.autostartEnabled} —
+     * gemeinsam genutzt vom Menüpunkt „Autostart einrichten" und vom „Mit Windows starten"-
+     * Schalter im {@link ScheduleOverviewDialog} (Mockup 1e, S-UI7), damit beide synchron
+     * bleiben. Erfolg/Fehlschlag kommt als Rückgabewert zurück statt direkt an einem
+     * {@link JCheckBoxMenuItem} zu hängen — der jeweilige Aufrufer macht seine eigene
+     * Umschalt-Anzeige bei Fehlschlag selbst rückgängig.
+     */
+    private boolean applyAutostart(boolean enable) {
         try {
             if (enable) {
                 autostartInstaller.orElseThrow().enable();
@@ -340,11 +365,15 @@ public class MainFrame extends JFrame {
             settings.autostartEnabled = enable;
             settingsStore.save(settings);
             setStatus(enable ? "Autostart eingerichtet" : "Autostart entfernt");
+            if (autostartMenuItem != null) {
+                autostartMenuItem.setSelected(enable);
+            }
+            return true;
         } catch (IOException e) {
             log.warn("Autostart konnte nicht {} werden", enable ? "eingerichtet" : "entfernt", e);
-            item.setSelected(!enable);
             JOptionPane.showMessageDialog(this, "Autostart konnte nicht geändert werden: " + e.getMessage(),
                     "Fehler", JOptionPane.ERROR_MESSAGE);
+            return false;
         }
     }
 
@@ -651,25 +680,13 @@ public class MainFrame extends JFrame {
      */
     private void reloadMacroStepCounts(List<TreeEntry> roots) {
         macroStepCounts.clear();
-        collectMacroEntries(roots).forEach(entry -> {
+        TreeEntry.flattenMacros(roots).forEach(entry -> {
             try {
                 macroStepCounts.put(entry.relativePath(), store.load(entry.relativePath()).macro().actions.size());
             } catch (IOException e) {
                 log.debug("Schritt-Zahl für {} konnte nicht ermittelt werden", entry.relativePath(), e);
             }
         });
-    }
-
-    private List<TreeEntry.MacroEntry> collectMacroEntries(List<TreeEntry> entries) {
-        List<TreeEntry.MacroEntry> result = new java.util.ArrayList<>();
-        for (TreeEntry entry : entries) {
-            if (entry instanceof TreeEntry.MacroEntry macroEntry) {
-                result.add(macroEntry);
-            } else if (entry instanceof TreeEntry.Category category) {
-                result.addAll(collectMacroEntries(category.children()));
-            }
-        }
-        return result;
     }
 
     private void selectMacro(Path relativePath) {

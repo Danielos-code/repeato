@@ -147,6 +147,44 @@ class SchedulerTest {
     }
 
     @Test
+    void pausierterEintragLoestGarNichtsAus() throws IOException {
+        createMacroFile("Test.macro.json");
+        DailySchedule entry = dailyEntry("d1", "Test.macro.json", LocalTime.parse("09:00"));
+        entry.active = false;
+        scheduleStore.save(List.of(entry));
+        clock.set(at("2026-09-08T08:59:00"));
+        Scheduler scheduler = new Scheduler(scheduleStore, macroStore, clock, listener, MISSED_THRESHOLD);
+        scheduler.reload();
+        scheduler.tick();
+
+        clock.set(at("2026-09-08T09:00:10"));
+        scheduler.tick();
+
+        assertTrue(listener.due.isEmpty());
+        assertTrue(listener.missed.isEmpty());
+        assertTrue(listener.orphaned.isEmpty());
+    }
+
+    @Test
+    void onDueSetztLastRunAtUndPersistiertDurch() throws IOException {
+        createMacroFile("Test.macro.json");
+        scheduleStore.save(List.of(dailyEntry("d1", "Test.macro.json", LocalTime.parse("09:00"))));
+        clock.set(at("2026-09-08T08:59:00"));
+        Scheduler scheduler = new Scheduler(scheduleStore, macroStore, clock, listener, MISSED_THRESHOLD);
+        scheduler.reload();
+        scheduler.tick();
+
+        clock.set(at("2026-09-08T09:00:10"));
+        scheduler.tick();
+
+        assertEquals(1, listener.due.size());
+        assertEquals(at("2026-09-08T09:00:00").toOffsetDateTime(), listener.due.get(0).lastRunAt);
+
+        List<ScheduleEntry> persisted = scheduleStore.load();
+        assertEquals(at("2026-09-08T09:00:00").toOffsetDateTime(), persisted.get(0).lastRunAt);
+    }
+
+    @Test
     void reloadUebernimmtVomDialogGeaenderteEintraege() throws IOException {
         scheduleStore.save(List.of());
         clock.set(at("2026-09-08T08:00:00"));
