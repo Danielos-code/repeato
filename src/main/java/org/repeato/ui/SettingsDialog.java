@@ -180,7 +180,7 @@ final class SettingsDialog extends JDialog {
     private JComponent buildCategory(Category category) {
         JPanel panel = new JPanel();
         panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
-        panel.setBorder(BorderFactory.createEmptyBorder(20, 22, 20, 22));
+        panel.setBorder(RepeatoTheme.dialogPadding());
         panel.add(Box.createRigidArea(new Dimension(CONTENT_WIDTH_PX, 0)));
         category.builder.accept(this, panel);
         return panel;
@@ -296,14 +296,14 @@ final class SettingsDialog extends JDialog {
                 "background:" + RepeatoTheme.ACCENT_HEX + ";foreground:#ffffff;focusWidth:0;borderWidth:0");
         saveButton.addActionListener(e -> onSaveClicked());
 
-        JPanel row = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.RIGHT, RepeatoTheme.BUTTON_ROW_GAP, 0));
         row.add(cancelButton);
         row.add(saveButton);
 
         JPanel footer = new JPanel(new BorderLayout());
         footer.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(1, 0, 0, 0, RepeatoTheme.divider()),
-                BorderFactory.createEmptyBorder(10, 12, 10, 12)));
+                RepeatoTheme.footerPadding()));
         footer.add(row, BorderLayout.CENTER);
         return footer;
     }
@@ -519,9 +519,9 @@ final class SettingsDialog extends JDialog {
         protected void paintComponent(Graphics g) {
             Paints.antialiased(g, g2 -> {
                 g2.setColor(selected ? RepeatoTheme.selectionTint() : RepeatoTheme.surface());
-                g2.fillRoundRect(0, 0, getWidth(), getHeight(), RepeatoTheme.RADIUS_INPUT, RepeatoTheme.RADIUS_INPUT);
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), RepeatoTheme.RADIUS_BUTTON, RepeatoTheme.RADIUS_BUTTON);
                 g2.setColor(selected ? RepeatoTheme.ACCENT : RepeatoTheme.divider());
-                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, RepeatoTheme.RADIUS_INPUT, RepeatoTheme.RADIUS_INPUT);
+                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, RepeatoTheme.RADIUS_BUTTON, RepeatoTheme.RADIUS_BUTTON);
             });
             super.paintComponent(g);
         }

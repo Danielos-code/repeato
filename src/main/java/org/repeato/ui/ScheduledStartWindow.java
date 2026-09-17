@@ -80,7 +80,7 @@ final class ScheduledStartWindow extends JDialog {
 
         JLabel nameLabel = new JLabel(macroName);
         nameLabel.setForeground(RepeatoTheme.textPrimary());
-        nameLabel.setFont(nameLabel.getFont().deriveFont(Font.BOLD, 15.5f));
+        nameLabel.setFont(nameLabel.getFont().deriveFont(Font.BOLD, RepeatoTheme.SUBHEAD_SIZE));
         nameLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         JLabel remainingLabel = remainingLabel(countdownSeconds, scheduleText);

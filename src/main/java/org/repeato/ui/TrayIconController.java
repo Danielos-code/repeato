@@ -1,5 +1,6 @@
 package org.repeato.ui;
 
+import org.repeato.ui.theme.RepeatoTheme;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -24,9 +25,10 @@ public final class TrayIconController {
     private static final Logger log = LoggerFactory.getLogger(TrayIconController.class);
 
     public enum State {
+        /** Kein Äquivalent anderswo in der App — bewusst ein eigenes neutrales Grau. */
         IDLE(new Color(120, 120, 120)),
-        RECORDING(new Color(217, 48, 48)),
-        PLAYING(new Color(46, 160, 90));
+        RECORDING(RepeatoTheme.RECORD_DOT),
+        PLAYING(RepeatoTheme.PLAYING);
 
         private final Color color;
 

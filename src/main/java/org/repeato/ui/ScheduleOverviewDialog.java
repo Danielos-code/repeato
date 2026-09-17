@@ -138,7 +138,7 @@ final class ScheduleOverviewDialog extends JDialog {
     // --- Kopfzeile ------------------------------------------------------------------------
 
     private JComponent header(Settings settings, Optional<AutostartInstaller> autostartInstaller) {
-        countLabel.setFont(countLabel.getFont().deriveFont(Font.BOLD, 17f));
+        countLabel.setFont(countLabel.getFont().deriveFont(Font.BOLD, RepeatoTheme.HEADING_SIZE));
         countLabel.setForeground(RepeatoTheme.textPrimary());
 
         JLabel switchLabel = new JLabel("Mit Windows starten");
@@ -153,14 +153,14 @@ final class ScheduleOverviewDialog extends JDialog {
             }
         });
 
-        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 9, 0));
+        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, RepeatoTheme.BUTTON_ROW_GAP, 0));
         right.add(switchLabel);
         right.add(autostartSwitch);
 
         JPanel row = new JPanel(new BorderLayout());
         row.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, RepeatoTheme.divider()),
-                BorderFactory.createEmptyBorder(14, 18, 14, 18)));
+                RepeatoTheme.footerPadding()));
         row.add(countLabel, BorderLayout.WEST);
         row.add(right, BorderLayout.EAST);
         return row;
@@ -277,7 +277,7 @@ final class ScheduleOverviewDialog extends JDialog {
         bar.setLayout(new javax.swing.BoxLayout(bar, javax.swing.BoxLayout.Y_AXIS));
         bar.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(1, 0, 0, 0, RepeatoTheme.divider()),
-                BorderFactory.createEmptyBorder(12, 18, 14, 18)));
+                RepeatoTheme.footerPadding()));
         heading.setAlignmentX(Component.LEFT_ALIGNMENT);
         fieldsRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         bar.add(heading);

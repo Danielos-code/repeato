@@ -32,7 +32,7 @@ public class Badge extends JLabel {
 
     /** Neutrale Zähler-Pille wie die Kategorie-Zähler im Baum. */
     public static Badge counter(int count) {
-        return new Badge(String.valueOf(count), new Color(0, 0, 0, 20), RepeatoTheme.textMuted());
+        return new Badge(String.valueOf(count), RepeatoTheme.fillSubtle(), RepeatoTheme.textMuted());
     }
 
     @Override

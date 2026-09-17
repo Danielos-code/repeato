@@ -5,20 +5,26 @@ import org.repeato.schedule.ScheduleStore;
 import org.repeato.schedule.Scheduler;
 import org.repeato.store.Store;
 import org.repeato.store.TreeEntry;
+import org.repeato.ui.theme.RepeatoTheme;
+import org.repeato.ui.widgets.LinkButton;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
-import javax.swing.JToolBar;
+import javax.swing.KeyStroke;
 import javax.swing.ListSelectionModel;
 import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.FlowLayout;
 import java.awt.Frame;
+import java.awt.event.KeyEvent;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,9 +32,10 @@ import java.util.Optional;
 
 /**
  * Zeitplan-Verwaltung für ein einzelnes Makro (`docs/plan.md` §13) — erreichbar über das
- * Kontextmenü des Makro-Knotens im Baum. Erste echte {@link JDialog}-Subklasse im Projekt
- * (bisherige Dialoge nutzen {@link JOptionPane}, siehe {@link ActionEditDialog}); für eine
- * Liste mit Neu/Bearbeiten/Löschen passt das hier nicht mehr.
+ * Kontextmenü des Makro-Knotens im Baum. Optisch an die übrigen S-UI-Dialoge angeglichen
+ * (`docs/plan.md` §26, Slice S-UI8) — Strukturmuster von {@link ActionEditDialog}
+ * (Fußzeile statt {@code JToolBar}), reines Swing, kein Kern-Code (Architekturregel 1),
+ * deshalb nur manuell abnehmbar.
  *
  * <p>Jede Änderung schreibt sofort über {@link ScheduleStore#save} durch — anders als der
  * Schritt-Editor (der ein explizites „Speichern" braucht, weil ein versehentliches Löschen
@@ -61,28 +68,49 @@ final class ScheduleDialog extends JDialog {
 
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.setFillsViewportHeight(true);
+        table.setRowHeight(28);
 
-        JButton newButton = new JButton("Neu…");
-        newButton.addActionListener(e -> onNew());
-        JButton editButton = new JButton("Bearbeiten…");
-        editButton.addActionListener(e -> onEdit());
-        JButton deleteButton = new JButton("Löschen");
-        deleteButton.addActionListener(e -> onDelete());
+        JPanel tableWrapper = new JPanel(new BorderLayout());
+        tableWrapper.setBorder(RepeatoTheme.dialogPadding());
+        tableWrapper.add(new JScrollPane(table), BorderLayout.CENTER);
 
-        JToolBar toolBar = new JToolBar();
-        toolBar.setFloatable(false);
-        toolBar.add(newButton);
-        toolBar.add(editButton);
-        toolBar.add(deleteButton);
+        setContentPane(new JPanel(new BorderLayout()));
+        getContentPane().add(tableWrapper, BorderLayout.CENTER);
+        getContentPane().add(footer(), BorderLayout.SOUTH);
 
-        JPanel panel = new JPanel(new BorderLayout(8, 8));
-        panel.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
-        panel.add(toolBar, BorderLayout.NORTH);
-        panel.add(new JScrollPane(table), BorderLayout.CENTER);
-        setContentPane(panel);
+        getRootPane().registerKeyboardAction(e -> dispose(),
+                KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
 
         setSize(520, 320);
         setLocationRelativeTo(owner);
+    }
+
+    private Component footer() {
+        JButton editButton = new JButton("Bearbeiten…");
+        editButton.addActionListener(e -> onEdit());
+        JButton newButton = new JButton("Neu…");
+        newButton.putClientProperty("FlatLaf.style",
+                "background:" + RepeatoTheme.ACCENT_HEX + ";foreground:#ffffff;focusWidth:0;borderWidth:0");
+        newButton.addActionListener(e -> onNew());
+
+        JPanel primaryRow = new JPanel(new FlowLayout(FlowLayout.RIGHT, RepeatoTheme.BUTTON_ROW_GAP, 0));
+        primaryRow.add(editButton);
+        primaryRow.add(newButton);
+
+        JButton deleteLink = LinkButton.of("Löschen", RepeatoTheme.DANGER);
+        deleteLink.addActionListener(e -> onDelete());
+
+        JPanel linkRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 14, 0));
+        linkRow.add(deleteLink);
+        linkRow.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, RepeatoTheme.divider()),
+                BorderFactory.createEmptyBorder(4, 4, 4, 4)));
+
+        JPanel footer = new JPanel(new BorderLayout());
+        footer.setBorder(RepeatoTheme.footerPadding());
+        footer.add(primaryRow, BorderLayout.NORTH);
+        footer.add(linkRow, BorderLayout.SOUTH);
+        return footer;
     }
 
     private List<ScheduleEntry> loadAll() {

@@ -6,7 +6,6 @@ import javax.swing.ButtonGroup;
 import javax.swing.JPanel;
 import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
-import java.awt.Color;
 import java.awt.GridLayout;
 import java.awt.Graphics;
 import java.awt.Insets;
@@ -32,7 +31,7 @@ public class SegmentedControl {
 
     public SegmentedControl(List<String> labels, int selectedIndex) {
         panel.setOpaque(false);
-        panel.setBorder(javax.swing.BorderFactory.createLineBorder(new Color(0, 0, 0, 30)));
+        panel.setBorder(javax.swing.BorderFactory.createLineBorder(RepeatoTheme.divider()));
         for (int i = 0; i < labels.size(); i++) {
             Segment segment = new Segment(labels.get(i), i == 0, i == labels.size() - 1);
             int index = i;
@@ -100,7 +99,7 @@ public class SegmentedControl {
                     if (!last) {
                         shape.add(new Area(new Rectangle(getWidth() / 2, 0, getWidth() / 2, getHeight())));
                     }
-                    g2.setColor(new Color(0, 0, 0, 20));
+                    g2.setColor(RepeatoTheme.fillSubtle());
                     g2.fill(shape);
                 });
             }

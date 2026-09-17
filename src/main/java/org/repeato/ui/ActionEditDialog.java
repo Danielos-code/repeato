@@ -6,6 +6,7 @@ import org.repeato.model.action.DragAction;
 import org.repeato.model.action.PointerAction;
 import org.repeato.model.action.TypeTextAction;
 import org.repeato.ui.theme.RepeatoTheme;
+import org.repeato.ui.widgets.LinkButton;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -24,9 +25,7 @@ import javax.swing.KeyStroke;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingConstants;
 import java.awt.BorderLayout;
-import java.awt.Color;
 import java.awt.Component;
-import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
@@ -75,7 +74,7 @@ final class ActionEditDialog extends JDialog {
 
         JPanel body = new JPanel();
         body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
-        body.setBorder(BorderFactory.createEmptyBorder(16, 18, 16, 18));
+        body.setBorder(RepeatoTheme.dialogPadding());
         body.add(header(index, action));
         body.add(Box.createVerticalStrut(14));
         body.add(fieldColumn("Aktionstyp", readOnlyField(ActionTableModel.typeLabel(action))));
@@ -104,7 +103,7 @@ final class ActionEditDialog extends JDialog {
         caption.setForeground(RepeatoTheme.textFaint());
 
         JLabel type = new JLabel(ActionTableModel.typeLabel(action));
-        type.setFont(type.getFont().deriveFont(Font.BOLD, 14.5f));
+        type.setFont(type.getFont().deriveFont(Font.BOLD, RepeatoTheme.SUBHEAD_SIZE));
         type.setForeground(RepeatoTheme.textPrimary());
 
         JPanel row = new JPanel();
@@ -175,19 +174,19 @@ final class ActionEditDialog extends JDialog {
             closeWith(Result.SAVED);
         });
 
-        JPanel primaryRow = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JPanel primaryRow = new JPanel(new FlowLayout(FlowLayout.RIGHT, RepeatoTheme.BUTTON_ROW_GAP, 0));
         primaryRow.add(cancelButton);
         primaryRow.add(saveButton);
 
-        JButton duplicateLink = linkButton("Duplizieren", RepeatoTheme.textMuted());
+        JButton duplicateLink = LinkButton.of("Duplizieren", RepeatoTheme.textMuted());
         duplicateLink.addActionListener(e -> closeWith(Result.DUPLICATE));
-        JButton moveUpLink = linkButton("Nach oben", RepeatoTheme.textMuted());
+        JButton moveUpLink = LinkButton.of("Nach oben", RepeatoTheme.textMuted());
         moveUpLink.setEnabled(index > 0);
         moveUpLink.addActionListener(e -> closeWith(Result.MOVE_UP));
-        JButton moveDownLink = linkButton("Nach unten", RepeatoTheme.textMuted());
+        JButton moveDownLink = LinkButton.of("Nach unten", RepeatoTheme.textMuted());
         moveDownLink.setEnabled(index < stepCount - 1);
         moveDownLink.addActionListener(e -> closeWith(Result.MOVE_DOWN));
-        JButton deleteLink = linkButton("Löschen", RepeatoTheme.DANGER);
+        JButton deleteLink = LinkButton.of("Löschen", RepeatoTheme.DANGER);
         deleteLink.addActionListener(e -> closeWith(Result.DELETE));
 
         JPanel linkRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 14, 0));
@@ -200,22 +199,10 @@ final class ActionEditDialog extends JDialog {
                 BorderFactory.createEmptyBorder(4, 4, 4, 4)));
 
         JPanel footer = new JPanel(new BorderLayout());
-        footer.setBorder(BorderFactory.createEmptyBorder(0, 12, 8, 12));
+        footer.setBorder(RepeatoTheme.footerPadding());
         footer.add(primaryRow, BorderLayout.NORTH);
         footer.add(linkRow, BorderLayout.SOUTH);
         return footer;
-    }
-
-    private static JButton linkButton(String text, Color foreground) {
-        JButton button = new JButton(text);
-        button.setForeground(foreground);
-        button.setFont(button.getFont().deriveFont(Font.PLAIN, 12.5f));
-        button.setContentAreaFilled(false);
-        button.setBorderPainted(false);
-        button.setFocusPainted(false);
-        button.setBorder(BorderFactory.createEmptyBorder(6, 0, 6, 0));
-        button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        return button;
     }
 
     private JTextField readOnlyField(String text) {

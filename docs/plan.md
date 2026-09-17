@@ -1504,3 +1504,76 @@ jetzt über einen festen `DateTimeFormatter`, mit TDD-Testfall
 (`ScheduleOverviewTableModelTest.letzterLaufRundetAufMinutenOhneSekundenAnzuzeigen`). Rest wie
 alle bisherigen Swing-Slices **nur manuell verifizierbar** (`docs/plan.md` §18) —
 Scheduler-Verhalten über einen Neustart hinweg, Toggle-Wirkung auf laufende Zeitplan-Ticks.
+
+### S-UI8: Feinschliff — Abstände, Typografie, Dunkel-Theme, Zeitplan-Dialoge (umgesetzt 2026-09-17)
+
+Letzter Punkt der S-UI-Reihe (`docs/PROGRESS.md`): „Abstände/Typografie/Dunkel-Theme über alle
+Screens konsistent". Zwei Explore-Agenten haben `RepeatoTheme`, alle `ui.widgets`-Klassen und
+alle in S-UI1–S-UI7 angefassten Screens gegen die Mockup-CSS-Werte
+(`docs/design/repeato-mockups.dc.html`) und gegeneinander geprüft. Kein neues Feature — reine
+Konsistenz- und Bugfixes an bereits vorhandener Darstellung, wie die gesamte §26-Reihe.
+
+**Gemeinsames Abstands-/Typografie-Raster ergänzt** (`RepeatoTheme`): `dialogPadding()`/
+`footerPadding()` als Border-Helfer (Muster wie `divider()`/`textPrimary()`) ersetzen die
+bisher pro Dialog frei erfundenen Außen-/Fußzeilen-Paddings (`ActionEditDialog`,
+`SettingsDialog`, `ScheduleOverviewDialog` glichen sich vorher in keiner der vier
+Padding-Zahlen); `BUTTON_ROW_GAP=8` vereinheitlicht die Button-Reihen-Abstände (vorher 8 an
+den meisten Stellen, 9 in der Zeitplan-Übersicht). Zwei benannte Überschriftgrößen
+(`HEADING_SIZE=17f`, `SUBHEAD_SIZE=15f`) ersetzen die bisher drei unabhängigen Streuwerte
+(`14.5f`/`15.5f`/`17f`) in `ActionEditDialog`, `ScheduledStartWindow`, `ScheduleOverviewDialog`.
+**Bewusst nicht angefasst:** die vielen weiteren Caption-/Link-/Badge-Schriftgrößen
+(10.5–13.5f) und die Innenpolsterung der drei schwebenden Overlay-Karten (`RecordingBar`,
+`ScheduledStartWindow`, `CompactBar`) — letztere sind konzeptionell keine Dialoge, sondern
+bewusst kompaktere Karten (v. a. `CompactBar`, deren ganzer Zweck Kompaktheit ist), eine
+erzwungene Angleichung an `dialogPadding()` hätte sie unnötig vergrößert.
+
+**Zwei echte Dunkel-Theme-Bugs behoben**, kein reines Stil-Drift: `SegmentedControl` (Rahmen
++ Auswahl-Füllung) und `Badge.counter()` (Standardhintergrund) nutzten fest verdrahtetes
+`new Color(0,0,0,…)` statt eines theme-abhängigen Werts — auf dunklem Grund praktisch
+unsichtbar bzw. falscher Kontrast. Neue `RepeatoTheme.fillSubtle()` (analog `divider()`,
+schwarzer Alpha-Wert hell/weißer Alpha-Wert dunkel) an beiden Stellen eingesetzt, per
+Screenshot im Dunkel-Theme als sichtbar bestätigt.
+
+**Radius-Korrektur gegen die Mockup-Spezifikation:** `SettingsDialog.ModeCard`
+(„Koordinatenmodus-Karte") malte mit `RADIUS_INPUT` (7px); das Mockup weist „category cards“
+`8px` zu (= `RADIUS_BUTTON`) — korrigiert. `widgets/PillButton.java` (nutzt ebenfalls
+`RADIUS_INPUT`) wurde geprüft und entspricht der Mockup-Einstufung für kleine Buttons — keine
+Änderung, damit das nicht erneut aufploppt.
+
+**Zustandsfarben konsolidiert:** Drei unabhängig erfundene Farben für „Aufnahme läuft“
+(`RecordingBar` `#e2604a`, `MainFrame`-Aufnahmeknopf `#d2503c`, `TrayIconController` bisher
+`#d93030`) sowie eine unbenannte Grün-Konstante für „Wiedergabe läuft“ im Tray. Neue
+`RepeatoTheme.PLAYING` (Grün, theme-unabhängig wie `ACCENT`/`DANGER`) ergänzt;
+`TrayIconController.State` nutzt jetzt `RepeatoTheme.RECORD_DOT`/`RepeatoTheme.PLAYING` statt
+eigener Literale. `IDLE` bleibt eigenes neutrales Grau (kein Äquivalent anderswo).
+`MainFrame`s `DANGER_HEX` am Aufnahmeknopf bleibt bewusst unverändert — anderes Semantikfeld
+(App-weite Warnfarbe, nicht „Aufnahme läuft gerade“ der Overlays/des Trays).
+
+**`ScheduleDialog` und `ScheduleEntryEditDialog` neu gebaut** — mit dem Nutzer geklärte
+Erweiterung des ursprünglichen §26-Slice-Zuschnitts: Beide wurden in S-UI0–S-UI7 nie migriert
+(reines `JOptionPane`/`GridBagLayout`, kein `RepeatoTheme`-Import) und standen dadurch direkt
+neben dem neu gebauten `ScheduleOverviewDialog` (Doppelklick-Ziel bzw. „wöchentlich“-Pfad der
+Übersicht) im alten Look — der auffälligste verbliebene Bruch im gesamten Redesign. Beide sind
+jetzt eigenständige, nativ dekorierte `JDialog`s nach dem `ActionEditDialog`-Strukturmuster
+(`RepeatoTheme`-Farben/-Abstände, `Esc` schließt wie „Abbrechen“). `ScheduleDialog` behält
+seinen `ScheduleTableModel`/`JTable`-Kern unverändert und bekommt eine Fußzeile statt der
+bisherigen `JToolBar` (Löschen als `DANGER`-Link wie in `ActionEditDialog`).
+`ScheduleEntryEditDialog` verlässt die `JOptionPane.showConfirmDialog`-Hülle zugunsten eines
+eigenständigen Dialogs mit `SegmentedControl` für die Typ-Auswahl (einmalig/täglich/
+wöchentlich) statt dreier `JRadioButton`s. **Reine Chrome-Änderung:** Die statische
+`ScheduleEntryEditDialog.edit(...)`-Methode liefert weiterhin exakt `Optional<ScheduleEntry>`
+(Parametertyp `Component`→`Window` geändert, weil der neue Dialog einen echten Fenster-Owner
+braucht — beide Aufrufer übergeben ohnehin schon ein `JDialog`, also unverändert am
+Aufrufort), Erreichbarkeit (Baum-Kontextmenü, Übersicht-Doppelklick, „wöchentlich“-Pfad der
+Übersicht-Leiste) und Feldverhalten (alle vier Abschnitte immer sichtbar, keine neue
+bedingte Ein-/Ausblendung) bleiben identisch zum bisherigen Verhalten.
+
+**Selbstprüfung:** Wegwerf-Testharness (`ManualUiScreenshotHarness`, nicht committet) auf der
+Xorg-Entwicklungssitzung — öffnet `SettingsDialog`, `ActionEditDialog`, `ScheduleDialog` und
+`ScheduleEntryEditDialog` jeweils gegen eine Temp-Store-Umgebung und schreibt einen
+Robot-Screenshot. Damit erstmals in dieser Sitzung geprüft: `ActionEditDialog` (Hell **und**
+Dunkel — in S-UI4 keine Bildschirmprüfung gelungen) und `SettingsDialog` im Dunkel-Theme (in
+S-UI5 nur Hell geprüft, siehe dortige Notiz). Beide Lücken aus `docs/PROGRESS.md` sind damit
+per Selbst-Check geschlossen; die **manuelle** Nutzer-Abnahme (`docs/plan.md` §18) bleibt
+unverändert ausstehend. Tray-Icon-Farben direkt am gerenderten `BufferedImage` geprüft
+(`RECORDING`/`PLAYING` liefern jetzt exakt `RepeatoTheme.RECORD_DOT`/`PLAYING`).

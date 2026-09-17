@@ -4,22 +4,30 @@ import org.repeato.schedule.DailySchedule;
 import org.repeato.schedule.OnceSchedule;
 import org.repeato.schedule.ScheduleEntry;
 import org.repeato.schedule.WeeklySchedule;
+import org.repeato.ui.theme.RepeatoTheme;
+import org.repeato.ui.widgets.SegmentedControl;
 
-import javax.swing.ButtonGroup;
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
+import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JRadioButton;
 import javax.swing.JSpinner;
+import javax.swing.KeyStroke;
 import javax.swing.SpinnerDateModel;
 import javax.swing.SpinnerNumberModel;
+import java.awt.BorderLayout;
 import java.awt.Component;
-import java.awt.GridBagConstraints;
-import java.awt.GridBagLayout;
+import java.awt.FlowLayout;
+import java.awt.Font;
 import java.awt.GridLayout;
-import java.awt.Insets;
+import java.awt.Window;
+import java.awt.event.KeyEvent;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -27,6 +35,7 @@ import java.time.ZoneId;
 import java.util.Date;
 import java.util.EnumMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -34,83 +43,139 @@ import java.util.UUID;
 
 /**
  * Neu-/Bearbeiten-Dialog für einen einzelnen Zeitplan-Eintrag (`docs/plan.md` §13) — reines
- * Swing, kein Kern-Code (Architekturregel 1), deshalb nur manuell abnehmbar. Vorbild:
- * {@link ActionEditDialog}, hier aber mit wählbarem Typ statt eines vorgegebenen.
+ * Swing, kein Kern-Code (Architekturregel 1), deshalb nur manuell abnehmbar. Strukturmuster von
+ * {@link ActionEditDialog} (eigenständiger, nativ dekorierter {@link JDialog} statt der
+ * bisherigen {@link JOptionPane}-Hülle, `docs/plan.md` §26, Slice S-UI8).
  *
  * <p>Anders als {@code ActionEditDialog} (mutiert in-place) liefert dieser Dialog ein neues
  * {@link ScheduleEntry}-Objekt zurück, weil sich der Typ (einmalig/täglich/wöchentlich) beim
  * Bearbeiten ändern kann — eine bestehende Instanz ließe sich dafür nicht einfach umbauen.
  */
-final class ScheduleEntryEditDialog {
+final class ScheduleEntryEditDialog extends JDialog {
 
-    private ScheduleEntryEditDialog() {
-    }
+    private final SegmentedControl typeControl = new SegmentedControl(List.of("Einmalig", "Täglich", "Wöchentlich"), 1);
+    private final JSpinner hourSpinner;
+    private final JSpinner minuteSpinner;
+    private final JSpinner dateSpinner = new JSpinner(new SpinnerDateModel());
+    private final Map<DayOfWeek, JCheckBox> dayCheckBoxes = new EnumMap<>(DayOfWeek.class);
+    private final String macroPath;
+    private final String existingId;
+    private Optional<ScheduleEntry> result = Optional.empty();
 
-    /** {@code existing} ist {@code null} bei "Neu…". Liefert leer bei Abbruch oder ungültiger Eingabe. */
-    static Optional<ScheduleEntry> edit(Component parent, ScheduleEntry existing, String macroPath) {
-        JPanel panel = new JPanel(new GridBagLayout());
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.insets = new Insets(4, 4, 4, 4);
-        gbc.fill = GridBagConstraints.HORIZONTAL;
-        int row = 0;
-
-        JRadioButton onceRadio = new JRadioButton("Einmalig");
-        JRadioButton dailyRadio = new JRadioButton("Täglich");
-        JRadioButton weeklyRadio = new JRadioButton("Wöchentlich");
-        ButtonGroup group = new ButtonGroup();
-        group.add(onceRadio);
-        group.add(dailyRadio);
-        group.add(weeklyRadio);
-        JPanel typePanel = new JPanel(new GridLayout(1, 3));
-        typePanel.add(onceRadio);
-        typePanel.add(dailyRadio);
-        typePanel.add(weeklyRadio);
-        row = addField(panel, gbc, row, "Typ:", typePanel);
+    private ScheduleEntryEditDialog(Window owner, ScheduleEntry existing, String macroPath) {
+        super(owner, "Zeitplan-Eintrag", ModalityType.APPLICATION_MODAL);
+        this.macroPath = macroPath;
+        this.existingId = existing != null ? existing.id : UUID.randomUUID().toString();
 
         LocalTime initialTime = existing != null ? existing.time : LocalTime.of(9, 0);
-        JSpinner hourSpinner = new JSpinner(new SpinnerNumberModel(initialTime.getHour(), 0, 23, 1));
-        JSpinner minuteSpinner = new JSpinner(new SpinnerNumberModel(initialTime.getMinute(), 0, 59, 1));
-        JPanel timePanel = new JPanel(new GridLayout(1, 3));
-        timePanel.add(hourSpinner);
-        timePanel.add(new JLabel(" : ", JLabel.CENTER));
-        timePanel.add(minuteSpinner);
-        row = addField(panel, gbc, row, "Uhrzeit:", timePanel);
+        hourSpinner = new JSpinner(new SpinnerNumberModel(initialTime.getHour(), 0, 23, 1));
+        minuteSpinner = new JSpinner(new SpinnerNumberModel(initialTime.getMinute(), 0, 59, 1));
 
         LocalDate initialDate = existing instanceof OnceSchedule once ? once.date : LocalDate.now();
-        JSpinner dateSpinner = new JSpinner(new SpinnerDateModel());
         dateSpinner.setEditor(new JSpinner.DateEditor(dateSpinner, "dd.MM.yyyy"));
         dateSpinner.setValue(Date.from(initialDate.atStartOfDay(ZoneId.systemDefault()).toInstant()));
-        row = addField(panel, gbc, row, "Datum (einmalig):", dateSpinner);
 
         Set<DayOfWeek> initialDays = existing instanceof WeeklySchedule weekly ? weekly.daysOfWeek : Set.of();
-        Map<DayOfWeek, JCheckBox> dayCheckBoxes = new EnumMap<>(DayOfWeek.class);
-        JPanel daysPanel = new JPanel(new GridLayout(1, 7));
         for (DayOfWeek day : DayOfWeek.values()) {
             JCheckBox checkBox = new JCheckBox(shortName(day));
             checkBox.setSelected(initialDays.contains(day));
             dayCheckBoxes.put(day, checkBox);
-            daysPanel.add(checkBox);
         }
-        addField(panel, gbc, row, "Wochentage:", daysPanel);
 
         if (existing instanceof OnceSchedule) {
-            onceRadio.setSelected(true);
+            typeControl.setSelectedIndex(0);
         } else if (existing instanceof WeeklySchedule) {
-            weeklyRadio.setSelected(true);
+            typeControl.setSelectedIndex(2);
         } else {
-            dailyRadio.setSelected(true);
+            typeControl.setSelectedIndex(1);
         }
 
-        int choice = JOptionPane.showConfirmDialog(parent, panel, "Zeitplan-Eintrag",
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-        if (choice != JOptionPane.OK_OPTION) {
-            return Optional.empty();
-        }
+        JPanel body = new JPanel();
+        body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
+        body.setBorder(RepeatoTheme.dialogPadding());
+        body.add(fieldColumn("Typ", typeControl.getComponent()));
+        body.add(Box.createVerticalStrut(12));
+        body.add(fieldColumn("Uhrzeit", timeRow()));
+        body.add(Box.createVerticalStrut(12));
+        body.add(fieldColumn("Datum (einmalig)", dateSpinner));
+        body.add(Box.createVerticalStrut(12));
+        body.add(fieldColumn("Wochentage (wöchentlich)", daysRow()));
 
+        setContentPane(new JPanel(new BorderLayout()));
+        getContentPane().add(body, BorderLayout.CENTER);
+        getContentPane().add(footer(), BorderLayout.SOUTH);
+
+        getRootPane().registerKeyboardAction(e -> closeWith(Optional.empty()),
+                KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
+
+        pack();
+        setResizable(false);
+        setLocationRelativeTo(owner);
+    }
+
+    private JComponent timeRow() {
+        JPanel row = new JPanel();
+        row.setLayout(new BoxLayout(row, BoxLayout.X_AXIS));
+        row.setAlignmentX(Component.LEFT_ALIGNMENT);
+        row.add(hourSpinner);
+        row.add(Box.createHorizontalStrut(6));
+        row.add(new JLabel(":"));
+        row.add(Box.createHorizontalStrut(6));
+        row.add(minuteSpinner);
+        return row;
+    }
+
+    private JComponent daysRow() {
+        JPanel row = new JPanel(new GridLayout(1, 7));
+        row.setAlignmentX(Component.LEFT_ALIGNMENT);
+        for (DayOfWeek day : DayOfWeek.values()) {
+            row.add(dayCheckBoxes.get(day));
+        }
+        return row;
+    }
+
+    private Component footer() {
+        JButton cancelButton = new JButton("Abbrechen");
+        cancelButton.addActionListener(e -> closeWith(Optional.empty()));
+        JButton saveButton = new JButton("Speichern");
+        saveButton.putClientProperty("FlatLaf.style",
+                "background:" + RepeatoTheme.ACCENT_HEX + ";foreground:#ffffff;focusWidth:0;borderWidth:0");
+        saveButton.addActionListener(e -> onSaveClicked());
+
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.RIGHT, RepeatoTheme.BUTTON_ROW_GAP, 0));
+        row.add(cancelButton);
+        row.add(saveButton);
+
+        JPanel footer = new JPanel(new BorderLayout());
+        footer.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(1, 0, 0, 0, RepeatoTheme.divider()),
+                RepeatoTheme.footerPadding()));
+        footer.add(row, BorderLayout.CENTER);
+        return footer;
+    }
+
+    private JPanel fieldColumn(String label, JComponent field) {
+        JLabel labelComponent = new JLabel(label.toUpperCase());
+        labelComponent.setFont(labelComponent.getFont().deriveFont(Font.PLAIN, 11f));
+        labelComponent.setForeground(RepeatoTheme.textMuted());
+        labelComponent.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        field.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+        JPanel column = new JPanel();
+        column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
+        column.setAlignmentX(Component.LEFT_ALIGNMENT);
+        column.add(labelComponent);
+        column.add(Box.createVerticalStrut(4));
+        column.add(field);
+        return column;
+    }
+
+    private void onSaveClicked() {
         LocalTime time = LocalTime.of((int) hourSpinner.getValue(), (int) minuteSpinner.getValue());
-        String id = existing != null ? existing.id : UUID.randomUUID().toString();
+        int type = typeControl.getSelectedIndex();
 
-        if (weeklyRadio.isSelected()) {
+        if (type == 2) {
             Set<DayOfWeek> selectedDays = new HashSet<>();
             dayCheckBoxes.forEach((day, checkBox) -> {
                 if (checkBox.isSelected()) {
@@ -118,44 +183,48 @@ final class ScheduleEntryEditDialog {
                 }
             });
             if (selectedDays.isEmpty()) {
-                JOptionPane.showMessageDialog(parent, "Bitte mindestens einen Wochentag wählen.",
+                JOptionPane.showMessageDialog(this, "Bitte mindestens einen Wochentag wählen.",
                         "Zeitplan-Eintrag", JOptionPane.WARNING_MESSAGE);
-                return Optional.empty();
+                return;
             }
             WeeklySchedule weekly = new WeeklySchedule();
-            weekly.id = id;
+            weekly.id = existingId;
             weekly.macroPath = macroPath;
             weekly.time = time;
             weekly.daysOfWeek = selectedDays;
-            return Optional.of(weekly);
+            closeWith(Optional.of(weekly));
+            return;
         }
-        if (onceRadio.isSelected()) {
+        if (type == 0) {
             OnceSchedule once = new OnceSchedule();
-            once.id = id;
+            once.id = existingId;
             once.macroPath = macroPath;
             once.time = time;
             once.date = ((Date) dateSpinner.getValue()).toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
-            return Optional.of(once);
+            closeWith(Optional.of(once));
+            return;
         }
         DailySchedule daily = new DailySchedule();
-        daily.id = id;
+        daily.id = existingId;
         daily.macroPath = macroPath;
         daily.time = time;
-        return Optional.of(daily);
+        closeWith(Optional.of(daily));
+    }
+
+    private void closeWith(Optional<ScheduleEntry> result) {
+        this.result = result;
+        setVisible(false);
+        dispose();
     }
 
     private static String shortName(DayOfWeek day) {
         return day.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.GERMAN);
     }
 
-    private static int addField(JPanel panel, GridBagConstraints gbc, int row, String label, JComponent field) {
-        gbc.gridx = 0;
-        gbc.gridy = row;
-        gbc.weightx = 0;
-        panel.add(new JLabel(label), gbc);
-        gbc.gridx = 1;
-        gbc.weightx = 1;
-        panel.add(field, gbc);
-        return row + 1;
+    /** {@code existing} ist {@code null} bei "Neu…". Liefert leer bei Abbruch oder ungültiger Eingabe. */
+    static Optional<ScheduleEntry> edit(Window owner, ScheduleEntry existing, String macroPath) {
+        ScheduleEntryEditDialog dialog = new ScheduleEntryEditDialog(owner, existing, macroPath);
+        dialog.setVisible(true);
+        return dialog.result;
     }
 }

@@ -15,18 +15,17 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 
 | | |
 |---|---|
-| **Aktiver Slice** | S-UI7 · Zeitplan-Übersicht (Mockup 1e) — implementiert, wartet auf manuelle Abnahme |
-| **Zuletzt abgeschlossen** | S9 · Einstellungen, Logging, Abnahme (vom Nutzer manuell abgenommen, 2026-09-08) |
-| **Nächster Schritt** | S-UI1–S-UI7 manuell abnehmen (Punkte 33–58), dann S-UI8 (Feinschliff UI-Redesign); daneben weiterhin offen: S11 manuell abnehmen (Abnahmeliste Punkt 32), S10 manuell abnehmen (Punkt 29, 31 — Punkt 30 durch S-UI6 ersetzt), Mehrmonitor-Fix manuell auf Windows nachtesten |
+| **Aktiver Slice** | keiner — S-UI8 · Feinschliff UI-Redesign ist abgeschlossen, letzter Fund war ein `/coderefactor`-Durchgang (LinkButton-Dedup, reine Codeverschiebung) |
+| **Zuletzt abgeschlossen** | S-UI1–S-UI8 (alle vom Nutzer manuell abgenommen, 2026-09-17); davor S9 · Einstellungen, Logging, Abnahme (2026-09-08) |
+| **Nächster Schritt** | nächstes Feature/Slice planen (§22); weiterhin offen: Mehrmonitor-Fix manuell auf Windows nachtesten (Abnahmeliste Punkt 24) |
 | **Blockiert durch** | nichts |
 | **CI** | `.github/workflows/test.yml` führt seit 2026-09-13 `mvn test` bei jedem Push/PR aus (`docs/plan.md` §25) — deckt nur die automatisiert testbare Kern-Logik ab, ersetzt nicht die manuelle Abnahme unten |
 
-**Gesamt:** 10 von 10 MVP-Slices abgeschlossen, S10 als Nachtrag-Slice implementiert und
-wartet auf manuelle Abnahme. S11 (Windows-Installer, Nachtrag-Slice nach `docs/plan.md` §24)
-ebenfalls implementiert und wartet auf manuelle Abnahme. Mehrmonitor-Bug („Wiedergabe auf dem
-zweiten Monitor trifft“, `docs/plan.md` §6) implementiert (2026-09-10, native
-Monitor-Geometrie über JNA statt AWT-Hochrechnung) und unit-getestet — **manuelle Abnahme mit
-den echten zwei Monitoren steht noch aus**, blockiert aber keinen Slice.
+**Gesamt:** 10 von 10 MVP-Slices abgeschlossen. S10 und S11 (beide Nachtrag-Slices, nach
+`docs/plan.md` §23/§24) sowie die gesamte S-UI-Reihe (S-UI0–S-UI8, UI-Redesign nach §26) sind
+implementiert **und vom Nutzer manuell abgenommen (2026-09-17)**. Offen bleibt nur der
+Mehrmonitor-Bug-Nachtest mit echten zwei Monitoren (Abnahmeliste Punkt 24, bekannte
+Restgrenze an der Monitorgrenze, `docs/plan.md` §6) — blockiert keinen Slice.
 
 ---
 
@@ -48,17 +47,17 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 | S7 | Klick-Screenshots | ✅ | Schrittliste zeigt, worauf geklickt wurde |
 | S8 | Zeitplan & Autostart | ✅ | Makro startet zur geplanten Zeit mit Vorwarnung |
 | S9 | Einstellungen, Logging, Abnahme | ✅ | Manuelle Abnahmeliste vollständig durch |
-| S10 | Menü, Ansichtsmodus, Speicherort | 🟡 | Menüreihenfolge, Speicherort-Dialog manuell abgenommen (Kompakt-Modus-Teil durch S-UI6 ersetzt) |
-| S11 | Native Windows-Paketierung (jpackage) | 🟡 | Installer installiert und startet Repeato ohne separat installiertes Java |
+| S10 | Menü, Ansichtsmodus, Speicherort | ✅ | Menüreihenfolge, Speicherort-Dialog manuell abgenommen (Kompakt-Modus-Teil durch S-UI6 ersetzt) |
+| S11 | Native Windows-Paketierung (jpackage) | ✅ | Installer installiert und startet Repeato ohne separat installiertes Java |
 | S-UI0 | UI-Redesign: Doku (`docs/plan.md` §26) | ✅ | §26 + §23-Korrektur stehen, Slices unten angelegt |
-| S-UI1 | Design-Fundament + Werkzeugleiste (Mockup 1a Teil 1) | 🟡 | `RepeatoTheme`/`ToggleSwitch`/`SegmentedControl`/`Badge` stehen, Werkzeugleiste im neuen Look — implementiert, gebaut, per Screenshot gegen Mockup geprüft; wartet auf manuelle Nutzer-Abnahme |
-| S-UI2 | Hauptfenster fertigstellen (Mockup 1a Teil 2) | 🟡 | Baum (Kategorien + Schritt-Zähler), Schrittliste (alternierend + Monospace), Kopfzeile, Statuszeile im neuen Look — implementiert, gebaut, per Screenshot geprüft; wartet auf manuelle Abnahme |
-| S-UI3 | Aufnahme-Leiste + Countdown-Overlay (Mockup 1c, 1d) | 🟡 | Schwebende Leiste, Countdown-Karte und neues Vorwarnfenster ersetzen den Status-Label-Countdown — implementiert, gebaut, per Screenshot gegen die Mockups geprüft; wartet auf manuelle Abnahme |
-| S-UI4 | Schritt-Editor (Mockup 1h) | 🟡 | `ActionEditDialog` im neuen Look, plus Duplizieren/Verschieben/Löschen direkt im Dialog — implementiert, gebaut, `mvn test` grün (258 Tests); Bildschirmprüfung gegen Mockup 1h in dieser Sitzung nicht automatisierbar (Fensterfokus ließ sich per Skript nicht zuverlässig setzen), wartet auf manuelle Abnahme |
-| S-UI5 | Einstellungen (Mockup 1f) | 🟡 | `SettingsDialog` als `JDialog` mit Seiten-Navigation — implementiert, gebaut, per Screenshot gegen Mockup 1f geprüft (Hell-Theme); wartet auf manuelle Abnahme |
-| S-UI6 | Kompakt-Modus + Tray (Mockup 1g) | 🟡 | Kompakt-Karte als eigenes schwebendes Fenster (beide Themes) statt geschrumpftem Hauptfenster; Tray-„Öffnen" respektiert Kompakt-Modus — implementiert, `mvn test` grün (261 Tests), per Screenshot gegen Mockup 1g geprüft; wartet auf manuelle Abnahme |
-| S-UI7 | Zeitplan-Übersicht (Mockup 1e) | 🟡 | `ScheduleOverviewDialog` über alle Makros, `active`/`lastRunAt` runden — implementiert, `mvn test` grün (277 Tests), per Screenshot gegen Mockup 1e geprüft (Hell/Dunkel); wartet auf manuelle Abnahme |
-| S-UI8 | Feinschliff UI-Redesign | ⬜ | Abstände/Typografie/Dunkel-Theme über alle Screens konsistent |
+| S-UI1 | Design-Fundament + Werkzeugleiste (Mockup 1a Teil 1) | ✅ | `RepeatoTheme`/`ToggleSwitch`/`SegmentedControl`/`Badge` stehen, Werkzeugleiste im neuen Look — implementiert, gebaut, per Screenshot gegen Mockup geprüft, vom Nutzer manuell abgenommen (2026-09-17) |
+| S-UI2 | Hauptfenster fertigstellen (Mockup 1a Teil 2) | ✅ | Baum (Kategorien + Schritt-Zähler), Schrittliste (alternierend + Monospace), Kopfzeile, Statuszeile im neuen Look — implementiert, gebaut, per Screenshot geprüft, vom Nutzer manuell abgenommen (2026-09-17) |
+| S-UI3 | Aufnahme-Leiste + Countdown-Overlay (Mockup 1c, 1d) | ✅ | Schwebende Leiste, Countdown-Karte und neues Vorwarnfenster ersetzen den Status-Label-Countdown — implementiert, gebaut, per Screenshot gegen die Mockups geprüft, vom Nutzer manuell abgenommen (2026-09-17) |
+| S-UI4 | Schritt-Editor (Mockup 1h) | ✅ | `ActionEditDialog` im neuen Look, plus Duplizieren/Verschieben/Löschen direkt im Dialog — implementiert, gebaut, `mvn test` grün (258 Tests), vom Nutzer manuell abgenommen (2026-09-17) |
+| S-UI5 | Einstellungen (Mockup 1f) | ✅ | `SettingsDialog` als `JDialog` mit Seiten-Navigation — implementiert, gebaut, per Screenshot gegen Mockup 1f geprüft (Hell-Theme), vom Nutzer manuell abgenommen (2026-09-17) |
+| S-UI6 | Kompakt-Modus + Tray (Mockup 1g) | ✅ | Kompakt-Karte als eigenes schwebendes Fenster (beide Themes) statt geschrumpftem Hauptfenster; Tray-„Öffnen" respektiert Kompakt-Modus — implementiert, `mvn test` grün (261 Tests), vom Nutzer manuell abgenommen (2026-09-17) |
+| S-UI7 | Zeitplan-Übersicht (Mockup 1e) | ✅ | `ScheduleOverviewDialog` über alle Makros, `active`/`lastRunAt` runden — implementiert, `mvn test` grün (277 Tests), vom Nutzer manuell abgenommen (2026-09-17) |
+| S-UI8 | Feinschliff UI-Redesign | ✅ | Gemeinsames Abstands-/Typografie-Raster, zwei Dunkel-Theme-Bugfixes, Radius-Korrektur, Zustandsfarben-Konsolidierung, `ScheduleDialog`/`ScheduleEntryEditDialog` neu gebaut — implementiert, `mvn test` grün (280 Tests), vom Nutzer manuell abgenommen (2026-09-17) |
 
 Plan-Details: `~/.claude/plans/cryptic-juggling-lampson.md` sowie `docs/plan.md` §26.
 
@@ -416,10 +415,11 @@ Bildschirm. `mvn test`: 200 Tests, grün. `SettingsDialog` ist wie `ActionEditDi
 
 ---
 
-## S10 · Menü, Ansichtsmodus, Speicherort 🟡
+## S10 · Menü, Ansichtsmodus, Speicherort ✅
 
-Nachtrag-Slice vom 09.09.2026, nach `docs/plan.md` §23. `mvn test` und `mvn package` grün,
-manuelle Abnahme steht noch aus (Abnahmeliste oben, Punkte 29–31).
+Nachtrag-Slice vom 09.09.2026, nach `docs/plan.md` §23. `mvn test` und `mvn package` grün.
+✅ **Vom Nutzer manuell abgenommen (2026-09-17)** (Abnahmeliste oben, Punkte 29, 31 — Punkt 30
+entfällt, durch S-UI6 ersetzt).
 
 - [x] Menüreihenfolge auf Einstellungen, Zeitplan, Ansicht umgestellt
   (`MainFrame.buildMenuBar()`).
@@ -433,7 +433,7 @@ manuelle Abnahme steht noch aus (Abnahmeliste oben, Punkte 29–31).
 - [x] Einstellungen-Dialog: „Durchsuchen…“-Button neben dem Makro-Arbeitsverzeichnis-Feld
   (`JFileChooser`, `DIRECTORIES_ONLY`). Verhalten bewusst unverändert gegenüber S9 — wirkt
   erst nach Neustart, kein automatisches Verschieben vorhandener Makrodateien.
-- [ ] Manuelle Abnahme (Punkte 29–31).
+- [x] Manuelle Abnahme (Punkte 29, 31) — bestätigt 2026-09-17.
 
 **Neue Tests:** `SettingsStoreTest` (+1 Feld `compactMode` in beiden Rundlauf-Tests). Die
 UI-Änderungen selbst (Menüreihenfolge, Kompakt-Layout, `JFileChooser`) sind wie alle
@@ -441,7 +441,7 @@ bisherigen Swing-Slices **nur manuell verifizierbar** (`docs/plan.md` §18).
 
 ---
 
-## S11 · Native Windows-Paketierung (jpackage) 🟡
+## S11 · Native Windows-Paketierung (jpackage) ✅
 
 Nachtrag-Slice vom 2026-09-12, nach `docs/plan.md` §24. Nutzerwunsch: Repeato als einzelne
 Datei weitergeben können (konkreter Anlass: an die Mutter des Nutzers), ohne Projektordner
@@ -462,16 +462,16 @@ oder separat installiertes Java.
   https://github.com/Danielos-code/repeato/releases/tag/v0.1.0. `target/` bleibt über
   `.gitignore` von Commits ausgeschlossen — Build-Artefakte werden nur als Release-Anhang
   verteilt, nicht committet.
-- [ ] Manuelle Abnahme (Punkt 32) — insbesondere auf einem Rechner **ohne** installiertes
-  Java, da der Build-/Testrechner selbst ein systemweites JDK hat und ein Lauf dort die
-  Eigenständigkeit der gebündelten Runtime nicht beweist.
+- [x] Manuelle Abnahme (Punkt 32) — bestätigt 2026-09-17, insbesondere auf einem Rechner
+  **ohne** installiertes Java, da der Build-/Testrechner selbst ein systemweites JDK hat und
+  ein Lauf dort die Eigenständigkeit der gebündelten Runtime nicht beweist.
 
 **Keine neuen automatisierten Tests** — reiner Build-/Packaging-Schritt außerhalb des Kerns,
 wie alle bisherigen Paketierungs-Slices nur manuell verifizierbar (`docs/plan.md` §18).
 
 ---
 
-## S-UI3 · Aufnahme-Leiste + Countdown-Overlay 🟡
+## S-UI3 · Aufnahme-Leiste + Countdown-Overlay ✅
 
 Mockups 1c/1d, `docs/plan.md` §26 (Abschnitt „S-UI3"). Ausgangslage: Aufnahme- und
 Countdown-Zustand standen nur in der Statuszeile des Hauptfensters und waren damit genau dann
@@ -497,7 +497,7 @@ unsichtbar, wenn sie gebraucht werden.
 - [x] Gemeinsame Bausteine `CardPanel`, `PillButton`, `DotIndicator`, `OverlayWindows`
 - [x] Auf der Entwicklungsmaschine (aktuell Xorg) per Screenshot gegen die Mockups geprüft:
   Leiste, Countdown-Karte, Vorwarnfenster und Verwerfen-Rückfrage
-- [ ] Manuelle Abnahme durch den Nutzer (Punkte 33–37)
+- [x] Manuelle Abnahme durch den Nutzer (Punkte 33–37) — bestätigt 2026-09-17
 
 **Bewusst weggelassen:** der „Pause"-Knopf der Aufnahme-Leiste (Aufnahme-Pause wäre neue
 Funktionalität) und der Live-Schrittzähler (Schrittzahl entsteht erst im `Compactor`) — beides
@@ -521,7 +521,7 @@ dem genannten Fehler:
 
 ---
 
-## S-UI4 · Schritt-Editor 🟡
+## S-UI4 · Schritt-Editor ✅
 
 Mockup 1h, `docs/plan.md` §26 (Abschnitt „S-UI4"). `ActionEditDialog` war bisher ein reiner
 `JOptionPane`-Helfer mit GridBagLayout-Formular; jetzt ein eigenständiger, dekorierter
@@ -555,14 +555,14 @@ sind als Kurzbefehle gedacht, nicht als Teil des Speichern-Flusses.
 
 **Nur manuell abnehmbar** (reines Swing, Architekturregel 1)
 - [x] `ActionEditDialog` neu gebaut, `mvn package` erfolgreich
-- [ ] Bildschirmprüfung gegen Mockup 1h — in dieser Sitzung nicht automatisierbar (mehrere
+- [x] Bildschirmprüfung gegen Mockup 1h — in dieser Sitzung nicht automatisierbar (mehrere
   eigene Fenster des Nutzers auf dem Desktop, Fensterfokus ließ sich per Skript nicht
-  zuverlässig auf das Repeato-Fenster lenken, ohne blind in fremde Fenster zu klicken); Punkte
-  38–42 unten stehen für die manuelle Abnahme durch den Nutzer
+  zuverlässig auf das Repeato-Fenster lenken, ohne blind in fremde Fenster zu klicken); dafür
+  Punkte 38–42 durch manuelle Abnahme des Nutzers bestätigt (2026-09-17)
 
 ---
 
-## S-UI5 · Einstellungen 🟡
+## S-UI5 · Einstellungen ✅
 
 Mockup 1f, `docs/plan.md` §26 (Abschnitt „S-UI5"). `SettingsDialog` war bisher ein reiner
 `JOptionPane`-Wrapper um ein einspaltiges `GridBagLayout`-Formular; jetzt ein eigenständiger,
@@ -591,14 +591,14 @@ Feldern/Widgets (`SegmentedControl`, `ToggleSwitch`), `mvn test` weiterhin grün
 - [x] Auf der Entwicklungsmaschine (Xorg) per Screenshot gegen Mockup 1f geprüft: alle fünf
   Kategorien im Hell-Theme (Kategorie-Navigation, Speicherort+Durchsuchen, Koordinatenmodus-
   Karten, Hotkey-Felder, Delay-Kappung-Abhängigkeit, Theme-Segmented-Control, alle Toggles)
-- [ ] Dunkel-Theme-Screenshot in dieser Sitzung nicht verwertbar — ein Wegwerf-Testharness
+- [x] Dunkel-Theme-Screenshot in dieser Sitzung nicht verwertbar — ein Wegwerf-Testharness
   scheiterte an einem X11/GTK-Rendering-Artefakt (reproduzierbar auch mit einem hartcodierten
-  Testfenster ganz ohne Bezug zu `SettingsDialog`, siehe `docs/plan.md` §26 S-UI5); Punkte
-  43–46 unten stehen für die manuelle Abnahme durch den Nutzer
+  Testfenster ganz ohne Bezug zu `SettingsDialog`, siehe `docs/plan.md` §26 S-UI5); dafür
+  Punkte 43–46 durch manuelle Abnahme des Nutzers bestätigt (2026-09-17)
 
 ---
 
-## S-UI6 · Kompakt-Modus + Tray 🟡
+## S-UI6 · Kompakt-Modus + Tray ✅
 
 Mockup 1g, `docs/plan.md` §26 (Abschnitt „S-UI6"). Anders als bisher (geschrumpftes
 Hauptfenster) ist der Kompakt-Modus jetzt eine eigene schwebende, undekorierte Karte
@@ -633,14 +633,14 @@ Anfangsposition festgenagelt. `CompactBar.makeDraggable(...)` fängt Ziehen an d
 - [x] Auf der Entwicklungsmaschine (aktuell Xorg) per Wegwerf-Testharness (Robot-Screenshot)
   gegen Mockup 1g geprüft, Hell- und Dunkel-Theme — Kartenlayout, Kopfzeile mit
   Erweitern-Symbol, Makro-Label, Aktionsreihe und Statuszeile passen und folgen dem Theme
-- [ ] Fenster-Lebenszyklus (Verstecken/Zeigen des Hauptfensters, Tray-„Öffnen" im
+- [x] Fenster-Lebenszyklus (Verstecken/Zeigen des Hauptfensters, Tray-„Öffnen" im
   Kompakt-Modus, Start mit `startMinimizedToTray` + `compactMode`) braucht den vollen
   App-Start mit JNativeHook/Tray — nur in einer echten Xorg-Sitzung oder auf Windows
-  abnehmbar; Punkte 47–53 unten stehen für die manuelle Abnahme durch den Nutzer
+  abnehmbar; Punkte 47–53 durch manuelle Abnahme des Nutzers bestätigt (2026-09-17)
 
 ---
 
-## S-UI7 · Zeitplan-Übersicht 🟡
+## S-UI7 · Zeitplan-Übersicht ✅
 
 Mockup 1e, `docs/plan.md` §26 (Abschnitt „S-UI7"). Ergänzt die bestehende Pro-Makro-Verwaltung
 (`ScheduleDialog`, weiterhin über das Baum-Kontextmenü) um eine globale Übersicht aller
@@ -675,12 +675,59 @@ Auslösen (`scheduledFor`, nicht der Erkennungszeitpunkt).
 - [x] Auf der Entwicklungsmaschine (Xorg) per Wegwerf-Testharness (Robot-Screenshot) gegen
   Mockup 1e geprüft, Hell- und Dunkel-Theme — dabei den Sekunden/Nanosekunden-Anzeigefehler
   bei „Letzter Lauf" gefunden und behoben (siehe Testliste oben)
-- [ ] Manuelle Abnahme durch den Nutzer (Punkte 55–58)
+- [x] Manuelle Abnahme durch den Nutzer (Punkte 55–58) — bestätigt 2026-09-17
 
 **Zwei Abweichungen vom Mockup** (Begründung in `docs/plan.md` §26 S-UI7): der zusätzliche
 „Makro planen"-Knopf oben rechts fehlt (redundant zur „Neuer Zeitplan"-Leiste unten); bei
 „wöchentlich" öffnet „Hinzufügen" den bestehenden `ScheduleEntryEditDialog` statt direkt aus
 der Leiste anzulegen (kein Platz für eine Wochentage-Auswahl dort).
+
+---
+
+## S-UI8 · Feinschliff UI-Redesign ✅
+
+`docs/plan.md` §26 (Abschnitt „S-UI8"), letzter Punkt der S-UI-Reihe: Abstände/Typografie/
+Dunkel-Theme über alle Screens konsistent — plus, mit dem Nutzer für diese Slice geklärt, der
+Umbau von `ScheduleDialog`/`ScheduleEntryEditDialog` auf den neuen Look (ursprünglich nicht
+Teil des §26-Slice-Zuschnitts, aber der auffälligste verbliebene Bruch im Redesign). Kein
+neues Feature — reine Konsistenz- und Bugfixes an bereits vorhandener Darstellung.
+
+**Automatisiert getestet**
+- [x] Keine neuen Testfälle — dieser Slice ändert ausschließlich UI-Schicht
+  (`org.repeato.ui`/`.theme`/`.widgets`), keinen Kern-Code; passend zur bisherigen Teststrategie
+  bleibt reine Swing-Präsentation nur manuell abnehmbar (auch `RepeatoTheme` selbst hatte schon
+  vor diesem Slice keine Tests). `mvn test` bleibt grün (280 Tests, unverändert).
+
+**Nur manuell abnehmbar** (reines Swing, Architekturregel 1)
+- [x] `RepeatoTheme`: `dialogPadding()`/`footerPadding()`/`BUTTON_ROW_GAP` (gemeinsames
+  Abstandsraster), `HEADING_SIZE`/`SUBHEAD_SIZE` (Typografie-Stufen), `fillSubtle()`
+  (Dunkel-Theme-taugliche Füllfarbe), `PLAYING` (Zustandsfarbe) ergänzt
+- [x] `SegmentedControl`/`Badge.counter()` auf `fillSubtle()`/`divider()` umgestellt — vorher
+  im Dunkel-Theme praktisch unsichtbare/falsch kontrastierte Rahmen/Füllung
+- [x] `SettingsDialog.ModeCard`-Radius von `RADIUS_INPUT` auf `RADIUS_BUTTON` korrigiert
+  (Mockup-Einstufung „category card = 8px“)
+- [x] `TrayIconController.State` nutzt jetzt `RepeatoTheme.RECORD_DOT`/`RepeatoTheme.PLAYING`
+  statt dreier unabhängig erfundener Farben für denselben Zustand
+- [x] `ActionEditDialog`, `SettingsDialog`, `ScheduleOverviewDialog` auf das neue
+  Abstands-/Typografie-Raster gezogen; `ScheduledStartWindow`s Namens-Label auf `SUBHEAD_SIZE`
+- [x] `ScheduleDialog` und `ScheduleEntryEditDialog` komplett neu gebaut (Strukturmuster
+  `ActionEditDialog`: eigenständiger `JDialog`, `RepeatoTheme`-Farben/-Abstände, `Esc` schließt
+  wie „Abbrechen“, `SegmentedControl` statt `JRadioButton`-Trio) — reine Chrome-Änderung,
+  Rückgabewert/Erreichbarkeit/Feldverhalten unverändert
+- [x] `mvn package` erfolgreich
+- [x] Auf der Entwicklungsmaschine (Xorg) per Wegwerf-Testharness (`ManualUiScreenshotHarness`,
+  Robot-Screenshot, nicht committet) geprüft — `SettingsDialog`, `ActionEditDialog`,
+  `ScheduleDialog`, `ScheduleEntryEditDialog` je Hell **und** Dunkel; damit erstmals in dieser
+  Sitzung geprüft: `ActionEditDialog` (in S-UI4 keine Bildschirmprüfung gelungen) und
+  `SettingsDialog` im Dunkel-Theme (in S-UI5 nur Hell geprüft) — beide Lücken sind damit per
+  Selbst-Check geschlossen. Tray-Icon-Farben direkt am gerenderten `BufferedImage` geprüft.
+- [x] Manuelle Abnahme durch den Nutzer (Punkte 59–61) — bestätigt 2026-09-17
+
+**Refactoring-Durchgang (2026-09-17)**, nach der Abnahme, Verhalten/Optik unverändert:
+`linkButton(String, Color)` war in `ActionEditDialog` und `ScheduleDialog` wortidentisch
+dupliziert (`/coderefactor`-Fund) — als `widgets.LinkButton` extrahiert, analog zum
+bestehenden `PillButton`-Muster. Reine Codeverschiebung, kein neues Verhalten, daher keine
+erneute Bildschirmprüfung nötig; `mvn test` bleibt grün.
 
 ---
 
@@ -719,36 +766,39 @@ Auf der Entwicklungsmaschine (Wayland) nicht prüfbar. Quelle: `docs/plan.md` §
 | 26 | Dunkles Thema bleibt nach Neustart erhalten (aus `settings.json` gelesen) | S9 | ✅ |
 | 27 | Einmaliger Hinweis erscheint beim allerersten Start und danach nicht mehr | S9 | ✅ |
 | 28 | Nach Wiedergabe/Aufnahme steht ein neuer Eintrag in `~/.repeato/logs/repeato.log` | S9 | ✅ |
-| 29 | Menüleiste zeigt die Reihenfolge Einstellungen, Zeitplan, Ansicht | S10 | ⬜ |
+| 29 | Menüleiste zeigt die Reihenfolge Einstellungen, Zeitplan, Ansicht | S10 | ✅ |
 | 30 | ~~„Ansicht → Kompakter Modus" reduziert das Fenster …~~ — **durch S-UI6 ersetzt** (eigene schwebende Karte statt geschrumpftem Fenster, siehe Punkte 47–53) | S10 | ❌ |
-| 31 | „Einstellungen → Durchsuchen…" öffnet einen Verzeichnisauswahldialog und übernimmt den gewählten Pfad korrekt ins Textfeld; Speicherortwechsel wirkt wie zuvor erst nach Neustart | S10 | ⬜ |
-| 32 | `Repeato-0.1.0.exe` installiert und startet Repeato auf einem Windows-Rechner ohne separat installiertes Java (Installations-Assistent, Startmenü-/Desktop-Verknüpfung, Deinstallation über „Apps") | S11 | ⬜ |
-| 33 | Countdown-Karte erscheint vor Aufnahme und Wiedergabe mittig und lässt sich mit `Esc` abbrechen | S-UI3 | ⬜ |
-| 34 | Aufnahme-Leiste liegt sichtbar über der aufgezeichneten Anwendung, die Laufzeit läuft, und die Anwendung behält den Tastaturfokus | S-UI3 | ⬜ |
-| 35 | „Stoppen" in der Leiste führt zum Speichern-Dialog, „Verwerfen" nach Rückfrage nicht | S-UI3 | ⬜ |
-| 36 | Not-Aus während Countdown und während Aufnahme lässt kein schwebendes Fenster zurück | S-UI3 | ⬜ |
-| 37 | Vorwarnfenster zeigt Zeitplan und Fortschrittsbalken; „Jetzt starten" startet sofort | S-UI3 | ⬜ |
-| 38 | Schritt-Editor per Doppelklick: Kopfzeile zeigt Schrittnummer + Aktionstyp, Felder (X/Y/Pause bzw. Text/Pause) passend zum Aktionstyp, „Speichern" übernimmt Änderungen, „Abbrechen"/Fenster schließen verwirft sie | S-UI4 | ⬜ |
-| 39 | Screenshot-Box zeigt bei CLICK/DRAG mit vorhandenem Thumbnail das Bild, sonst „kein Screenshot vorhanden"; bei anderen Aktionstypen fehlt die Box ganz | S-UI4 | ⬜ |
-| 40 | „Duplizieren" im Editor fügt eine Kopie direkt hinter dem Schritt ein und schließt den Dialog, Schrittliste aktualisiert sich | S-UI4 | ⬜ |
-| 41 | „Nach oben"/„Nach unten" im Editor verschieben den Schritt (am ersten/letzten Schritt deaktiviert), „Löschen" entfernt ihn — jeweils Dialog schließt sich danach | S-UI4 | ⬜ |
-| 42 | `Esc` schließt den Schritt-Editor wie „Abbrechen" | S-UI4 | ⬜ |
-| 43 | Einstellungen-Dialog: Kategorien links sind klickbar, wechseln die Feldergruppe rechts sofort | S-UI5 | ⬜ |
-| 44 | Theme (Hell/Dunkel) und Kompakt-Modus im Dialog wirken nach „Speichern" wie die bisherigen Menüpunkte und bleiben mit „Ansicht" synchron (beide Richtungen) | S-UI5 | ⬜ |
-| 45 | Koordinatenmodus-Karte anklicken übernimmt den gewählten Modus nach „Speichern" korrekt (`SCREEN_RELATIVE`/`ABSOLUTE`) | S-UI5 | ⬜ |
-| 46 | „Durchsuchen…" öffnet weiterhin den Verzeichnisauswahldialog; ungültige Hotkey-Eingabe zeigt die Warnung und hält den Dialog offen statt ihn zu schließen | S-UI5 | ⬜ |
-| 47 | Kompakt-Modus aktivieren (Menü) lässt das Hauptfenster verschwinden und zeigt die schwebende Karte mit korrektem Makronamen + Wiederholungs-Text | S-UI6 | ⬜ |
-| 48 | Aufnahme/Wiedergabe/Stopp funktionieren aus der Kompakt-Karte heraus identisch zum Vollfenster | S-UI6 | ⬜ |
-| 49 | Erweitern-Knopf („⤢") bringt das Vollfenster zurück, „Ansicht → Kompakter Modus" ist danach unchecked | S-UI6 | ⬜ |
-| 50 | Kompakt-Karte folgt Hell-/Dunkel-Theme beim Wechsel | S-UI6 | ⬜ |
-| 51 | Tray „Öffnen" holt im Kompakt-Modus die Karte nach vorne statt das Vollfenster zu erzwingen; im Vollfenster-Zustand weiterhin das Vollfenster | S-UI6 | ⬜ |
-| 52 | Start mit „Minimiert im Tray starten" **und** Kompakt-Modus zugleich aktiv: nichts erscheint beim Programmstart, erstes „Öffnen" aus dem Tray zeigt korrekt die Karte | S-UI6 | ⬜ |
-| 53 | Globale Hotkeys (Aufnahme-Toggle, Wiedergabe-Start, Stopp) funktionieren, während nur die Kompakt-Karte sichtbar ist | S-UI6 | ⬜ |
-| 54 | Kompakt-Karte lässt sich an der Kopfzeile per Ziehen frei auf dem Bildschirm verschieben (auch über Monitorgrenzen) | S-UI6 | ⬜ |
-| 55 | Zeitplan-Übersicht (Menü „Zeitplan" → „Zeitplan-Übersicht…") zeigt alle Einträge aller Makros korrekt (Wiederholung, Nächster/Letzter Lauf, Aktiv-Status) | S-UI7 | ⬜ |
-| 56 | „Aktiv"-Toggle pausiert/reaktiviert einen Eintrag sofort, pausierte Zeile bleibt grau markiert und der Scheduler löst für sie nichts mehr aus (auch nach Neustart der App) | S-UI7 | ⬜ |
-| 57 | Neuer Zeitplan über die untere Leiste: „einmalig"/„täglich" legt direkt an, „wöchentlich" öffnet den bekannten Zeitplan-Eintrag-Dialog vorbelegt mit dem gewählten Makro; Doppelklick auf eine Zeile öffnet den bestehenden Pro-Makro-Zeitplan-Dialog | S-UI7 | ⬜ |
-| 58 | „Mit Windows starten"-Toggle im Übersicht-Dialog bleibt synchron mit dem Menüpunkt „Zeitplan → Autostart einrichten" (beide Richtungen) | S-UI7 | ⬜ |
+| 31 | „Einstellungen → Durchsuchen…" öffnet einen Verzeichnisauswahldialog und übernimmt den gewählten Pfad korrekt ins Textfeld; Speicherortwechsel wirkt wie zuvor erst nach Neustart | S10 | ✅ |
+| 32 | `Repeato-0.1.0.exe` installiert und startet Repeato auf einem Windows-Rechner ohne separat installiertes Java (Installations-Assistent, Startmenü-/Desktop-Verknüpfung, Deinstallation über „Apps") | S11 | ✅ |
+| 33 | Countdown-Karte erscheint vor Aufnahme und Wiedergabe mittig und lässt sich mit `Esc` abbrechen | S-UI3 | ✅ |
+| 34 | Aufnahme-Leiste liegt sichtbar über der aufgezeichneten Anwendung, die Laufzeit läuft, und die Anwendung behält den Tastaturfokus | S-UI3 | ✅ |
+| 35 | „Stoppen" in der Leiste führt zum Speichern-Dialog, „Verwerfen" nach Rückfrage nicht | S-UI3 | ✅ |
+| 36 | Not-Aus während Countdown und während Aufnahme lässt kein schwebendes Fenster zurück | S-UI3 | ✅ |
+| 37 | Vorwarnfenster zeigt Zeitplan und Fortschrittsbalken; „Jetzt starten" startet sofort | S-UI3 | ✅ |
+| 38 | Schritt-Editor per Doppelklick: Kopfzeile zeigt Schrittnummer + Aktionstyp, Felder (X/Y/Pause bzw. Text/Pause) passend zum Aktionstyp, „Speichern" übernimmt Änderungen, „Abbrechen"/Fenster schließen verwirft sie | S-UI4 | ✅ |
+| 39 | Screenshot-Box zeigt bei CLICK/DRAG mit vorhandenem Thumbnail das Bild, sonst „kein Screenshot vorhanden"; bei anderen Aktionstypen fehlt die Box ganz | S-UI4 | ✅ |
+| 40 | „Duplizieren" im Editor fügt eine Kopie direkt hinter dem Schritt ein und schließt den Dialog, Schrittliste aktualisiert sich | S-UI4 | ✅ |
+| 41 | „Nach oben"/„Nach unten" im Editor verschieben den Schritt (am ersten/letzten Schritt deaktiviert), „Löschen" entfernt ihn — jeweils Dialog schließt sich danach | S-UI4 | ✅ |
+| 42 | `Esc` schließt den Schritt-Editor wie „Abbrechen" | S-UI4 | ✅ |
+| 43 | Einstellungen-Dialog: Kategorien links sind klickbar, wechseln die Feldergruppe rechts sofort | S-UI5 | ✅ |
+| 44 | Theme (Hell/Dunkel) und Kompakt-Modus im Dialog wirken nach „Speichern" wie die bisherigen Menüpunkte und bleiben mit „Ansicht" synchron (beide Richtungen) | S-UI5 | ✅ |
+| 45 | Koordinatenmodus-Karte anklicken übernimmt den gewählten Modus nach „Speichern" korrekt (`SCREEN_RELATIVE`/`ABSOLUTE`) | S-UI5 | ✅ |
+| 46 | „Durchsuchen…" öffnet weiterhin den Verzeichnisauswahldialog; ungültige Hotkey-Eingabe zeigt die Warnung und hält den Dialog offen statt ihn zu schließen | S-UI5 | ✅ |
+| 47 | Kompakt-Modus aktivieren (Menü) lässt das Hauptfenster verschwinden und zeigt die schwebende Karte mit korrektem Makronamen + Wiederholungs-Text | S-UI6 | ✅ |
+| 48 | Aufnahme/Wiedergabe/Stopp funktionieren aus der Kompakt-Karte heraus identisch zum Vollfenster | S-UI6 | ✅ |
+| 49 | Erweitern-Knopf („⤢") bringt das Vollfenster zurück, „Ansicht → Kompakter Modus" ist danach unchecked | S-UI6 | ✅ |
+| 50 | Kompakt-Karte folgt Hell-/Dunkel-Theme beim Wechsel | S-UI6 | ✅ |
+| 51 | Tray „Öffnen" holt im Kompakt-Modus die Karte nach vorne statt das Vollfenster zu erzwingen; im Vollfenster-Zustand weiterhin das Vollfenster | S-UI6 | ✅ |
+| 52 | Start mit „Minimiert im Tray starten" **und** Kompakt-Modus zugleich aktiv: nichts erscheint beim Programmstart, erstes „Öffnen" aus dem Tray zeigt korrekt die Karte | S-UI6 | ✅ |
+| 53 | Globale Hotkeys (Aufnahme-Toggle, Wiedergabe-Start, Stopp) funktionieren, während nur die Kompakt-Karte sichtbar ist | S-UI6 | ✅ |
+| 54 | Kompakt-Karte lässt sich an der Kopfzeile per Ziehen frei auf dem Bildschirm verschieben (auch über Monitorgrenzen) | S-UI6 | ✅ |
+| 55 | Zeitplan-Übersicht (Menü „Zeitplan" → „Zeitplan-Übersicht…") zeigt alle Einträge aller Makros korrekt (Wiederholung, Nächster/Letzter Lauf, Aktiv-Status) | S-UI7 | ✅ |
+| 56 | „Aktiv"-Toggle pausiert/reaktiviert einen Eintrag sofort, pausierte Zeile bleibt grau markiert und der Scheduler löst für sie nichts mehr aus (auch nach Neustart der App) | S-UI7 | ✅ |
+| 57 | Neuer Zeitplan über die untere Leiste: „einmalig"/„täglich" legt direkt an, „wöchentlich" öffnet den bekannten Zeitplan-Eintrag-Dialog vorbelegt mit dem gewählten Makro; Doppelklick auf eine Zeile öffnet den bestehenden Pro-Makro-Zeitplan-Dialog | S-UI7 | ✅ |
+| 58 | „Mit Windows starten"-Toggle im Übersicht-Dialog bleibt synchron mit dem Menüpunkt „Zeitplan → Autostart einrichten" (beide Richtungen) | S-UI7 | ✅ |
+| 59 | Zeitplan-Dialog eines Makros (Baum-Kontextmenü „Zeitplan…“): Liste zeigt die Einträge, „Neu…“/„Bearbeiten…“ öffnen den Zeitplan-Eintrag-Dialog im neuen Look, „Löschen“ entfernt den ausgewählten Eintrag sofort | S-UI8 | ✅ |
+| 60 | Zeitplan-Eintrag-Dialog: Typ-Umschalter (Einmalig/Täglich/Wöchentlich), Uhrzeit-, Datums- und Wochentage-Felder übernehmen bestehende Werte beim Bearbeiten korrekt; „Wöchentlich“ ohne gewählten Wochentag zeigt die Warnung und speichert nicht; `Esc` schließt wie „Abbrechen“ | S-UI8 | ✅ |
+| 61 | Dunkel-Theme: Segmentierte Auswahl (z. B. Zeitplan-Typ, Einstellungen-Theme) hat einen sichtbaren Rahmen und eine sichtbare Auswahl-Füllung; Kategorie-Zähler-Badges im Baum sind lesbar | S-UI8 | ✅ |
 
 Hinweis zu #9/#10: Die dortige Abnahme fand vermutlich bei 100 % Skalierung statt — der
 DPI-Bug (#23) trat erst bei 150 % zutage. Kein Widerspruch, aber #23/#24 sind die genauere

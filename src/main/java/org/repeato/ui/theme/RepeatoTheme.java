@@ -39,6 +39,9 @@ public final class RepeatoTheme {
     public static final Color DANGER_DARK = Color.decode(DANGER_DARK_HEX);
     public static final Color DANGER_BG = Color.decode(DANGER_BG_HEX);
 
+    /** Zustandsfarbe „Wiedergabe läuft" — Pendant zu {@link #RECORD_DOT}, u. a. für den Tray. */
+    public static final Color PLAYING = new Color(46, 160, 90);
+
     // --- Schwebende Overlays (Aufnahme-Leiste, Countdown-Karte; Mockups 1c/1d) -----------
     // Bewusst nicht theme-abhängig: Die Overlays liegen über fremden Anwendungen, nicht über
     // der eigenen Oberfläche — sie sollen sich in beiden Themes gleich deutlich von dem
@@ -79,6 +82,30 @@ public final class RepeatoTheme {
     public static final int RADIUS_BADGE = 5;
     public static final int RADIUS_PILL = 999;
 
+    // --- Abstände (px, S-UI8) -------------------------------------------------------------
+    // Vorher erfand jeder Dialog sein eigenes Außen-/Fußzeilen-Padding (16/18 vs. 20/22 vs.
+    // 14/18 …) ohne erkennbaren Grund — dialogPadding()/footerPadding() sind der gemeinsame
+    // Nenner für alle nativ dekorierten Dialoge (ActionEditDialog, SettingsDialog,
+    // ScheduleOverviewDialog, ScheduleDialog, ScheduleEntryEditDialog).
+    public static final int BUTTON_ROW_GAP = 8;
+
+    /** Außenpadding für den Inhalt eines nativ dekorierten Dialogs. */
+    public static javax.swing.border.Border dialogPadding() {
+        return javax.swing.BorderFactory.createEmptyBorder(16, 18, 16, 18);
+    }
+
+    /** Padding einer Dialog-Fußzeile — horizontal am Außenpadding ausgerichtet. */
+    public static javax.swing.border.Border footerPadding() {
+        return javax.swing.BorderFactory.createEmptyBorder(10, 18, 14, 18);
+    }
+
+    // --- Typografie-Stufen (px, S-UI8) ----------------------------------------------------
+    // Ersetzt die bisher drei voneinander unabhängigen Überschriftgrößen (14.5f/15.5f/17f).
+    /** Großer Dialog-/Fenstertitel (z. B. Zeitplan-Übersicht-Kopfzeile). */
+    public static final float HEADING_SIZE = 17f;
+    /** Abschnittstitel innerhalb eines Dialogs (z. B. Schritt-Editor-Kopf, Vorwarnfenster-Name). */
+    public static final float SUBHEAD_SIZE = 15f;
+
     /** Windows-Äquivalent zu `ui-monospace`/Menlo im Mockup, für Koordinaten/Dauern/Hotkeys. */
     public static final String MONOSPACE_FONT = "Consolas";
 
@@ -118,6 +145,17 @@ public final class RepeatoTheme {
      */
     public static Color divider() {
         return dark ? new Color(255, 255, 255, 28) : new Color(0, 0, 0, 26);
+    }
+
+    /**
+     * Dezente Flächenfüllung auf einer Fläche (Badge-Standardhintergrund, ausgewähltes Segment
+     * einer {@code SegmentedControl}) — bewusst wie {@link #divider()} halbtransparent statt als
+     * eigener Hex-Wert, damit sie auf hellem wie dunklem Grund sichtbar bleibt. Vorher fest
+     * verdrahtetes {@code new Color(0,0,0,20)} an beiden Stellen war auf dunklem Grund praktisch
+     * unsichtbar (S-UI8-Fund).
+     */
+    public static Color fillSubtle() {
+        return dark ? new Color(255, 255, 255, 30) : new Color(0, 0, 0, 20);
     }
 
     /** Ob gerade das dunkle Theme aktiv ist — von {@link #apply(boolean)} gesetzt. */
