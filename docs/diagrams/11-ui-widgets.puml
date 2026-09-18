@@ -1,0 +1,95 @@
+@startuml Repeato-UI-Widgets
+
+!pragma layout smetana
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+hide empty members
+
+title Repeato — Pakete ui.theme + ui.widgets (UI-Redesign, `docs/plan.md` §26, Stand 2026-09-18)
+
+package "ui.theme" {
+    class RepeatoTheme <<utility>> {
+        +{static} ACCENT: Color
+        +{static} DANGER: Color
+        +{static} PLAYING: Color
+        +{static} OVERLAY_BG: Color
+        +{static} RADIUS_CARD: int
+        +{static} RADIUS_BUTTON: int
+        +{static} apply(dark: boolean): void
+        +{static} isDark(): boolean
+        +{static} textPrimary(): Color
+        +{static} textSecondary(): Color
+        +{static} surface(): Color
+        +{static} divider(): Color
+        +{static} fillSubtle(): Color
+        +{static} selectionTint(): Color
+        +{static} monospace(size: int): Font
+        +{static} dialogPadding(): Border
+        +{static} footerPadding(): Border
+    }
+    note bottom of RepeatoTheme
+      Farb-/Radius-/Abstands-/Typografie-Konstanten aus
+      den Mockups, seit S-UI8 auch die gemeinsamen
+      Dialog-Innenabstände (dialogPadding/footerPadding).
+      Merkt sich das aktive Theme (isDark()), damit Boot
+      (Main) und Laufzeit-Umschalter
+      (ui.MainFrame#applyTheme) dieselben Text-/
+      Flächenfarben liefern. Reine Präsentation, nur
+      manuell abnehmbar (Architekturregel 1).
+    end note
+}
+
+package "ui.widgets" {
+    class Paints <<utility>> {
+        +{static} antialiased(g: Graphics, painter: Consumer<Graphics2D>): void
+    }
+    class CardPanel {
+        -fill: Color
+        -borderColor: Color
+        -radius: int
+    }
+    class Badge {
+        +{static} counter(count: int): Badge
+    }
+    class DotIndicator
+    class LinkButton {
+        +{static} of(text: String, foreground: Color): LinkButton
+    }
+    class PillButton {
+        +{static} primary(text: String): PillButton
+        +{static} subtle(text: String): PillButton
+    }
+    class ToggleSwitch
+    class SegmentedControl {
+        +getComponent(): JComponent
+        +onSelectionChanged(listener: IntConsumer): void
+        +getSelectedIndex(): int
+        +setSelectedIndex(index: int): void
+    }
+
+    CardPanel ..> Paints
+    Badge ..> Paints
+    DotIndicator ..> Paints
+    PillButton ..> Paints
+    ToggleSwitch ..> Paints
+    SegmentedControl ..> Paints
+}
+
+note as N1
+Gemeinsame Präsentationsbausteine der S-UI-Redesign-
+Reihe (S-UI0–S-UI8, `docs/plan.md` §26) — von so gut
+wie jeder Dialog-/Overlay-Klasse in 10-ui.puml genutzt,
+dort aus Platzgründen nicht einzeln als Pfeil gezogen.
+
+Paints.antialiased() ist der gemeinsame Zeichen-Vorspann
+aller selbst zeichnenden Widgets hier (Graphics2D-Kopie,
+Antialiasing an, dispose im finally) — S-UI8-Fund, vorher
+sechsfach dupliziert.
+
+Reines Swing, kein Kern-Code (Architekturregel 1), daher
+nur manuell abnehmbar; jede Klasse hier ist per Screenshot
+gegen die Mockups geprüft worden.
+end note
+
+@enduml

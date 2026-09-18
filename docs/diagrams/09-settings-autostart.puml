@@ -38,7 +38,15 @@ package settings {
         +compactMode: boolean
         +firstRunHintShown: boolean
         +hotkeyBindings(): Map<ControlAction, Set<String>>
+        +isDarkTheme(): boolean
     }
+    note right of Settings
+      isDarkTheme() ist seit S-UI8 die einzige
+      Stelle, die theme == "DARK" prüft.
+      @JsonIgnore, sonst würde Jackson den
+      Getter als eigenes Feld "darkTheme"
+      mitserialisieren.
+    end note
 
     class SettingsStore {
         -file: Path
@@ -50,7 +58,16 @@ package settings {
     class HotkeyText <<utility>> {
         +{static} parse(text: String): Optional<List<String>>
         +{static} format(keys: List<String>): String
+        +{static} display(keys: List<String>): String
     }
+    note right of HotkeyText
+      display() ist die S-UI3-Ergänzung: Anzeige-
+      form für Aufnahme-Leiste/Countdown-Karte
+      ("Strg+Alt+R"), im Unterschied zu format()
+      (maschinenlesbare Form fürs Einstellungen-
+      Textfeld) — bewusst keine zweite komplette
+      Namenstabelle neben KeyCodes.
+    end note
     HotkeyText ..> KeyCodes : validiert gegen
     Settings ..> ControlAction
     Settings --> CoordinateMode

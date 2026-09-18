@@ -19,6 +19,8 @@ package schedule {
         +id: String
         +macroPath: String
         +time: LocalTime
+        +active: boolean = true
+        +lastRunAt: OffsetDateTime
     }
     class OnceSchedule {
         +date: LocalDate
@@ -73,6 +75,8 @@ package schedule {
         -calculator: ScheduleCalculator
         +reload(): void
         +tick(): void
+        -checkEntry(entry, from, now): void
+        -persistEntries(): void
     }
     interface "Scheduler.Listener" as SchedulerListener {
         +onDue(entry, macroRelativePath): void
@@ -103,6 +107,14 @@ Einträge (umbenanntes/gelöschtes Makro) werden
 stillschweigend verschluckt.
 ui.MainFrame implementiert Scheduler.Listener
 und zeigt das Vorwarnfenster (10-ui.puml).
+
+S-UI7 (Zeitplan-Übersicht, `docs/plan.md` §26):
+checkEntry() überspringt pausierte Einträge
+(active == false) komplett — kein onDue, kein
+onMissed. Ein ausgelöster Lauf setzt lastRunAt
+und schreibt sofort über persistEntries() zurück
+(schedule.json), damit ui.ScheduleOverviewDialog
+den letzten Lauf anzeigen kann.
 end note
 
 @enduml

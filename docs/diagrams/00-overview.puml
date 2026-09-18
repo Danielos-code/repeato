@@ -4,9 +4,10 @@
 skinparam packageStyle rectangle
 skinparam shadowing false
 
-title Repeato — Architekturüberblick (Pakete, Stand 2026-09-09)
+title Repeato — Architekturüberblick (Pakete, Stand 2026-09-18)
 
 package "ui" as ui #FFF3D6
+package "ui.theme\n+ ui.widgets" as uiWidgets #FFF3D6
 package "control" as control #E8F0FE
 package "recorder\n(Kern)" as recorder #E6F4EA
 package "player\n(Kern)" as player #E6F4EA
@@ -20,6 +21,8 @@ package "autostart" as autostart #E8F0FE
 package "backend" as backend #FCE8E6
 package "backend.jnativehook" as jnh #FCE8E6
 package "backend.robot" as robot #FCE8E6
+
+ui --> uiWidgets
 
 ui --> control
 ui --> recorder
@@ -71,8 +74,9 @@ Detaildiagramme je Paket:
   03-recorder.puml        08-schedule.puml
   04-player.puml          09-settings-autostart.puml
   05-control.puml         10-ui.puml
+                          11-ui-widgets.puml (ui.theme+ui.widgets)
 
-Vollständiges Diagramm (alle 85 Klassen):
+Vollständiges Diagramm (über 100 Klassen):
   class-diagram.puml
 end note
 

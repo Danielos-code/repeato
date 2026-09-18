@@ -19,9 +19,30 @@ package backend {
         +{static} query(): List<Monitor>
         +{static} current(): List<ScreenInfo>
         +{static} toPhysicalBounds(logicalBounds, scaleX, scaleY): Rectangle
+        ~{static} applyNativeBounds(naive, nativeMonitors): List<Monitor>
+        -{static} matches(monitor, candidate): boolean
         .. nested record ..
-        Monitor(index, primary, logicalBounds, scaleX, scaleY)
+        Monitor(index, primary, logicalBounds, scaleX, scaleY, physicalBounds)
     }
+
+    class WindowsMonitors <<utility>> {
+        ~{static} isSupported(): boolean
+        ~{static} query(): List<NativeMonitor>
+        .. nested record ..
+        NativeMonitor(bounds: Rectangle, primary: boolean)
+    }
+    note right of WindowsMonitors
+      Nachtrag 2026-09-10 (`docs/plan.md` §6):
+      physische Monitor-Bounds nativ über
+      EnumDisplayMonitors/GetMonitorInfo (JNA)
+      statt aus AWT hochgerechnet — dieselbe
+      Quelle wie SetCursorPos. Windows-only;
+      AwtScreens übernimmt die native Geometrie
+      nur bei übereinstimmender Monitorzahl/
+      -größe/-primärstatus, sonst Rückfall auf
+      die alte Hochrechnung je Monitor.
+    end note
+    AwtScreens --> WindowsMonitors : query()
 
     package jnativehook {
         class JNativeHookInputSource implements InputSource {
@@ -90,6 +111,13 @@ Robot.mouseMove über DisplayScaling zurück in
 Javas logischen Raum. JNativeHookInputSource
 brauchte keine Änderung, da JNativeHook ohnehin
 physische Pixel meldet.
+
+Nachtrag 2026-09-10: Monitor.physicalBounds()
+wird jetzt einmal in AwtScreens.query() bestimmt
+(nativ unter Windows über WindowsMonitors, sonst
+hochgerechnet) und von DisplayScaling/
+RobotScreenCapture nur noch gelesen statt selbst
+neu berechnet.
 end note
 
 @enduml

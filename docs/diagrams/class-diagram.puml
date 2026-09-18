@@ -6,7 +6,7 @@ skinparam classAttributeIconSize 0
 skinparam shadowing false
 hide empty members
 
-title Repeato — Klassendiagramm (Stand 2026-09-09)
+title Repeato — Klassendiagramm (Stand 2026-09-18)
 
 ' ============================================================ model
 package model {
@@ -392,9 +392,18 @@ package backend {
         +{static} query(): List<Monitor>
         +{static} current(): List<ScreenInfo>
         +{static} toPhysicalBounds(logicalBounds, scaleX, scaleY): Rectangle
+        ~{static} applyNativeBounds(naive, nativeMonitors): List<Monitor>
         .. nested record ..
-        Monitor(index, primary, logicalBounds, scaleX, scaleY)
+        Monitor(index, primary, logicalBounds, scaleX, scaleY, physicalBounds)
     }
+
+    class WindowsMonitors <<utility>> {
+        ~{static} isSupported(): boolean
+        ~{static} query(): List<NativeMonitor>
+        .. nested record ..
+        NativeMonitor(bounds: Rectangle, primary: boolean)
+    }
+    AwtScreens --> WindowsMonitors : query() (Nachtrag 2026-09-10, plan.md §6)
 
     package jnativehook {
         class JNativeHookInputSource implements InputSource {
@@ -505,6 +514,8 @@ package schedule {
         +id: String
         +macroPath: String
         +time: LocalTime
+        +active: boolean = true
+        +lastRunAt: OffsetDateTime
     }
     class OnceSchedule {
         +date: LocalDate
@@ -559,6 +570,7 @@ package schedule {
         -calculator: ScheduleCalculator
         +reload(): void
         +tick(): void
+        -persistEntries(): void
     }
     interface "Scheduler.Listener" as SchedulerListener {
         +onDue(entry, macroRelativePath): void
@@ -600,6 +612,7 @@ package settings {
         +compactMode: boolean
         +firstRunHintShown: boolean
         +hotkeyBindings(): Map<ControlAction, Set<String>>
+        +isDarkTheme(): boolean
     }
 
     class SettingsStore {
@@ -612,6 +625,7 @@ package settings {
     class HotkeyText <<utility>> {
         +{static} parse(text: String): Optional<List<String>>
         +{static} format(keys: List<String>): String
+        +{static} display(keys: List<String>): String
     }
     HotkeyText ..> KeyCodes : validiert gegen
     Settings ..> ControlAction
@@ -640,6 +654,52 @@ package autostart {
     AutostartInstallers ..> WindowsAutostartInstaller : erzeugt
 }
 
+' ============================================================ ui.theme + ui.widgets (UI-Redesign, S-UI0-8)
+package "ui.theme" {
+    class RepeatoTheme <<utility>> {
+        +{static} apply(dark: boolean): void
+        +{static} isDark(): boolean
+        +{static} textPrimary(): Color
+        +{static} surface(): Color
+        +{static} divider(): Color
+        +{static} fillSubtle(): Color
+        +{static} monospace(size: int): Font
+        +{static} dialogPadding(): Border
+        +{static} footerPadding(): Border
+    }
+}
+package "ui.widgets" {
+    class Paints <<utility>> {
+        +{static} antialiased(g: Graphics, painter: Consumer<Graphics2D>): void
+    }
+    class CardPanel
+    class Badge {
+        +{static} counter(count: int): Badge
+    }
+    class DotIndicator
+    class LinkButton {
+        +{static} of(text: String, foreground: Color): LinkButton
+    }
+    class PillButton {
+        +{static} primary(text: String): PillButton
+        +{static} subtle(text: String): PillButton
+    }
+    class ToggleSwitch
+    class SegmentedControl {
+        +getComponent(): JComponent
+        +onSelectionChanged(listener: IntConsumer): void
+        +getSelectedIndex(): int
+        +setSelectedIndex(index: int): void
+    }
+}
+note bottom of "ui.widgets"
+  Vollständige Definition + Details: 11-ui-widgets.puml.
+  Reine Präsentationsbausteine des UI-Redesigns
+  (`docs/plan.md` §26), von so gut wie jeder Klasse in
+  ui genutzt — aus Platzgründen hier nicht einzeln als
+  Pfeil gezogen.
+end note
+
 ' ============================================================ ui
 package ui {
 
@@ -652,6 +712,7 @@ package ui {
         +delete(row): void
         +moveUp(row): void
         +moveDown(row): void
+        +duplicate(row): int
         +snapshot(): List<Action>
         +thumbnailIcon(row): Icon
     }
@@ -667,34 +728,91 @@ package ui {
         -calculator: ScheduleCalculator
         -clock: ScheduleClock
         +setEntries(entries): void
+        +setMacrosRoot(macrosRoot): void
         +getEntry(row): ScheduleEntry
         +addOrUpdate(entry): void
         +delete(row): void
         +snapshot(): List<ScheduleEntry>
     }
 
+    class ScheduleOverviewTableModel extends AbstractTableModel {
+        -clock: ScheduleClock
+        -entries: List<ScheduleEntry>
+        +{static} COLUMN_ACTIVE: int = 4
+        +setEntries(entries): void
+        +getEntry(row): ScheduleEntry
+        +snapshot(): List<ScheduleEntry>
+    }
+
     class ActionEditDialog <<utility>> {
-        ~{static} edit(parent, action: Action): boolean
+        enum Result { SAVED, DUPLICATE, MOVE_UP, MOVE_DOWN, DELETE, CANCELLED }
+        ~{static} edit(owner, action, index, stepCount, thumbnail: Icon): Result
     }
     class SettingsDialog <<utility>> {
-        ~{static} edit(parent, settings: Settings): boolean
+        enum Category { ALLGEMEIN, HOTKEYS, WIEDERGABE, DARSTELLUNG, ERWEITERT }
+        ~{static} edit(owner, settings: Settings): boolean
     }
     class ScheduleEntryEditDialog <<utility>> {
-        ~{static} edit(parent, existing: ScheduleEntry, macroPath: String): Optional<ScheduleEntry>
+        ~{static} edit(owner, existing: ScheduleEntry, macroPath: String): Optional<ScheduleEntry>
     }
-    class CountdownRunner <<utility>> {
-        ~{static} run(statusLabel, seconds, cancelled, onFinish, onCancel): void
+
+    class ScheduleOverviewDialog extends JDialog {
+        -macroStore: Store
+        -scheduleStore: ScheduleStore
+        -scheduler: Scheduler
+        -model: ScheduleOverviewTableModel
     }
+    ScheduleOverviewDialog --> ScheduleOverviewTableModel : model
+    ScheduleOverviewDialog ..> ScheduleDialog : öffnet (Doppelklick)
+
+    class DurationText <<utility>> {
+        ~{static} mmss(millis: long): String
+    }
+    class ScheduleText <<utility>> {
+        ~{static} describe(entry: ScheduleEntry): String
+        ~{static} repeatSummary(entry: ScheduleEntry): String
+        ~{static} relativeDate(target, now: ZonedDateTime): String
+    }
+    class CompactStatusText <<utility>> {
+        ~{static} repeatSummary(repeatCount: int, infinite: boolean): String
+    }
+    class OverlayWindows <<utility>> {
+        ~{static} makeRounded(window: Window): void
+        ~{static} placeTopCenter(window, marginTop: int): void
+        ~{static} placeCenter(window: Window): void
+    }
+
+    class RecordingBar extends JWindow {
+        +{static} show(stopHotkeyText, onStop, onDiscard): RecordingBar
+        +close(): void
+    }
+    class CountdownOverlay extends JDialog {
+        +{static} show(owner, title, subtitle, seconds, cancelled, onFinish, onCancel): CountdownOverlay
+        +cancel(): void
+    }
+    class CompactBar extends JWindow {
+        +{static} show(macroLabel, repeatSummary, recordButton, playButton, stopButton, onExpand): CompactBar
+        +close(): void
+    }
+    note right of CompactBar
+      RecordingBar/CountdownOverlay/CompactBar (S-UI3/
+      S-UI6) nutzen OverlayWindows für Rundung/Platzierung.
+      CountdownOverlay löst den früheren CountdownRunner
+      (Statuszeile) ab. CompactBar ersetzt im Kompakt-Modus
+      das Hauptfenster komplett statt es zu schrumpfen und
+      übernimmt dessen echte Werkzeugleisten-Buttons.
+    end note
 
     class ScheduledStartWindow extends JDialog {
         -timer: Timer
-        +{static} show(owner, macroDescription, countdownSeconds, onProceed, onCancel): ScheduledStartWindow
+        +{static} show(owner, macroName, scheduleText, countdownSeconds, onProceed, onCancel): ScheduledStartWindow
         +cancel(): void
     }
 
     class ScheduleDialog extends JDialog {
         -scheduleStore: ScheduleStore
         -scheduler: Scheduler
+        -macroPath: String
         -model: ScheduleTableModel
     }
     ScheduleDialog --> ScheduleTableModel : model
@@ -704,7 +822,7 @@ package ui {
 
     class TrayIconController {
         -trayIcon: TrayIcon
-        +{static} install(frame, onExit): Optional<TrayIconController>
+        +{static} install(onOpen: Runnable, onExit: Runnable): Optional<TrayIconController>
         +setState(state: State): void
     }
     enum "TrayIconController.State" as TrayIconState {
@@ -731,10 +849,15 @@ package ui {
         -settings: Settings
         -tray: TrayIconController
         -currentLoaded: LoadedMacro
+        -compactBar: CompactBar
+        -recordingBar: RecordingBar
+        -activeCountdown: CountdownOverlay
+        -activeScheduledStartWindow: ScheduledStartWindow
         +installTray(): void
+        +openPrimaryWindow(): void
         +installGlobalHook(): void
         +playMacro(macro: Macro, options: PlaybackOptions): void
-        +triggerScheduledRun(macro: Macro, description: String): void
+        +triggerScheduledRun(macro: Macro, macroName: String, entry: ScheduleEntry): void
         +reportScheduleNotice(text: String): void
         -toggleRecording(): void
         -startPlayback(): void
@@ -742,12 +865,16 @@ package ui {
         -notAus(): void
         -saveCurrent(editedMacro: Macro): boolean
         -openSettingsDialog(): void
+        -openScheduleOverviewDialog(): void
+        -applyCompactMode(compact: boolean): void
     }
     note bottom of MainFrame
       Hauptfenster (plan.md §14): Ordnerbaum links,
       Schrittliste rechts, Werkzeugleiste, Statuszeile.
       Verdrahtet Kern gegen Robot-/JNativeHook-Backends.
       Reines Swing (Architekturregel 1) — kein Kern-Code.
+      openPrimaryWindow() (S-UI6) ist seit dem UI-Redesign
+      der einzige Weg, die App erstmals sichtbar zu machen.
     end note
 
     MainFrame --> Store
@@ -765,11 +892,14 @@ package ui {
     MainFrame --> Settings
     MainFrame --> AutostartInstaller
     MainFrame --> TrayIconController : tray
+    MainFrame --> CompactBar : compactBar
+    MainFrame --> RecordingBar : recordingBar
     MainFrame ..> ScheduleDialog : öffnet
+    MainFrame ..> ScheduleOverviewDialog : öffnet
     MainFrame ..> SettingsDialog : öffnet
     MainFrame ..> ActionEditDialog : öffnet
     MainFrame ..> ScheduledStartWindow : öffnet
-    MainFrame ..> CountdownRunner : nutzt
+    MainFrame ..> RepeatoTheme : nutzt
     MainFrame ..> RobotInputSink : erzeugt
     MainFrame ..> RobotScreenCapture : erzeugt
 }
@@ -781,7 +911,8 @@ class Main <<utility>> {
 note right of Main
   Einstiegspunkt (plan.md §14): lädt Settings,
   initialisiert Store/HotkeyDispatcher/ControlCenter/
-  Scheduler, baut MainFrame auf dem EDT.
+  Scheduler, baut MainFrame auf dem EDT und ruft
+  frame.openPrimaryWindow() statt direkt setVisible().
 end note
 
 Main ..> SettingsStore : lädt
