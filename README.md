@@ -55,8 +55,8 @@ To build a Windows installer yourself (on Windows, with the
 
 ```powershell
 mvn -DskipTests package
-jpackage --type exe --input target --main-jar repeato-0.1.0-SNAPSHOT.jar `
-  --main-class org.repeato.Main --name Repeato --app-version 0.1.0 `
+jpackage --type exe --input target --main-jar repeato-0.2.0-SNAPSHOT.jar `
+  --main-class org.repeato.Main --name Repeato --app-version 0.2.0 `
   --vendor "Repeato" --description "Macro recorder and player" `
   --dest target\installer --win-shortcut --win-menu --win-menu-group "Repeato" `
   --win-dir-chooser --win-per-user-install --license-file LICENSE
