@@ -808,6 +808,22 @@ wurden ggf. als HTML-Entität gedeutet). `mvn test` grün (309 Tests).
 
 ---
 
+## Responsive Hauptfenster 🔄
+
+Bei verkleinertem Fenster wurden die rechten Elemente der Werkzeugleiste abgeschnitten.
+Neu: `ui.widgets.WrapLayout` (FlowLayout, dessen Höhe sich nach der verfügbaren Breite richtet)
+für die Haupt- und die Schritt-Werkzeugleiste. Die Steuerelemente sitzen jetzt direkt in der
+Leiste (kein Unterpanel mehr), Beschriftung + Feld bleiben als Gruppe zusammen.
+Mindestgröße des Fensters 480×360.
+
+**Nur manuell abnehmbar**
+- [x] Headless-Layoutprüfung (jshell): Leiste bricht bei 700/350 px um, kein Element ragt über
+  den Rand, beim Vergrößern wieder einzeilig; Layout übersteht `updateComponentTreeUI`
+- [ ] Manuelle Abnahme: Fenster schmal ziehen → Knöpfe brechen um und bleiben sichtbar; Theme
+  hell/dunkel wechseln; Kompakt-Modus an/aus (Aufnahme/Play/Stopp wieder vorne in der Leiste)
+
+---
+
 ## Manuelle Abnahme
 
 Vom **Nutzer** auf Windows oder in einer Linux-Xorg-Sitzung durchzuführen.

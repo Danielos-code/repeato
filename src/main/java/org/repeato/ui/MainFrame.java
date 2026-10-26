@@ -43,6 +43,7 @@ import org.repeato.ui.theme.RepeatoLogo;
 import org.repeato.ui.theme.RepeatoTheme;
 import org.repeato.ui.widgets.SegmentedControl;
 import org.repeato.ui.widgets.ToggleSwitch;
+import org.repeato.ui.widgets.WrapLayout;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -150,7 +151,6 @@ public class MainFrame extends JFrame {
     private final JButton saveStepsButton = new JButton("Speichern");
 
     private JSplitPane splitPane;
-    private JPanel extraControlsPanel;
     private JToolBar mainToolBar;
     /** Für den Sync mit dem Einstellungen-Dialog (S-UI5) nach {@link #openSettingsDialog()}. */
     private JCheckBoxMenuItem darkThemeMenuItem;
@@ -219,6 +219,7 @@ public class MainFrame extends JFrame {
         pauseButton.setEnabled(false);
 
         setSize(900, 600);
+        setMinimumSize(new Dimension(480, 360));
         setLocationRelativeTo(null);
 
         refreshTree();
@@ -397,6 +398,7 @@ public class MainFrame extends JFrame {
     private JToolBar buildToolBar() {
         mainToolBar = new JToolBar();
         mainToolBar.setFloatable(false);
+        mainToolBar.setLayout(new WrapLayout(FlowLayout.LEFT, 8, 2));
         recordButton.addActionListener(e -> toggleRecording());
         playButton.addActionListener(e -> startPlayback());
         stopButton.addActionListener(e -> onStopClicked());
@@ -409,18 +411,25 @@ public class MainFrame extends JFrame {
         mainToolBar.add(stopButton);
         mainToolBar.addSeparator();
 
-        extraControlsPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        extraControlsPanel.add(pauseButton);
-        extraControlsPanel.add(new JLabel("Geschwindigkeit:"));
-        extraControlsPanel.add(speedPresets.getComponent());
-        extraControlsPanel.add(speedSpinner);
-        extraControlsPanel.add(new JLabel("Wiederholungen:"));
-        extraControlsPanel.add(repeatSpinner);
-        extraControlsPanel.add(toggleWithLabel(infiniteCheckBox, "endlos"));
-        extraControlsPanel.add(toggleWithLabel(dryRunCheckBox, "Dry-Run"));
-        extraControlsPanel.add(toggleWithLabel(screenshotsCheckBox, "Screenshots"));
-        mainToolBar.add(extraControlsPanel);
+        // Direkt in die Leiste statt in ein Unterpanel, damit bei schmalem Fenster jede Gruppe
+        // einzeln in die nächste Zeile rutscht; Beschriftung und Feld bleiben zusammen.
+        mainToolBar.add(pauseButton);
+        mainToolBar.add(group(new JLabel("Geschwindigkeit:"), speedPresets.getComponent(), speedSpinner));
+        mainToolBar.add(group(new JLabel("Wiederholungen:"), repeatSpinner));
+        mainToolBar.add(toggleWithLabel(infiniteCheckBox, "endlos"));
+        mainToolBar.add(toggleWithLabel(dryRunCheckBox, "Dry-Run"));
+        mainToolBar.add(toggleWithLabel(screenshotsCheckBox, "Screenshots"));
         return mainToolBar;
+    }
+
+    /** Hält Komponenten beim Umbrechen der Werkzeugleiste in einer Zeile zusammen. */
+    private static JPanel group(Component... components) {
+        JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        panel.setOpaque(false);
+        for (Component c : components) {
+            panel.add(c);
+        }
+        return panel;
     }
 
     /** Play/Stop im Akzent-/Neutral-Look, Aufnahme in Gefahrenfarbe (Mockup 1a, `docs/plan.md` §26). */
@@ -448,11 +457,7 @@ public class MainFrame extends JFrame {
     }
 
     private JPanel toggleWithLabel(ToggleSwitch toggle, String label) {
-        JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        panel.setOpaque(false);
-        panel.add(toggle);
-        panel.add(new JLabel(label));
-        return panel;
+        return group(toggle, new JLabel(label));
     }
 
     /**
@@ -515,6 +520,7 @@ public class MainFrame extends JFrame {
     private JToolBar buildStepEditorToolBar() {
         JToolBar toolBar = new JToolBar();
         toolBar.setFloatable(false);
+        toolBar.setLayout(new WrapLayout(FlowLayout.LEFT, 2, 2));
         editStepButton.addActionListener(e -> editSelectedStep());
         deleteStepButton.addActionListener(e -> deleteSelectedStep());
         moveStepUpButton.addActionListener(e -> moveSelectedStep(-1));
