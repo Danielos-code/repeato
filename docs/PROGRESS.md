@@ -15,8 +15,8 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 
 | | |
 |---|---|
-| **Aktiver Slice** | keiner — S-UI8 · Feinschliff UI-Redesign ist abgeschlossen, letzter Fund war ein `/coderefactor`-Durchgang (LinkButton-Dedup, reine Codeverschiebung) |
-| **Zuletzt abgeschlossen** | S-UI1–S-UI8 (alle vom Nutzer manuell abgenommen, 2026-09-17); davor S9 · Einstellungen, Logging, Abnahme (2026-09-08) |
+| **Aktiver Slice** | keiner — S13 · Makro-Beschreibung bearbeiten ist abgeschlossen (manuell abgenommen 2026-10-26) |
+| **Zuletzt abgeschlossen** | S13 · Makro-Beschreibung bearbeiten (2026-10-26); davor S12 · Makro löschen |
 | **Nächster Schritt** | nächstes Feature/Slice planen (§22); weiterhin offen: Mehrmonitor-Fix manuell auf Windows nachtesten (Abnahmeliste Punkt 24) |
 | **Blockiert durch** | nichts |
 | **CI** | `.github/workflows/test.yml` führt seit 2026-09-13 `mvn test` bei jedem Push/PR aus (`docs/plan.md` §25) — deckt nur die automatisiert testbare Kern-Logik ab, ersetzt nicht die manuelle Abnahme unten |
@@ -764,7 +764,7 @@ werden mit entfernt.
 - [x] `MainFrame`: Kontextmenüpunkt + Entf-Taste, Rückfrage (Papierkorb/endgültig,
   Zeitplan-Anzahl, ungespeicherte Änderungen), Editor leeren, `scheduler.reload()`, gesperrt
   während Aufnahme/Wiedergabe
-- [ ] Manuelle Abnahme durch den Nutzer (Punkte 62–63)
+- [x] Manuelle Abnahme durch den Nutzer (Punkte 62–63, 2026-10-26)
 
 **Refactoring-Durchgang (2026-10-26, `/coderefactor`)**, Verhalten unverändert bis auf den
 Grammatikfix: Rückfrage- und Statustext als `ui.DeleteMacroText` herausgezogen (8 Tests) — dabei
@@ -776,6 +776,35 @@ mit benannten Geometrie-Konstanten (Ausgabe in allen Größen bytegleich geprüf
 Zeitplan-Einträge ins Leere zeigen (Scheduler übersprang sie nur mit Log-Warnung). Neu
 `ScheduleStore.retarget(alt, neu)` (3 Tests), aufgerufen aus `renameMacro`/`moveMacro`, danach
 `scheduler.reload()`. `mvn test` grün (299 Tests).
+
+---
+
+## S13 · Makro-Beschreibung bearbeiten ✅
+
+`docs/plan.md` §29. Kontextmenü „Umbenennen…" → „Name und Beschreibung…" (ein Dialog für beides);
+der Dialog „Aufnahme speichern" bekommt ein optionales Beschreibungsfeld.
+
+**Automatisiert getestet (TDD)**
+- [x] `MacroDescription.normalize`: trimmt, leer/`null` → `null` (3 Tests)
+- [x] `Store.updateDescription(Path, …)`: setzt Beschreibung, leer entfernt das Feld aus dem JSON,
+  fehlende Datei → `NoSuchFileException` (3 Tests)
+- [x] `Store.updateDescription(LoadedMacro, …)` für das offene Makro: schreibt den Stand von der
+  Platte statt der im Editor ungespeichert geänderten Aktionen; externe Änderung →
+  `ExternalChangeException` (2 Tests)
+- [x] `ui.HtmlText.escape` für den Editor-Kopf (2 Tests)
+- [x] `mvn test` grün (309 Tests)
+
+**Nur manuell abnehmbar**
+- [x] `MainFrame`: Dialog Name + Beschreibung, erst Umbenennen dann Beschreibung; offenes Makro:
+  Kopf sofort aktualisiert, `*` bleibt bei ungespeicherten Schritten; Beschreibungsfeld beim
+  Speichern einer Aufnahme
+- [x] Manuelle Abnahme durch den Nutzer (Punkte 64–66, 2026-10-26)
+
+**Refactoring-Durchgang (2026-10-26, `/coderefactor`)**, Verhalten unverändert bis auf das
+Escaping: gemeinsamer Abschluss von Umbenennen/Verschieben als `MainFrame#showRelocated`;
+`editNameAndDescription` aufgeteilt (`currentDescription`, `renameIfChanged`); `deleteMacro`
+nutzt `isOpenInEditor`; Makroname im Baum-Renderer jetzt über `HtmlText.escape` (Namen mit `&`
+wurden ggf. als HTML-Entität gedeutet). `mvn test` grün (309 Tests).
 
 ---
 
@@ -847,8 +876,11 @@ Auf der Entwicklungsmaschine (Wayland) nicht prüfbar. Quelle: `docs/plan.md` §
 | 59 | Zeitplan-Dialog eines Makros (Baum-Kontextmenü „Zeitplan…“): Liste zeigt die Einträge, „Neu…“/„Bearbeiten…“ öffnen den Zeitplan-Eintrag-Dialog im neuen Look, „Löschen“ entfernt den ausgewählten Eintrag sofort | S-UI8 | ✅ |
 | 60 | Zeitplan-Eintrag-Dialog: Typ-Umschalter (Einmalig/Täglich/Wöchentlich), Uhrzeit-, Datums- und Wochentage-Felder übernehmen bestehende Werte beim Bearbeiten korrekt; „Wöchentlich“ ohne gewählten Wochentag zeigt die Warnung und speichert nicht; `Esc` schließt wie „Abbrechen“ | S-UI8 | ✅ |
 | 61 | Dunkel-Theme: Segmentierte Auswahl (z. B. Zeitplan-Typ, Einstellungen-Theme) hat einen sichtbaren Rahmen und eine sichtbare Auswahl-Füllung; Kategorie-Zähler-Badges im Baum sind lesbar | S-UI8 | ✅ |
-| 62 | Makro löschen per Kontextmenü und Entf: Rückfrage nennt Papierkorb und ggf. Zeitplan-Anzahl; danach liegen Makro und `.thumbs` im Windows-Papierkorb, die Zeitplan-Einträge sind aus der Übersicht verschwunden, ein offener Editor ist leer; während Wiedergabe ist „Löschen…" ausgegraut | S12 | ⏳ |
-| 63 | Makro mit Zeitplan umbenennen und verschieben: Zeitplan-Übersicht zeigt danach den neuen Namen/Pfad, der Eintrag löst weiterhin aus | S12 | ⏳ |
+| 62 | Makro löschen per Kontextmenü und Entf: Rückfrage nennt Papierkorb und ggf. Zeitplan-Anzahl; danach liegen Makro und `.thumbs` im Windows-Papierkorb, die Zeitplan-Einträge sind aus der Übersicht verschwunden, ein offener Editor ist leer; während Wiedergabe ist „Löschen…" ausgegraut | S12 | ✅ |
+| 63 | Makro mit Zeitplan umbenennen und verschieben: Zeitplan-Übersicht zeigt danach den neuen Namen/Pfad, der Eintrag löst weiterhin aus | S12 | ✅ |
+| 64 | Rechtsklick → „Name und Beschreibung…“: Beschreibung nachtragen erscheint sofort im Editor-Kopf und steht in der JSON-Datei; leeren entfernt sie wieder („(ohne Beschreibung)“); Name und Beschreibung gleichzeitig ändern klappt | S13 | ✅ |
+| 65 | Offenes Makro mit ungespeicherten Schritt-Änderungen: Beschreibung ändern → `*` bleibt, Datei enthält die alten Schritte; danach „Speichern“ ohne Konflikt-Rückfrage | S13 | ✅ |
+| 66 | Neue Aufnahme speichern mit Beschreibung → erscheint im Editor-Kopf; Beschreibung mit `<b>` wird wörtlich angezeigt, nicht fett | S13 | ✅ |
 
 Hinweis zu #9/#10: Die dortige Abnahme fand vermutlich bei 100 % Skalierung statt — der
 DPI-Bug (#23) trat erst bei 150 % zutage. Kein Widerspruch, aber #23/#24 sind die genauere

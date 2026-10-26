@@ -1664,3 +1664,67 @@ die Zeitplan-Einträge behielten aber den alten `macroPath` und lösten danach n
 beim Löschen, geschrieben wird immer mit `/` wie in `ScheduleDialog`). Ein Fehler beim
 Nachziehen erscheint in der Statuszeile als eigener Fehler, nicht als „Umbenennen
 fehlgeschlagen" — das Makro ist zu dem Zeitpunkt bereits umbenannt.
+
+## 29. Makro-Beschreibung bearbeiten (umgesetzt, S13, 2026-10-26)
+
+Ausgangslage: `Macro.description` existiert im Dateiformat und wird im Editor-Kopf, im Player-Log
+und bei Zeitplan-Läufen angezeigt — die UI bietet aber **nirgends** eine Eingabe dafür an, auch
+nicht beim Speichern einer Aufnahme. Ohne Handbearbeitung der JSON-Datei steht also immer
+„(ohne Beschreibung)" da.
+
+### Vorschlag
+
+| Frage | Vorschlag | Grund |
+|---|---|---|
+| Wo nachträglich bearbeiten? | Baum-Kontextmenü: „Umbenennen…" wird zu **„Name und Beschreibung…"** — ein Dialog mit beiden Feldern | Vom Nutzer gewünscht; ein Dialog statt zwei Menüpunkten, Umbenennen bleibt am gewohnten Ort. |
+| Auch beim Speichern einer Aufnahme? | **Ja**, drittes Feld „Beschreibung (optional)" im Dialog „Aufnahme speichern" | Sonst bleibt das Nachtragen der einzige Weg. |
+| Leere Eingabe? | Getrimmt; leer → `null` (Feld fehlt im JSON) | Hält die Datei für Handbearbeitung sauber; Anzeige bleibt „(ohne Beschreibung)". |
+| Mehrzeilig? | **Nein**, einzeiliges Feld | Die Beschreibung ist eine Überschrift im Editor-Kopf, kein Notizfeld. |
+
+### Umsetzung
+
+**Kern (TDD):**
+- `MacroDescription.normalize(String)` — trimmt, leer/`null` → `null`.
+- `Store.updateDescription(Path relativePath, String description)` — lädt, setzt, speichert über
+  den vorhandenen `save`-Pfad (Konflikterkennung bleibt erhalten); fehlende Datei →
+  `NoSuchFileException`.
+- `Store.updateDescription(LoadedMacro basis, String description)` für das im Editor offene
+  Makro: schreibt den Stand **von der Platte** mit neuer Beschreibung, prüft aber gegen den
+  Zeitstempel von `basis`. Grund (bei der Umsetzung aufgefallen): Der Schritt-Editor ändert
+  `Action`-Objekte in-place, und `currentLoaded.macro()` teilt sie — ein Speichern über
+  `saveCurrent` hätte ungespeicherte Schritt-Änderungen still mitgeschrieben.
+
+**UI (`MainFrame`, manuell abzunehmen):**
+- Dialog mit „Name" und „Beschreibung", vorbelegt mit den aktuellen Werten. Reihenfolge beim
+  Bestätigen: erst umbenennen (falls geändert, inkl. `retargetSchedules`), dann Beschreibung
+  (falls geändert). Schlägt das Umbenennen fehl, wird die Beschreibung nicht angefasst.
+- **Ist das Makro gerade im Editor offen**, wird die Beschreibung über
+  `Store.updateDescription(LoadedMacro, …)` auf den *gespeicherten* Stand geschrieben — ungespeicherte Schritt-Änderungen bleiben ungespeichert und
+  das `*` im Titel bleibt stehen. `currentLoaded` bekommt dadurch den neuen Zeitstempel, ein
+  späteres „Speichern" der Schritte meldet also keinen falschen externen Konflikt. Editor-Kopf
+  wird sofort aktualisiert.
+- Nebenbei behoben: `headerText` setzt die Beschreibung ungeschützt in HTML ein — ein `<` oder `&`
+  in der Beschreibung würde die Anzeige zerschießen. Wird HTML-escaped.
+
+### Bewusst nicht enthalten
+
+| Weggelassen | Grund |
+|---|---|
+| Direktes Bearbeiten per Klick auf den Editor-Kopf | Zweiter Bedienweg für dasselbe; Kontextmenü reicht vorerst. |
+| Beschreibung im Baum anzeigen (Tooltip o. Ä.) | Nicht gewünscht; später leicht ergänzbar. |
+
+### Offener Fund: Umbenennen eines offenen, geänderten Makros (2026-10-26, noch nicht behoben)
+
+Beim Refactoring von S13 aufgefallen, besteht schon seit S4: Nach `store.rename` wählt
+`showRelocated` den neuen Pfad im Baum aus. Das löst den normalen Auswahl-Listener aus — ist
+genau dieses Makro offen und hat ungespeicherte Schritt-Änderungen, fragt er „Ungespeicherte
+Änderungen verwerfen?". Lehnt der Nutzer ab, bleibt `currentLoaded` auf dem **alten, nicht mehr
+existierenden** Pfad: „Speichern" läuft dann in eine `ExternalChangeException` (Datei fehlt), und
+der anschließende Überschreiben-Versuch scheitert mit `NoSuchFileException`. Gleiches gilt für
+„Verschieben".
+
+Lösungsvorschlag: Ist das umbenannte/verschobene Makro im Editor offen, `currentLoaded` direkt
+auf den neuen Pfad umhängen (Zeitstempel bleibt — `Files.move` erhält ihn), Thumbnail-Ordner
+im `ActionTableModel` nachziehen und den neuen Pfad **ohne** Auswahl-Listener markieren
+(`selectMacroSilently`). Ungespeicherte Änderungen bleiben dann einfach erhalten, die Rückfrage
+entfällt. Vor Umsetzung mit dem Nutzer abstimmen.

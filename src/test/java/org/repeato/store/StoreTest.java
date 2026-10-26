@@ -166,6 +166,74 @@ class StoreTest {
         assertEquals(resaved.lastModified(), store.load(relativePath).lastModified());
     }
 
+    /** Nachträgliches Setzen der Beschreibung (`docs/plan.md` §29). */
+    @Test
+    void setztBeschreibungNachtraeglich(@TempDir Path tmp) throws IOException {
+        Store store = new Store(tmp.resolve(".repeato"));
+        store.ensureInitialized();
+        Path relativePath = Path.of("Buchhaltung", "rechnung.macro.json");
+        store.createNew(relativePath, macro(null));
+
+        LoadedMacro updated = store.updateDescription(relativePath, "  Rechnung anlegen ");
+
+        LoadedMacro reloaded = store.load(relativePath);
+        assertEquals("Rechnung anlegen", reloaded.macro().description);
+        assertEquals(1, reloaded.macro().actions.size());
+        assertEquals(reloaded.lastModified(), updated.lastModified());
+    }
+
+    @Test
+    void leereBeschreibungEntferntDasFeldAusDerDatei(@TempDir Path tmp) throws IOException {
+        Store store = new Store(tmp.resolve(".repeato"));
+        store.ensureInitialized();
+        Path relativePath = Path.of("rechnung.macro.json");
+        store.createNew(relativePath, macro("Alt"));
+
+        store.updateDescription(relativePath, " ");
+
+        assertEquals(null, store.load(relativePath).macro().description);
+        assertFalse(Files.readString(store.macrosRoot().resolve(relativePath)).contains("description"));
+    }
+
+    @Test
+    void beschreibungFuerFehlendesMakroWirftNoSuchFile(@TempDir Path tmp) throws IOException {
+        Store store = new Store(tmp.resolve(".repeato"));
+        store.ensureInitialized();
+
+        assertThrows(java.nio.file.NoSuchFileException.class,
+                () -> store.updateDescription(Path.of("gibtsnicht.macro.json"), "x"));
+    }
+
+    /** Offenes Makro im Editor: ungespeicherte In-place-Änderungen an Aktionen dürfen nicht mitgeschrieben werden. */
+    @Test
+    void beschreibungFuerOffenesMakroSchreibtNurDieBeschreibung(@TempDir Path tmp) throws IOException {
+        Store store = new Store(tmp.resolve(".repeato"));
+        store.ensureInitialized();
+        Path relativePath = Path.of("rechnung.macro.json");
+        LoadedMacro offen = store.createNew(relativePath, macro(null));
+        ((WaitAction) offen.macro().actions.get(0)).delay = 9999;
+
+        LoadedMacro updated = store.updateDescription(offen, "Neu");
+
+        Macro aufPlatte = store.load(relativePath).macro();
+        assertEquals("Neu", aufPlatte.description);
+        assertEquals(100, ((WaitAction) aufPlatte.actions.get(0)).delay);
+        assertEquals(store.load(relativePath).lastModified(), updated.lastModified());
+    }
+
+    @Test
+    void beschreibungFuerOffenesMakroErkenntExterneAenderung(@TempDir Path tmp) throws IOException {
+        Store store = new Store(tmp.resolve(".repeato"));
+        store.ensureInitialized();
+        Path relativePath = Path.of("rechnung.macro.json");
+        LoadedMacro offen = store.createNew(relativePath, macro("Alt"));
+        Path absolute = store.macrosRoot().resolve(relativePath);
+        Files.setLastModifiedTime(absolute, FileTime.from(Instant.now().plusSeconds(30)));
+
+        assertThrows(ExternalChangeException.class, () -> store.updateDescription(offen, "Neu"));
+        assertEquals("Alt", store.load(relativePath).macro().description);
+    }
+
     @Test
     void benenntMakroUm(@TempDir Path tmp) throws IOException {
         Store store = new Store(tmp.resolve(".repeato"));

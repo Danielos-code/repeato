@@ -14,6 +14,7 @@ import org.repeato.control.EchoSuppressor;
 import org.repeato.control.HotkeyDispatcher;
 import org.repeato.io.MacroCodec;
 import org.repeato.model.Macro;
+import org.repeato.model.MacroDescription;
 import org.repeato.model.ScreenInfo;
 import org.repeato.model.action.Action;
 import org.repeato.autostart.AutostartInstaller;
@@ -93,6 +94,7 @@ import java.nio.file.Path;
 import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.Map;
 import java.util.Optional;
 
@@ -586,7 +588,7 @@ public class MainFrame extends JFrame {
                         : "";
                 String weight = sel ? "600" : "400";
                 macroLabel.setText("<html><span style='font-weight:" + weight + ";color:" + RepeatoTheme.textPrimaryHex()
-                        + "'>" + entry.name() + "</span>" + countHtml + "</html>");
+                        + "'>" + HtmlText.escape(entry.name()) + "</span>" + countHtml + "</html>");
                 macroLabel.setBackground(sel ? RepeatoTheme.selectionTint() : RepeatoTheme.surface());
                 return macroLabel;
             }
@@ -623,8 +625,8 @@ public class MainFrame extends JFrame {
 
     private void showMacroContextMenu(TreeEntry.MacroEntry entry, int x, int y) {
         JPopupMenu menu = new JPopupMenu();
-        JMenuItem rename = new JMenuItem("Umbenennen…");
-        rename.addActionListener(e -> renameMacro(entry));
+        JMenuItem rename = new JMenuItem("Name und Beschreibung…");
+        rename.addActionListener(e -> editNameAndDescription(entry));
         JMenuItem move = new JMenuItem("Verschieben…");
         move.addActionListener(e -> moveMacro(entry));
         JMenuItem schedule = new JMenuItem("Zeitplan…");
@@ -651,7 +653,7 @@ public class MainFrame extends JFrame {
             return;
         }
         Path path = entry.relativePath();
-        boolean isOpen = currentLoaded != null && currentLoaded.relativePath().equals(path);
+        boolean isOpen = isOpenInEditor(path);
         try {
             int scheduleCount = scheduleStore.entriesForMacro(path).size();
             String question = DeleteMacroText.confirmation(entry.name(), trash.isAvailable(), scheduleCount, isOpen && dirty);
@@ -700,19 +702,92 @@ public class MainFrame extends JFrame {
         setDirty(false);
     }
 
-    private void renameMacro(TreeEntry.MacroEntry entry) {
-        String newName = JOptionPane.showInputDialog(this, "Neuer Name:", entry.name());
-        if (newName == null || newName.isBlank() || newName.equals(entry.name())) {
+    /**
+     * Name und Beschreibung in einem Dialog (`docs/plan.md` §29): erst umbenennen, dann die
+     * Beschreibung schreiben — schlägt das Umbenennen fehl, bleibt die Beschreibung unangetastet.
+     */
+    private void editNameAndDescription(TreeEntry.MacroEntry entry) {
+        String oldDescription;
+        try {
+            oldDescription = currentDescription(entry.relativePath());
+        } catch (IOException e) {
+            setStatus("Makro konnte nicht geladen werden: ", e);
             return;
         }
+        JTextField nameField = new JTextField(entry.name(), 24);
+        JTextField descriptionField = new JTextField(oldDescription != null ? oldDescription : "", 24);
+        JPanel panel = new JPanel(new GridLayout(4, 1, 4, 4));
+        panel.add(new JLabel("Name:"));
+        panel.add(nameField);
+        panel.add(new JLabel("Beschreibung (optional):"));
+        panel.add(descriptionField);
+
+        int choice = JOptionPane.showConfirmDialog(this, panel, "Name und Beschreibung",
+                JOptionPane.OK_CANCEL_OPTION);
+        if (choice != JOptionPane.OK_OPTION) {
+            return;
+        }
+        String newName = nameField.getText().trim();
+        if (newName.isEmpty()) {
+            setStatus("Kein Name angegeben — nichts geändert");
+            return;
+        }
+        Path path = renameIfChanged(entry, newName);
+        if (path == null) {
+            return;
+        }
+        String newDescription = MacroDescription.normalize(descriptionField.getText());
+        if (!Objects.equals(newDescription, oldDescription)) {
+            updateDescription(path, newDescription);
+        }
+    }
+
+    /** Beim offenen Makro aus dem Editor-Stand, sonst frisch von der Platte. */
+    private String currentDescription(Path relativePath) throws IOException {
+        return isOpenInEditor(relativePath)
+                ? currentLoaded.macro().description
+                : store.load(relativePath).macro().description;
+    }
+
+    /** Liefert den (ggf. neuen) Pfad — {@code null}, wenn das Umbenennen fehlgeschlagen ist. */
+    private Path renameIfChanged(TreeEntry.MacroEntry entry, String newName) {
+        if (newName.equals(entry.name())) {
+            return entry.relativePath();
+        }
         try {
-            Path newPath = store.rename(entry.relativePath(), newName.trim());
-            refreshTree();
-            selectMacro(newPath);
-            setStatus("Umbenannt: " + newPath);
-            retargetSchedules(entry.relativePath(), newPath);
+            Path newPath = store.rename(entry.relativePath(), newName);
+            showRelocated(entry.relativePath(), newPath, "Umbenannt: " + newPath);
+            return newPath;
         } catch (IOException e) {
             setStatus("Umbenennen fehlgeschlagen: ", e);
+            return null;
+        }
+    }
+
+    private boolean isOpenInEditor(Path relativePath) {
+        return currentLoaded != null && currentLoaded.relativePath().equals(relativePath);
+    }
+
+    /**
+     * Schreibt nur die Beschreibung. Ist das Makro im Editor offen, bleiben ungespeicherte
+     * Schritt-Änderungen ungespeichert (und das {@code *} im Titel stehen); {@code currentLoaded}
+     * übernimmt den neuen Zeitstempel, damit ein späteres Speichern keinen falschen Konflikt meldet.
+     */
+    private void updateDescription(Path path, String description) {
+        try {
+            if (isOpenInEditor(path)) {
+                LoadedMacro updated = store.updateDescription(currentLoaded, description);
+                currentLoaded.macro().description = description;
+                currentLoaded = new LoadedMacro(path, currentLoaded.macro(), updated.lastModified());
+                headerLabel.setText(headerText(currentLoaded.macro()));
+            } else {
+                store.updateDescription(path, description);
+            }
+            setStatus("Beschreibung gespeichert: " + path);
+        } catch (ExternalChangeException e) {
+            setStatus("Beschreibung nicht gespeichert — Datei wurde extern geändert, bitte Makro neu laden");
+        } catch (IOException e) {
+            setStatus("Beschreibung konnte nicht gespeichert werden: ", e);
         }
     }
 
@@ -726,13 +801,18 @@ public class MainFrame extends JFrame {
         Path targetDir = target.isBlank() ? Path.of("") : Path.of(target.trim());
         try {
             Path newPath = store.move(entry.relativePath(), targetDir);
-            refreshTree();
-            selectMacro(newPath);
-            setStatus("Verschoben nach: " + newPath);
-            retargetSchedules(entry.relativePath(), newPath);
+            showRelocated(entry.relativePath(), newPath, "Verschoben nach: " + newPath);
         } catch (IOException e) {
             setStatus("Verschieben fehlgeschlagen: ", e);
         }
+    }
+
+    /** Gemeinsamer Abschluss von Umbenennen und Verschieben: Baum, Auswahl, Status, Zeitplan. */
+    private void showRelocated(Path oldPath, Path newPath, String status) {
+        refreshTree();
+        selectMacro(newPath);
+        setStatus(status);
+        retargetSchedules(oldPath, newPath);
     }
 
     /**
@@ -937,7 +1017,7 @@ public class MainFrame extends JFrame {
     }
 
     private String headerText(Macro macro) {
-        String description = macro.description != null ? macro.description : "(ohne Beschreibung)";
+        String description = macro.description != null ? HtmlText.escape(macro.description) : "(ohne Beschreibung)";
         return "<html><div style='font-size:15px;font-weight:600;color:" + RepeatoTheme.textPrimaryHex() + "'>"
                 + description + "</div>"
                 + "<div style='font-family:" + RepeatoTheme.MONOSPACE_FONT + ";font-size:11px;color:"
@@ -1087,11 +1167,14 @@ public class MainFrame extends JFrame {
     private void promptAndSaveNewMacro(List<Action> actions, List<ScreenInfo> screens) {
         JTextField categoryField = new JTextField();
         JTextField nameField = new JTextField();
-        JPanel panel = new JPanel(new GridLayout(2, 2, 4, 4));
+        JTextField descriptionField = new JTextField();
+        JPanel panel = new JPanel(new GridLayout(3, 2, 4, 4));
         panel.add(new JLabel("Kategorie (optional, z. B. Buchhaltung/Monatlich):"));
         panel.add(categoryField);
         panel.add(new JLabel("Name:"));
         panel.add(nameField);
+        panel.add(new JLabel("Beschreibung (optional):"));
+        panel.add(descriptionField);
 
         int choice = JOptionPane.showConfirmDialog(this, panel, "Aufnahme speichern",
                 JOptionPane.OK_CANCEL_OPTION);
@@ -1111,6 +1194,7 @@ public class MainFrame extends JFrame {
 
         Macro macro = new Macro();
         macro.formatVersion = MacroCodec.CURRENT_FORMAT_VERSION;
+        macro.description = MacroDescription.normalize(descriptionField.getText());
         macro.createdAt = OffsetDateTime.now();
         macro.coordinateMode = settings.defaultCoordinateMode;
         macro.recordedScreens = screens;

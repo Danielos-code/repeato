@@ -2,6 +2,7 @@ package org.repeato.store;
 
 import org.repeato.io.MacroCodec;
 import org.repeato.model.Macro;
+import org.repeato.model.MacroDescription;
 import org.repeato.model.action.Action;
 
 import javax.imageio.ImageIO;
@@ -174,6 +175,26 @@ public class Store {
         }
         codec.write(absolute, loaded.macro());
         return new LoadedMacro(loaded.relativePath(), loaded.macro(), Files.getLastModifiedTime(absolute));
+    }
+
+    /**
+     * Setzt die Beschreibung eines Makros nachträglich (`docs/plan.md` §29); Aktionen und übrige
+     * Kopfdaten bleiben unverändert. Leere Eingabe entfernt das Feld ({@link MacroDescription#normalize}).
+     */
+    public LoadedMacro updateDescription(Path relativePath, String description) throws IOException {
+        return updateDescription(load(relativePath), description);
+    }
+
+    /**
+     * Wie {@link #updateDescription(Path, String)}, aber für ein im Editor offenes Makro: Geschrieben
+     * wird der Stand von der Platte, nicht {@code basis.macro()} — dessen Aktionen kann der Editor
+     * bereits ungespeichert in-place geändert haben. Die Konflikterkennung läuft trotzdem gegen den
+     * Zeitstempel von {@code basis} ({@link ExternalChangeException}).
+     */
+    public LoadedMacro updateDescription(LoadedMacro basis, String description) throws IOException {
+        Macro onDisk = load(basis.relativePath()).macro();
+        onDisk.description = MacroDescription.normalize(description);
+        return save(new LoadedMacro(basis.relativePath(), onDisk, basis.lastModified()));
     }
 
     /** Benennt ein Makro innerhalb seiner Kategorie um — verschiebt einen vorhandenen `.thumbs`-Nebenordner mit. */
