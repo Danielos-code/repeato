@@ -3,6 +3,7 @@ package org.repeato.ui;
 import com.formdev.flatlaf.FlatDarkLaf;
 import com.formdev.flatlaf.FlatLightLaf;
 import org.repeato.backend.AwtScreens;
+import org.repeato.backend.AwtTrash;
 import org.repeato.backend.jnativehook.JNativeHookInputSource;
 import org.repeato.backend.robot.RobotInputSink;
 import org.repeato.backend.robot.RobotScreenCapture;
@@ -35,6 +36,7 @@ import org.repeato.settings.SettingsStore;
 import org.repeato.store.ExternalChangeException;
 import org.repeato.store.LoadedMacro;
 import org.repeato.store.Store;
+import org.repeato.store.Trash;
 import org.repeato.store.TreeEntry;
 import org.repeato.ui.theme.RepeatoLogo;
 import org.repeato.ui.theme.RepeatoTheme;
@@ -43,6 +45,7 @@ import org.repeato.ui.widgets.ToggleSwitch;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JCheckBoxMenuItem;
@@ -62,6 +65,7 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.JToolBar;
 import javax.swing.JTree;
+import javax.swing.KeyStroke;
 import javax.swing.ListSelectionModel;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingUtilities;
@@ -78,6 +82,8 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Frame;
 import java.awt.GridLayout;
+import java.awt.event.ActionEvent;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
@@ -111,6 +117,7 @@ public class MainFrame extends JFrame {
     private static final String KEEP_RECORDING_OPTION = "Weiter aufnehmen";
 
     private final Store store;
+    private final Trash trash = new AwtTrash();
     private final JNativeHookInputSource globalHook;
     private final ControlCenter controlCenter;
     private final HotkeyDispatcher hotkeys;
@@ -475,6 +482,15 @@ public class MainFrame extends JFrame {
         tree.setRowHeight(24);
         tree.addTreeSelectionListener(e -> onTreeSelectionChanged());
         tree.addMouseListener(treeContextMenuListener());
+        tree.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0), "deleteMacro");
+        tree.getActionMap().put("deleteMacro", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                if (tree.getLastSelectedPathComponent() instanceof TreeEntry.MacroEntry entry) {
+                    deleteMacro(entry);
+                }
+            }
+        });
         JScrollPane treeScroll = new JScrollPane(tree);
         treeScroll.setPreferredSize(new Dimension(220, 0));
 
@@ -613,10 +629,75 @@ public class MainFrame extends JFrame {
         move.addActionListener(e -> moveMacro(entry));
         JMenuItem schedule = new JMenuItem("Zeitplan…");
         schedule.addActionListener(e -> new ScheduleDialog(this, entry, scheduleStore, store, scheduler).setVisible(true));
+        JMenuItem delete = new JMenuItem("Löschen…");
+        delete.setForeground(RepeatoTheme.DANGER);
+        delete.setEnabled(!recording && !playing);
+        delete.addActionListener(e -> deleteMacro(entry));
         menu.add(rename);
         menu.add(move);
         menu.add(schedule);
+        menu.addSeparator();
+        menu.add(delete);
         menu.show(tree, x, y);
+    }
+
+    /**
+     * Löscht ein Makro samt Screenshots und Zeitplan-Einträgen (`docs/plan.md` §28) — nach
+     * Rückfrage, nie während Aufnahme oder Wiedergabe. Zeitplan-Einträge erst nach dem
+     * erfolgreichen Löschen anfassen, damit ein Fehlschlag nichts halb entfernt zurücklässt.
+     */
+    private void deleteMacro(TreeEntry.MacroEntry entry) {
+        if (recording || playing) {
+            return;
+        }
+        Path path = entry.relativePath();
+        boolean isOpen = currentLoaded != null && currentLoaded.relativePath().equals(path);
+        try {
+            int scheduleCount = scheduleStore.entriesForMacro(path).size();
+            String question = DeleteMacroText.confirmation(entry.name(), trash.isAvailable(), scheduleCount, isOpen && dirty);
+            if (!confirmDeleteMacro(question)) {
+                return;
+            }
+            Store.DeleteOutcome outcome = store.delete(path, trash);
+            int removed = scheduleStore.removeForMacro(path);
+            if (removed > 0) {
+                scheduler.reload();
+            }
+            showStateAfterDelete(isOpen);
+            setStatus(DeleteMacroText.status(entry.name(), outcome == Store.DeleteOutcome.TRASHED, removed));
+        } catch (IOException e) {
+            setStatus("Löschen fehlgeschlagen: ", e);
+        }
+    }
+
+    private boolean confirmDeleteMacro(String question) {
+        String[] options = {"Löschen", "Abbrechen"};
+        int choice = JOptionPane.showOptionDialog(this, question, "Makro löschen",
+                JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, null, options, options[1]);
+        return choice == 0;
+    }
+
+    /** Baum neu laden; war das gelöschte Makro offen, den Editor leeren, sonst das offene wieder markieren. */
+    private void showStateAfterDelete(boolean deletedWasOpen) {
+        if (deletedWasOpen) {
+            clearEditor();
+        }
+        refreshTree();
+        if (currentLoaded != null) {
+            // refreshTree() verliert die Auswahl — das weiterhin offene Makro wieder markieren.
+            selectMacroSilently(currentLoaded.relativePath());
+            playButton.setEnabled(true);
+        }
+    }
+
+    /** Leert den Editor, nachdem das darin offene Makro gelöscht wurde. */
+    private void clearEditor() {
+        currentLoaded = null;
+        headerLabel.setText(" ");
+        actionTableModel.setThumbsDir(null);
+        actionTableModel.setActions(List.of());
+        playButton.setEnabled(false);
+        setDirty(false);
     }
 
     private void renameMacro(TreeEntry.MacroEntry entry) {
@@ -629,6 +710,7 @@ public class MainFrame extends JFrame {
             refreshTree();
             selectMacro(newPath);
             setStatus("Umbenannt: " + newPath);
+            retargetSchedules(entry.relativePath(), newPath);
         } catch (IOException e) {
             setStatus("Umbenennen fehlgeschlagen: ", e);
         }
@@ -647,8 +729,24 @@ public class MainFrame extends JFrame {
             refreshTree();
             selectMacro(newPath);
             setStatus("Verschoben nach: " + newPath);
+            retargetSchedules(entry.relativePath(), newPath);
         } catch (IOException e) {
             setStatus("Verschieben fehlgeschlagen: ", e);
+        }
+    }
+
+    /**
+     * Zieht die Zeitplan-Einträge eines umbenannten/verschobenen Makros nach. Eigener
+     * Fehlerpfad: Das Makro ist zu diesem Zeitpunkt schon erfolgreich umbenannt — ein Fehler
+     * hier darf nicht als „Umbenennen fehlgeschlagen" erscheinen.
+     */
+    private void retargetSchedules(Path oldPath, Path newPath) {
+        try {
+            if (scheduleStore.retarget(oldPath, newPath) > 0) {
+                scheduler.reload();
+            }
+        } catch (IOException e) {
+            setStatus("Zeitplan-Einträge konnten nicht nachgezogen werden: ", e);
         }
     }
 

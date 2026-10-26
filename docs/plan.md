@@ -886,6 +886,8 @@ Vom Nutzer auf Windows bzw. in einer Linux-Xorg-Sitzung durchzuführen:
 - [ ] Schritt-Editor: Duplizieren/Nach oben/Nach unten/Löschen wirken sofort und schließen den Dialog (S-UI4)
 - [ ] Makro läuft nach Löschen des `.thumbs`-Ordners weiterhin
 - [ ] Autostart-Häkchen legt den Eintrag an und entfernt ihn wieder
+- [ ] Makro mit Zeitplan umbenennen/verschieben: Eintrag zeigt auf den neuen Pfad und löst weiter aus (S12)
+- [ ] Makro löschen (Kontextmenü/Entf): Rückfrage nennt Papierkorb und Zeitplan-Anzahl; Makro und `.thumbs` landen im Papierkorb, Zeitplan-Einträge verschwinden, offener Editor wird geleert (S12)
 
 ---
 
@@ -902,7 +904,7 @@ Vom Nutzer auf Windows bzw. in einer Linux-Xorg-Sitzung durchzuführen:
 | Hotkeys | Drei globale, konfigurierbar; Echo-Unterdrückung; Filterung der eigenen Tasten |
 | Zeitplan | Einmalig / täglich / wöchentlich, Vorwarnfenster, verpasste Läufe überspringen |
 | Autostart | Windows-Autostart-Ordner / Linux `.desktop`, „minimiert starten" |
-| Verwaltung | Ordnerbaum als Kategorien, Umbenennen, Verschieben |
+| Verwaltung | Ordnerbaum als Kategorien, Umbenennen, Verschieben, Löschen (§28) |
 | Editor | Schritte ansehen/löschen/verschieben, Wartezeit, Text und Koordinaten bearbeiten, explizites Speichern |
 | Screenshots | Ausschnitt pro Klick im Nebenordner, abschaltbar |
 | UI | Swing + FlatLaf, ein Fenster, Tray-Icon, Statuszeile |
@@ -1604,3 +1606,61 @@ beliebig oft abspielen".
   Stellen nachziehen und `.ico`/PNG neu exportieren.
 
 **Tests:** keine — reine Präsentation in der UI-Schicht, wie der Rest von `ui.theme`.
+
+---
+
+## 28. Makro löschen (umgesetzt, S12, 2026-10-26)
+
+Bisher lässt sich ein Makro in der UI nur umbenennen, verschieben und planen — nicht löschen.
+Wer ein missratenes Makro loswerden will, muss die Datei (und den `.thumbs`-Ordner) von Hand im
+Dateisystem entfernen. Neu: Menüpunkt **„Löschen…"** im Baum-Kontextmenü (Rechtsklick auf ein
+Makro), zusätzlich die **Entf**-Taste bei ausgewähltem Makro im Baum.
+
+### Entscheidungen (mit dem Nutzer geklärt, 2026-10-26)
+
+| Frage | Entscheidung | Grund |
+|---|---|---|
+| Endgültig löschen oder Papierkorb? | **Papierkorb**, Fallback endgültig | Versehentliches Löschen bleibt umkehrbar. `java.awt.Desktop.moveToTrash` ist unter Windows (Hauptplattform) verfügbar, auf manchen Linux-Desktops nicht — dort wird endgültig gelöscht, und der Bestätigungsdialog sagt das **vorher**. |
+| Zeitplan-Einträge auf das Makro? | **Werden mit entfernt** | Sonst bleiben verwaiste Einträge in der Zeitplan-Übersicht, die nie mehr auslösen (der `Scheduler` überspringt sie nur mit Log-Warnung). Der Bestätigungsdialog nennt die Anzahl. |
+| Bestätigung? | **Immer** | Löschen ist die einzige destruktive Aktion im Kontextmenü. |
+
+### Umsetzung
+
+**Kern (automatisiert getestet, TDD):**
+- Neue Schnittstelle `store.Trash` (`isAvailable()`, `moveToTrash(Path)`) — Adapter-Grenze nach
+  Architekturregel 2/4, damit `Store` ohne AWT testbar bleibt.
+- `Store.delete(Path relativePath, Trash trash)` entscheidet: Papierkorb verfügbar → Makrodatei und
+  (falls vorhanden) `.thumbs`-Ordner in den Papierkorb; sonst beide endgültig löschen (Ordner
+  rekursiv). Liefert, was passiert ist (`TRASHED`/`DELETED`) für die Statuszeile. Fehlende Datei →
+  `NoSuchFileException`; lehnt der Papierkorb ab, `IOException` statt stillem Erfolg.
+- `ScheduleStore.entriesForMacro(Path)` / `removeForMacro(Path)` — Vergleich über `Path`, nicht
+  über den String, weil `macroPath` je nach Plattform `\` oder `/` als Trenner enthält.
+
+**Adapter (keine Logik):** `backend.AwtTrash` — reicht an `Desktop.moveToTrash` durch.
+
+**UI (`MainFrame`, nur manuell abnehmbar):**
+- Kontextmenü: Trennlinie, dann „Löschen…" in `RepeatoTheme.DANGER`; dazu die Entf-Taste im Baum.
+- Bestätigung: „Makro „X" löschen?" + Zeile „Wird in den Papierkorb verschoben." bzw. „Wird
+  endgültig gelöscht — kein Papierkorb verfügbar." + ggf. „N Zeitplan-Einträge werden ebenfalls
+  entfernt." + ggf. „Ungespeicherte Änderungen gehen verloren." (wenn genau dieses Makro offen und
+  geändert ist).
+- Danach: Zeitplan-Einträge entfernen, `scheduler.reload()`, Baum neu laden; war das gelöschte
+  Makro im Editor offen, wird der Editor geleert.
+- Gesperrt, solange eine Aufnahme oder Wiedergabe läuft (Menüpunkt deaktiviert, Entf ignoriert).
+
+### Bewusst nicht enthalten
+
+| Weggelassen | Grund |
+|---|---|
+| Kategorien (Ordner) löschen | Andere Tragweite (ganze Bäume); leere Ordner bleiben wie bisher stehen — das Dateisystem ist die Wahrheit. |
+| Mehrfachauswahl / mehrere Makros auf einmal | Baum ist Einzelauswahl; kein Bedarf genannt. |
+| Eigenes „Rückgängig" in der App | Der Papierkorb übernimmt das. |
+
+### Nachtrag: Zeitplan-Einträge bei Umbenennen/Verschieben (2026-10-26)
+
+Beim Refactoring von S12 aufgefallen: `Store.rename`/`Store.move` ändern den Pfad eines Makros,
+die Zeitplan-Einträge behielten aber den alten `macroPath` und lösten danach nie mehr aus.
+`ScheduleStore.retarget(alt, neu)` lenkt sie jetzt mit um (gleiche Pfad-Vergleichsregel wie
+beim Löschen, geschrieben wird immer mit `/` wie in `ScheduleDialog`). Ein Fehler beim
+Nachziehen erscheint in der Statuszeile als eigener Fehler, nicht als „Umbenennen
+fehlgeschlagen" — das Makro ist zu dem Zeitpunkt bereits umbenannt.

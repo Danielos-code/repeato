@@ -29,7 +29,16 @@ public final class RepeatoLogo {
     private static final int[] ICON_SIZES = {16, 20, 24, 32, 40, 48, 64, 128, 256};
 
     private static final double GRID = 256;
+    /** Ring, Pfeil und Play-Dreieck sind alle an der Rastermitte ausgerichtet. */
+    private static final double CENTER = GRID / 2;
     private static final double CORNER = 60;
+    /** Ring beginnt rechts oben und läuft im Uhrzeigersinn bis ganz oben (Java2D: Grad, gegen den Uhrzeigersinn positiv). */
+    private static final double RING_START_DEG = 25;
+    private static final double RING_SWEEP_DEG = -295;
+    /** Leicht links der Mitte, damit die Pfeilspitze das Ringende überdeckt statt daneben anzusetzen. */
+    private static final double ARROW_BASE_X = CENTER - 4;
+    /** Dünne Kontur mit runden Ecken nimmt Pfeilspitze und Dreieck die harten Spitzen. */
+    private static final float SOFTEN_STROKE = 8f;
 
     /**
      * Strichstärken und Maße des Glyphen. Unter {@link #SMALL_SIZE} Pixeln (Tray, Titelleiste)
@@ -70,24 +79,23 @@ public final class RepeatoLogo {
         g.setColor(Color.WHITE);
         g.setStroke(new BasicStroke((float) glyph.ringStroke(), BasicStroke.CAP_ROUND,
                 BasicStroke.JOIN_ROUND));
-        // Start rechts oben, im Uhrzeigersinn bis ganz oben — die Lücke trägt die Pfeilspitze.
-        g.draw(new Arc2D.Double(128 - r, 128 - r, r * 2, r * 2, 25, -295, Arc2D.OPEN));
+        // Die Lücke zwischen Ringanfang und -ende trägt die Pfeilspitze.
+        g.draw(new Arc2D.Double(CENTER - r, CENTER - r, r * 2, r * 2, RING_START_DEG, RING_SWEEP_DEG, Arc2D.OPEN));
 
-        // Dünne Kontur mit runden Ecken nimmt Pfeilspitze und Dreieck die harten Spitzen.
-        g.setStroke(new BasicStroke(8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        double top = 128 - r;
+        g.setStroke(new BasicStroke(SOFTEN_STROKE, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        double top = CENTER - r;
         Path2D arrow = new Path2D.Double();
-        arrow.moveTo(124, top - glyph.arrowHalf());
-        arrow.lineTo(124 + glyph.arrowLength(), top);
-        arrow.lineTo(124, top + glyph.arrowHalf());
+        arrow.moveTo(ARROW_BASE_X, top - glyph.arrowHalf());
+        arrow.lineTo(ARROW_BASE_X + glyph.arrowLength(), top);
+        arrow.lineTo(ARROW_BASE_X, top + glyph.arrowHalf());
         arrow.closePath();
         g.fill(arrow);
         g.draw(arrow);
 
         Path2D play = new Path2D.Double();
-        play.moveTo(glyph.playLeft(), 128 - glyph.playHalf());
-        play.lineTo(glyph.playRight(), 128);
-        play.lineTo(glyph.playLeft(), 128 + glyph.playHalf());
+        play.moveTo(glyph.playLeft(), CENTER - glyph.playHalf());
+        play.lineTo(glyph.playRight(), CENTER);
+        play.lineTo(glyph.playLeft(), CENTER + glyph.playHalf());
         play.closePath();
         g.fill(play);
         g.draw(play);

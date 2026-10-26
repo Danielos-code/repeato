@@ -275,6 +275,114 @@ class StoreTest {
         assertEquals(Path.of("neu.macro.json"), neuerPfad);
     }
 
+    // --- Löschen (`docs/plan.md` §28) ----------------------------------------------------
+
+    /** Protokolliert statt wirklich in den Papierkorb zu verschieben — entfernt aber wie der echte. */
+    private static final class FakeTrash implements Trash {
+        private final boolean available;
+        private final boolean accepts;
+        final List<Path> trashed = new java.util.ArrayList<>();
+
+        FakeTrash(boolean available, boolean accepts) {
+            this.available = available;
+            this.accepts = accepts;
+        }
+
+        @Override
+        public boolean isAvailable() {
+            return available;
+        }
+
+        @Override
+        public boolean moveToTrash(Path path) throws IOException {
+            if (!accepts) {
+                return false;
+            }
+            trashed.add(path);
+            if (Files.isDirectory(path)) {
+                try (var walk = Files.walk(path)) {
+                    for (Path p : walk.sorted(java.util.Comparator.reverseOrder()).toList()) {
+                        Files.delete(p);
+                    }
+                }
+            } else {
+                Files.delete(path);
+            }
+            return true;
+        }
+    }
+
+    @Test
+    void loeschenVerschiebtMakroUndThumbsOrdnerInDenPapierkorb(@TempDir Path tmp) throws IOException {
+        Store store = new Store(tmp.resolve(".repeato"));
+        store.ensureInitialized();
+        Path relativePath = Path.of("Buchhaltung", "rechnung.macro.json");
+        store.createNew(relativePath, macroWithThumbnail("Original"));
+        FakeTrash trash = new FakeTrash(true, true);
+
+        Store.DeleteOutcome outcome = store.delete(relativePath, trash);
+
+        assertEquals(Store.DeleteOutcome.TRASHED, outcome);
+        Path category = store.macrosRoot().resolve("Buchhaltung");
+        assertEquals(List.of(category.resolve("rechnung.macro.json"), category.resolve("rechnung.thumbs")),
+                trash.trashed);
+        assertFalse(Files.exists(category.resolve("rechnung.macro.json")));
+        assertFalse(Files.exists(category.resolve("rechnung.thumbs")));
+        assertTrue(Files.isDirectory(category), "Kategorie-Ordner bleibt stehen");
+    }
+
+    @Test
+    void loeschenOhneThumbsOrdnerVerschiebtNurDieMakrodatei(@TempDir Path tmp) throws IOException {
+        Store store = new Store(tmp.resolve(".repeato"));
+        store.ensureInitialized();
+        Path relativePath = Path.of("login.macro.json");
+        store.createNew(relativePath, macro("ohne Screenshot"));
+        FakeTrash trash = new FakeTrash(true, true);
+
+        store.delete(relativePath, trash);
+
+        assertEquals(List.of(store.macrosRoot().resolve("login.macro.json")), trash.trashed);
+    }
+
+    @Test
+    void loeschenOhnePapierkorbEntferntMakroUndThumbsOrdnerEndgueltig(@TempDir Path tmp) throws IOException {
+        Store store = new Store(tmp.resolve(".repeato"));
+        store.ensureInitialized();
+        Path relativePath = Path.of("Buchhaltung", "rechnung.macro.json");
+        store.createNew(relativePath, macroWithThumbnail("Original"));
+        FakeTrash trash = new FakeTrash(false, true);
+
+        Store.DeleteOutcome outcome = store.delete(relativePath, trash);
+
+        assertEquals(Store.DeleteOutcome.DELETED, outcome);
+        assertTrue(trash.trashed.isEmpty());
+        Path category = store.macrosRoot().resolve("Buchhaltung");
+        assertFalse(Files.exists(category.resolve("rechnung.macro.json")));
+        assertFalse(Files.exists(category.resolve("rechnung.thumbs")));
+        assertTrue(store.listTree().stream()
+                .allMatch(e -> e instanceof TreeEntry.Category c && c.children().isEmpty()));
+    }
+
+    @Test
+    void loeschenEinerFehlendenDateiWirftNoSuchFile(@TempDir Path tmp) throws IOException {
+        Store store = new Store(tmp.resolve(".repeato"));
+        store.ensureInitialized();
+
+        assertThrows(java.nio.file.NoSuchFileException.class,
+                () -> store.delete(Path.of("gibt-es-nicht.macro.json"), new FakeTrash(true, true)));
+    }
+
+    @Test
+    void abgelehnterPapierkorbIstEinFehlerUndLaesstDieDateiStehen(@TempDir Path tmp) throws IOException {
+        Store store = new Store(tmp.resolve(".repeato"));
+        store.ensureInitialized();
+        Path relativePath = Path.of("login.macro.json");
+        store.createNew(relativePath, macro("Original"));
+
+        assertThrows(IOException.class, () -> store.delete(relativePath, new FakeTrash(true, false)));
+        assertTrue(Files.exists(store.macrosRoot().resolve(relativePath)));
+    }
+
     // --- Dateiname als Identität (`docs/plan.md` §12) ------------------------------------
 
     @Test

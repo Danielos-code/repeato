@@ -745,6 +745,40 @@ erneute Bildschirmprüfung nötig; `mvn test` bleibt grün.
 
 ---
 
+## S12 · Makro löschen ✅
+
+`docs/plan.md` §28. Rechtsklick auf ein Makro → „Löschen…" (rot, unter Trennlinie), alternativ
+Entf im Baum. Papierkorb mit Fallback auf endgültiges Löschen; Zeitplan-Einträge des Makros
+werden mit entfernt.
+
+**Automatisiert getestet (TDD)**
+- [x] `Store.delete`: Makro + `.thumbs` in den Papierkorb, ohne `.thumbs` nur die Datei, ohne
+  Papierkorb endgültig (Ordner rekursiv), fehlende Datei → `NoSuchFileException`, abgelehnter
+  Papierkorb → `IOException` und Datei bleibt (5 Tests)
+- [x] `ScheduleStore.entriesForMacro`/`removeForMacro`: unabhängig vom Pfadtrenner, entfernt nur
+  die betroffenen Einträge, schreibt nichts, wenn keiner betroffen ist (3 Tests)
+- [x] `mvn test` grün (288 Tests)
+
+**Nur manuell abnehmbar**
+- [x] `backend.AwtTrash` (reicht an `Desktop.moveToTrash` durch)
+- [x] `MainFrame`: Kontextmenüpunkt + Entf-Taste, Rückfrage (Papierkorb/endgültig,
+  Zeitplan-Anzahl, ungespeicherte Änderungen), Editor leeren, `scheduler.reload()`, gesperrt
+  während Aufnahme/Wiedergabe
+- [ ] Manuelle Abnahme durch den Nutzer (Punkte 62–63)
+
+**Refactoring-Durchgang (2026-10-26, `/coderefactor`)**, Verhalten unverändert bis auf den
+Grammatikfix: Rückfrage- und Statustext als `ui.DeleteMacroText` herausgezogen (8 Tests) — dabei
+„1 Zeitplan-Einträge entfernt" in der Statuszeile behoben; `MainFrame#deleteMacro` verschlankt
+(`showStateAfterDelete`); `ScheduleStore` mit gemeinsamer `pointsTo`-Bedingung; `RepeatoLogo`
+mit benannten Geometrie-Konstanten (Ausgabe in allen Größen bytegleich geprüft).
+
+**Bugfix im Zuge des Refactorings:** Umbenennen/Verschieben eines Makros ließ dessen
+Zeitplan-Einträge ins Leere zeigen (Scheduler übersprang sie nur mit Log-Warnung). Neu
+`ScheduleStore.retarget(alt, neu)` (3 Tests), aufgerufen aus `renameMacro`/`moveMacro`, danach
+`scheduler.reload()`. `mvn test` grün (299 Tests).
+
+---
+
 ## Manuelle Abnahme
 
 Vom **Nutzer** auf Windows oder in einer Linux-Xorg-Sitzung durchzuführen.
@@ -813,6 +847,8 @@ Auf der Entwicklungsmaschine (Wayland) nicht prüfbar. Quelle: `docs/plan.md` §
 | 59 | Zeitplan-Dialog eines Makros (Baum-Kontextmenü „Zeitplan…“): Liste zeigt die Einträge, „Neu…“/„Bearbeiten…“ öffnen den Zeitplan-Eintrag-Dialog im neuen Look, „Löschen“ entfernt den ausgewählten Eintrag sofort | S-UI8 | ✅ |
 | 60 | Zeitplan-Eintrag-Dialog: Typ-Umschalter (Einmalig/Täglich/Wöchentlich), Uhrzeit-, Datums- und Wochentage-Felder übernehmen bestehende Werte beim Bearbeiten korrekt; „Wöchentlich“ ohne gewählten Wochentag zeigt die Warnung und speichert nicht; `Esc` schließt wie „Abbrechen“ | S-UI8 | ✅ |
 | 61 | Dunkel-Theme: Segmentierte Auswahl (z. B. Zeitplan-Typ, Einstellungen-Theme) hat einen sichtbaren Rahmen und eine sichtbare Auswahl-Füllung; Kategorie-Zähler-Badges im Baum sind lesbar | S-UI8 | ✅ |
+| 62 | Makro löschen per Kontextmenü und Entf: Rückfrage nennt Papierkorb und ggf. Zeitplan-Anzahl; danach liegen Makro und `.thumbs` im Windows-Papierkorb, die Zeitplan-Einträge sind aus der Übersicht verschwunden, ein offener Editor ist leer; während Wiedergabe ist „Löschen…" ausgegraut | S12 | ⏳ |
+| 63 | Makro mit Zeitplan umbenennen und verschieben: Zeitplan-Übersicht zeigt danach den neuen Namen/Pfad, der Eintrag löst weiterhin aus | S12 | ⏳ |
 
 Hinweis zu #9/#10: Die dortige Abnahme fand vermutlich bei 100 % Skalierung statt — der
 DPI-Bug (#23) trat erst bei 150 % zutage. Kein Widerspruch, aber #23/#24 sind die genauere

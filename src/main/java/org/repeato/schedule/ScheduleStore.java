@@ -45,6 +45,56 @@ public class ScheduleStore {
         codec.write(file, schedule);
     }
 
+    /** Einträge, die auf das Makro {@code macroRelativePath} zeigen (`docs/plan.md` §28). */
+    public synchronized List<ScheduleEntry> entriesForMacro(Path macroRelativePath) throws IOException {
+        return load().stream().filter(e -> pointsTo(e, macroRelativePath)).toList();
+    }
+
+    /** Entfernt alle Einträge des Makros; schreibt nur, wenn sich etwas ändert. Liefert die Anzahl. */
+    public synchronized int removeForMacro(Path macroRelativePath) throws IOException {
+        List<ScheduleEntry> entries = load();
+        List<ScheduleEntry> kept = new ArrayList<>(entries);
+        kept.removeIf(e -> pointsTo(e, macroRelativePath));
+        int removed = entries.size() - kept.size();
+        if (removed > 0) {
+            save(kept);
+        }
+        return removed;
+    }
+
+    /**
+     * Lenkt die Einträge eines umbenannten/verschobenen Makros auf den neuen Pfad um — sonst
+     * zeigen sie ins Leere und der {@link Scheduler} überspringt sie stillschweigend. Schreibt
+     * nur, wenn sich etwas ändert. Liefert die Anzahl.
+     */
+    public synchronized int retarget(Path oldMacroRelativePath, Path newMacroRelativePath) throws IOException {
+        List<ScheduleEntry> entries = load();
+        String newMacroPath = normalize(newMacroRelativePath.toString());
+        int retargeted = 0;
+        for (ScheduleEntry entry : entries) {
+            if (pointsTo(entry, oldMacroRelativePath)) {
+                entry.macroPath = newMacroPath;
+                retargeted++;
+            }
+        }
+        if (retargeted > 0) {
+            save(entries);
+        }
+        return retargeted;
+    }
+
+    /**
+     * Vergleich über normalisierte Trenner, weil {@code macroPath} je nach Plattform, auf der
+     * der Eintrag angelegt wurde, Backslash oder {@code /} enthält.
+     */
+    private static boolean pointsTo(ScheduleEntry entry, Path macroRelativePath) {
+        return normalize(entry.macroPath).equals(normalize(macroRelativePath.toString()));
+    }
+
+    private static String normalize(String macroPath) {
+        return macroPath.replace('\\', '/');
+    }
+
     public synchronized Optional<Instant> loadLastCheckedAt() throws IOException {
         if (!Files.exists(stateFile)) {
             return Optional.empty();

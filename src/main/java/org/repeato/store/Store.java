@@ -8,10 +8,12 @@ import javax.imageio.ImageIO;
 import java.io.IOException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * Verwaltet Makrodateien unter einem Wurzelverzeichnis (`docs/plan.md` §12). Das
@@ -188,6 +190,52 @@ public class Store {
         moveFile(relativePath, newRelativePath);
         moveThumbsDirIfPresent(relativePath, newRelativePath);
         return newRelativePath;
+    }
+
+    /** Was {@link #delete} tatsächlich getan hat — für die Rückmeldung in der Statuszeile. */
+    public enum DeleteOutcome {
+        TRASHED,
+        DELETED
+    }
+
+    /**
+     * Löscht ein Makro samt `.thumbs`-Nebenordner (`docs/plan.md` §28) — in den Papierkorb,
+     * wenn {@code trash} einen anbietet, sonst endgültig. Der Kategorie-Ordner bleibt stehen,
+     * auch wenn er danach leer ist.
+     */
+    public DeleteOutcome delete(Path relativePath, Trash trash) throws IOException {
+        Path file = macrosRoot.resolve(relativePath);
+        if (!Files.exists(file)) {
+            throw new NoSuchFileException(file.toString());
+        }
+        Path thumbsDir = thumbsDir(relativePath);
+        boolean hasThumbs = Files.isDirectory(thumbsDir);
+        if (trash.isAvailable()) {
+            moveToTrash(trash, file);
+            if (hasThumbs) {
+                moveToTrash(trash, thumbsDir);
+            }
+            return DeleteOutcome.TRASHED;
+        }
+        Files.delete(file);
+        if (hasThumbs) {
+            deleteRecursively(thumbsDir);
+        }
+        return DeleteOutcome.DELETED;
+    }
+
+    private static void moveToTrash(Trash trash, Path path) throws IOException {
+        if (!trash.moveToTrash(path)) {
+            throw new IOException("Papierkorb hat abgelehnt: " + path);
+        }
+    }
+
+    private static void deleteRecursively(Path dir) throws IOException {
+        try (Stream<Path> walk = Files.walk(dir)) {
+            for (Path path : walk.sorted(Comparator.reverseOrder()).toList()) {
+                Files.delete(path);
+            }
+        }
     }
 
     private void moveFile(Path fromRelative, Path toRelative) throws IOException {
