@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Deckungsgleich mit org.repeato.ui.theme.RepeatoLogo (Zuschnitt REGULAR) — Änderungen an beiden Stellen nachziehen. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4c7edf"/>
+      <stop offset="1" stop-color="#2458bb"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="60" fill="url(#bg)"/>
+  <path d="M187.82 100.11 A66 66 0 1 1 128 62" fill="none" stroke="#fff" stroke-width="20" stroke-linecap="round"/>
+  <g fill="#fff" stroke="#fff" stroke-width="8" stroke-linejoin="round">
+    <path d="M124 38 L156 62 L124 86 Z"/>
+    <path d="M114 102 L158 128 L114 154 Z"/>
+  </g>
+</svg>

@@ -1119,11 +1119,9 @@ bereits manuell testet (`CLAUDE.md`, Abschnitt „Entwicklungsumgebung“). Eine
 
 - Ausgabe: `target/installer/Repeato-<version>.exe` (~86 MB, gebündelte Java-Runtime
   eingeschlossen).
-- **App-Icon:** bewusst auf das `jpackage`-Standardicon verzichtet (offene Frage aus §20
-  damit in diese Richtung entschieden) — das Tray-Icon wird weiterhin zur Laufzeit gezeichnet
-  (`TrayIconController.iconImage`), eine statische `.ico` existiert nicht und wäre nur für den
-  Installer/Startmenü-Eintrag relevant. Kann bei Bedarf später ergänzt werden
-  (`--icon <pfad>.ico`).
+- **App-Icon:** ~~bewusst auf das `jpackage`-Standardicon verzichtet~~ — seit §27 gibt es ein
+  eigenes Logo; der Installer bekommt es über `--icon packaging\repeato.ico` (Befehl in
+  `README.md` entsprechend ergänzt).
 - **Vertrieb:** Fertige Installer werden nicht ins Git-Repo committet (`target/` ist über
   `.gitignore` ausgeschlossen — Build-Artefakte gehören nicht in die Commit-Historie). Statt
   dessen als Anhang an ein GitHub Release: `gh release create v<version>
@@ -1577,3 +1575,32 @@ S-UI5 nur Hell geprüft, siehe dortige Notiz). Beide Lücken aus `docs/PROGRESS.
 per Selbst-Check geschlossen; die **manuelle** Nutzer-Abnahme (`docs/plan.md` §18) bleibt
 unverändert ausstehend. Tray-Icon-Farben direkt am gerenderten `BufferedImage` geprüft
 (`RECORDING`/`PLAYING` liefern jetzt exakt `RepeatoTheme.RECORD_DOT`/`PLAYING`).
+
+---
+
+## 27. App-Logo (umgesetzt, 2026-10-26)
+
+Bisher hatte die App kein eigenes Icon: Fenster und Taskleiste zeigten das Java-Standardicon,
+das Tray einen einfarbigen Punkt, der Installer das `jpackage`-Standardicon (§24). Auf
+Nutzerwunsch ein modernes, schlichtes Logo ergänzt und überall eingesetzt.
+
+**Motiv:** abgerundetes Quadrat im Akzentblau (`RepeatoTheme.ACCENT`, leichter Verlauf), darauf
+ein weißer Wiederholungs-Ring mit Pfeilspitze und ein Play-Dreieck — „einmal aufnehmen,
+beliebig oft abspielen".
+
+**Umsetzung:**
+- `ui.theme.RepeatoLogo` zeichnet das Logo zur Laufzeit per Java2D (kein PNG im JAR, keine
+  SVG-Bibliothek als Abhängigkeit). Grund: scharf in jeder Größe, und der Tray kann die
+  Grundfarbe je Zustand tauschen. Unter 32 px gilt ein kräftigerer Zuschnitt (dickerer Ring,
+  größeres Dreieck), sonst ist das Motiv bei 16 px nicht lesbar.
+- `MainFrame` setzt `setIconImages(RepeatoLogo.iconImages())` (16–256 px). Alle Dialoge haben
+  das Hauptfenster als Owner und erben das Icon; `JWindow`-Overlays erscheinen nicht in der
+  Taskleiste und brauchen keines.
+- `TrayIconController`: statt des Punkts das Logo, eingefärbt nach Zustand — Ruhe = Akzentblau
+  (ersetzt das bisherige neutrale Grau), Aufnahme = `RECORD_DOT`, Wiedergabe = `PLAYING`.
+- `docs/brand/repeato-logo.svg` (Master, im README eingebunden) und `repeato-logo-256.png`;
+  `packaging/repeato.ico` (16–256 px, PNG-komprimiert) für `jpackage --icon`. Die SVG ist
+  deckungsgleich mit dem Java2D-Zuschnitt für große Größen — Geometrieänderungen an beiden
+  Stellen nachziehen und `.ico`/PNG neu exportieren.
+
+**Tests:** keine — reine Präsentation in der UI-Schicht, wie der Rest von `ui.theme`.

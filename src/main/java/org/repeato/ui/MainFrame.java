@@ -36,6 +36,7 @@ import org.repeato.store.ExternalChangeException;
 import org.repeato.store.LoadedMacro;
 import org.repeato.store.Store;
 import org.repeato.store.TreeEntry;
+import org.repeato.ui.theme.RepeatoLogo;
 import org.repeato.ui.theme.RepeatoTheme;
 import org.repeato.ui.widgets.SegmentedControl;
 import org.repeato.ui.widgets.ToggleSwitch;
@@ -176,6 +177,8 @@ public class MainFrame extends JFrame {
                       Scheduler scheduler, SettingsStore settingsStore, Optional<AutostartInstaller> autostartInstaller,
                       Settings settings) {
         super("Repeato");
+        // Dialoge mit diesem Fenster als Owner erben das Icon, deshalb nur hier gesetzt.
+        setIconImages(RepeatoLogo.iconImages());
         this.store = store;
         this.globalHook = globalHook;
         this.controlCenter = controlCenter;

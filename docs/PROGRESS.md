@@ -731,6 +731,20 @@ erneute Bildschirmprüfung nötig; `mvn test` bleibt grün.
 
 ---
 
+## App-Logo ✅
+
+`docs/plan.md` §27. Eigenes Logo statt Java-/`jpackage`-Standardicon und Tray-Punkt.
+
+- [x] `ui.theme.RepeatoLogo` (Java2D, Klein-Zuschnitt unter 32 px)
+- [x] Fenster-/Taskleisten-Icon über `MainFrame#setIconImages`, Dialoge erben es
+- [x] Tray zeigt das Logo in Zustandsfarbe (Ruhe blau, Aufnahme rot, Wiedergabe grün)
+- [x] `docs/brand/repeato-logo.svg` + PNG, README-Kopf; `packaging/repeato.ico` +
+  `--icon` im Installer-Befehl
+- [x] Gerenderte Größen 16–256 px und SVG-Deckungsgleichheit per Bildvergleich geprüft
+- [ ] Manuelle Abnahme: Taskleiste, Alt-Tab, Tray (alle drei Zustände), Installer-Icon
+
+---
+
 ## Manuelle Abnahme
 
 Vom **Nutzer** auf Windows oder in einer Linux-Xorg-Sitzung durchzuführen.

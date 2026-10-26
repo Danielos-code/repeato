@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/brand/repeato-logo.svg" width="96" alt="Repeato logo"></p>
+
 # Repeato
 
 A desktop macro recorder and player for Windows (and Linux/X11) — record mouse and keyboard
@@ -55,11 +57,15 @@ To build a Windows installer yourself (on Windows, with the
 
 ```powershell
 mvn -DskipTests package
-jpackage --type exe --input target --main-jar repeato-0.2.0-SNAPSHOT.jar `
-  --main-class org.repeato.Main --name Repeato --app-version 0.2.0 `
+# only the fat JAR goes into the package, not the rest of target/
+New-Item -ItemType Directory -Force target\jpackage-input | Out-Null
+Copy-Item target\repeato-0.2.1-SNAPSHOT.jar target\jpackage-input\
+jpackage --type exe --input target\jpackage-input --main-jar repeato-0.2.1-SNAPSHOT.jar `
+  --main-class org.repeato.Main --name Repeato --app-version 0.2.1 `
   --vendor "Repeato" --description "Macro recorder and player" `
   --dest target\installer --win-shortcut --win-menu --win-menu-group "Repeato" `
-  --win-dir-chooser --win-per-user-install --license-file LICENSE
+  --win-dir-chooser --win-per-user-install --license-file LICENSE `
+  --icon packaging\repeato.ico
 ```
 
 `jpackage` always builds for the OS it runs on, so the Windows installer must be built on
