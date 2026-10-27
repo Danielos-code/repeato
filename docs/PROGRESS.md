@@ -816,11 +816,21 @@ für die Haupt- und die Schritt-Werkzeugleiste. Die Steuerelemente sitzen jetzt 
 Leiste (kein Unterpanel mehr), Beschriftung + Feld bleiben als Gruppe zusammen.
 Mindestgröße des Fensters 480×360.
 
+Nachtrag (2026-10-27): auch die in der Größe veränderbaren Dialoge nutzen `WrapLayout` —
+Zeitplan-Übersicht (Leiste „Neuer Zeitplan", Stunde : Minute als Gruppe; Mindestgröße
+480×360) und Zeitplan pro Makro (Fußzeile; Mindestgröße 360×260). Die übrigen Dialoge
+(Schritt-Editor, Zeitplan-Eintrag, Einstellungen) sind per `pack()` fest und nicht
+vergrößerbar, brauchen also keinen Umbruch.
+
 **Nur manuell abnehmbar**
 - [x] Headless-Layoutprüfung (jshell): Leiste bricht bei 700/350 px um, kein Element ragt über
   den Rand, beim Vergrößern wieder einzeilig; Layout übersteht `updateComponentTreeUI`
 - [ ] Manuelle Abnahme: Fenster schmal ziehen → Knöpfe brechen um und bleiben sichtbar; Theme
   hell/dunkel wechseln; Kompakt-Modus an/aus (Aufnahme/Play/Stopp wieder vorne in der Leiste)
+- [x] Headless-Layoutprüfung Zeitplan-Übersicht: Leiste „Neuer Zeitplan" bricht bei 480 px
+  um, kein Element ragt über den Rand, bei 780 px wieder einzeilig
+- [ ] Manuelle Abnahme: Zeitplan-Übersicht und Zeitplan-Dialog schmal ziehen → alles bleibt
+  sichtbar und bedienbar
 
 ---
 

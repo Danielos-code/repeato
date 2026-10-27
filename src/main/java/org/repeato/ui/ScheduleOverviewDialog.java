@@ -12,6 +12,7 @@ import org.repeato.store.TreeEntry;
 import org.repeato.ui.theme.RepeatoTheme;
 import org.repeato.ui.widgets.SegmentedControl;
 import org.repeato.ui.widgets.ToggleSwitch;
+import org.repeato.ui.widgets.WrapLayout;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -37,6 +38,7 @@ import javax.swing.table.TableCellEditor;
 import javax.swing.table.TableCellRenderer;
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Frame;
@@ -132,6 +134,7 @@ final class ScheduleOverviewDialog extends JDialog {
 
         reloadEntries();
         setSize(780, 420);
+        setMinimumSize(new Dimension(480, 360));
         setLocationRelativeTo(owner);
     }
 
@@ -261,12 +264,17 @@ final class ScheduleOverviewDialog extends JDialog {
                 "background:" + RepeatoTheme.ACCENT_HEX + ";foreground:#ffffff;focusWidth:0;borderWidth:0");
         addButton.addActionListener(e -> onAddClicked());
 
-        JPanel fieldsRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        // Uhrzeit als Gruppe, damit Stunde und Minute beim Umbrechen nicht getrennt werden.
+        JPanel timeGroup = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        timeGroup.setOpaque(false);
+        timeGroup.add(hourSpinner);
+        timeGroup.add(new JLabel(":"));
+        timeGroup.add(minuteSpinner);
+
+        JPanel fieldsRow = new JPanel(new WrapLayout(FlowLayout.LEFT, 10, 6));
         fieldsRow.add(macroCombo);
         fieldsRow.add(typeControl.getComponent());
-        fieldsRow.add(hourSpinner);
-        fieldsRow.add(new JLabel(":"));
-        fieldsRow.add(minuteSpinner);
+        fieldsRow.add(timeGroup);
         fieldsRow.add(addButton);
 
         JLabel heading = new JLabel("NEUER ZEITPLAN");

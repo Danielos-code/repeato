@@ -7,6 +7,7 @@ import org.repeato.store.Store;
 import org.repeato.store.TreeEntry;
 import org.repeato.ui.theme.RepeatoTheme;
 import org.repeato.ui.widgets.LinkButton;
+import org.repeato.ui.widgets.WrapLayout;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -22,6 +23,7 @@ import javax.swing.KeyStroke;
 import javax.swing.ListSelectionModel;
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Frame;
 import java.awt.event.KeyEvent;
@@ -82,6 +84,7 @@ final class ScheduleDialog extends JDialog {
                 KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
 
         setSize(520, 320);
+        setMinimumSize(new Dimension(360, 260));
         setLocationRelativeTo(owner);
     }
 
@@ -93,14 +96,14 @@ final class ScheduleDialog extends JDialog {
                 "background:" + RepeatoTheme.ACCENT_HEX + ";foreground:#ffffff;focusWidth:0;borderWidth:0");
         newButton.addActionListener(e -> onNew());
 
-        JPanel primaryRow = new JPanel(new FlowLayout(FlowLayout.RIGHT, RepeatoTheme.BUTTON_ROW_GAP, 0));
+        JPanel primaryRow = new JPanel(new WrapLayout(FlowLayout.RIGHT, RepeatoTheme.BUTTON_ROW_GAP, 0));
         primaryRow.add(editButton);
         primaryRow.add(newButton);
 
         JButton deleteLink = LinkButton.of("Löschen", RepeatoTheme.DANGER);
         deleteLink.addActionListener(e -> onDelete());
 
-        JPanel linkRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 14, 0));
+        JPanel linkRow = new JPanel(new WrapLayout(FlowLayout.LEFT, 14, 0));
         linkRow.add(deleteLink);
         linkRow.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(1, 0, 0, 0, RepeatoTheme.divider()),
