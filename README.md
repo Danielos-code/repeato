@@ -74,9 +74,9 @@ To build a Windows installer yourself (on Windows, with the
 mvn -DskipTests package
 # only the fat JAR goes into the package, not the rest of target/
 New-Item -ItemType Directory -Force target\jpackage-input | Out-Null
-Copy-Item target\repeato-0.2.1-SNAPSHOT.jar target\jpackage-input\
-jpackage --type exe --input target\jpackage-input --main-jar repeato-0.2.1-SNAPSHOT.jar `
-  --main-class org.repeato.Main --name Repeato --app-version 0.2.1 `
+Copy-Item target\repeato-0.3.0.jar target\jpackage-input\
+jpackage --type exe --input target\jpackage-input --main-jar repeato-0.3.0.jar `
+  --main-class org.repeato.Main --name Repeato --app-version 0.3.0 `
   --vendor "Repeato" --description "Macro recorder and player" `
   --dest target\installer --win-shortcut --win-menu --win-menu-group "Repeato" `
   --win-dir-chooser --win-per-user-install --license-file LICENSE `

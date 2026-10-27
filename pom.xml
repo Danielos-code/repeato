@@ -6,7 +6,7 @@
 
   <groupId>org.repeato</groupId>
   <artifactId>repeato</artifactId>
-  <version>0.2.1-SNAPSHOT</version>
+  <version>0.3.0</version>
   <packaging>jar</packaging>
 
   <properties>
