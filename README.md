@@ -10,6 +10,8 @@ input once, replay it as many times as you like.
 ![Java](https://img.shields.io/badge/java-21-orange.svg)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20(X11)-lightgrey.svg)
 
+<p align="center"><img src="docs/screenshots/demo.gif" alt="Recording and replaying a macro with Repeato"></p>
+
 ## Features
 
 - **Record & replay** mouse movement, clicks (incl. double-click and drag), scrolling, and
@@ -31,6 +33,19 @@ input once, replay it as many times as you like.
 - **Human-editable storage** — every macro is a plain JSON file under `~/.repeato/macros/`,
   organized into folders as categories. No database, no index file — the filesystem is the
   single source of truth, and files can be hand-edited.
+
+## Screenshots
+
+The user interface is in German.
+
+![Main window: macro tree by category, recorded steps, and playback controls](docs/screenshots/main-window.png)
+*Main window — macros grouped by category on the left, the recorded steps of the selected
+macro on the right, playback controls (speed, repeats, dry-run, screenshots) on top.*
+
+| Step editor | Scheduling | Settings (dark theme) |
+|---|---|---|
+| [![Editing a single recorded step](docs/screenshots/step-editor.png)](docs/screenshots/step-editor.png) | [![Schedule overview with planned macros](docs/screenshots/schedule.png)](docs/screenshots/schedule.png) | [![Settings dialog with hotkeys in the dark theme](docs/screenshots/settings-dark.png)](docs/screenshots/settings-dark.png) |
+| Edit, duplicate, reorder, or delete individual steps. | Run macros once, daily, or weekly; optionally start with Windows. | Configurable global hotkeys for record, play, and stop. |
 
 ## Installation
 
