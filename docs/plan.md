@@ -938,6 +938,10 @@ Vom Nutzer auf Windows bzw. in einer Linux-Xorg-Sitzung durchzuführen:
    Makro läuft stur weiter. Ob ein automatischer Abbruch bei erkannter Nutzerbewegung
    sinnvoll wäre, hängt an der Echo-Unterdrückung und ist erst nach ersten Praxiserfahrungen
    zu entscheiden.
+   **Entschieden (2026-12-14), nach Praxiserfahrung: kein automatischer Abbruch.** Eine
+   Mausbewegung des Nutzers bricht das Makro nicht ab; abgebrochen wird ausschließlich über
+   Stopp-Hotkey/Not-Aus. Das bisherige Verhalten bleibt also bestehen, im Code ändert sich
+   nichts.
 4. **Genaue Versionen der Abhängigkeiten** bei der Umsetzung gegen aktuelle Releases prüfen
    — insbesondere JNativeHook, das seit Längerem keine großen Releases hatte.
 

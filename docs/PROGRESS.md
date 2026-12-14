@@ -17,15 +17,15 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 |---|---|
 | **Aktiver Slice** | keiner — S-UI8 · Feinschliff UI-Redesign ist abgeschlossen, letzter Fund war ein `/coderefactor`-Durchgang (LinkButton-Dedup, reine Codeverschiebung) |
 | **Zuletzt abgeschlossen** | S-UI1–S-UI8 (alle vom Nutzer manuell abgenommen, 2026-09-17); davor S9 · Einstellungen, Logging, Abnahme (2026-09-08) |
-| **Nächster Schritt** | nächstes Feature/Slice planen (§22); weiterhin offen: Mehrmonitor-Fix manuell auf Windows nachtesten (Abnahmeliste Punkt 24) |
+| **Nächster Schritt** | nächstes Feature/Slice planen (§21/§22) |
 | **Blockiert durch** | nichts |
 | **CI** | `.github/workflows/test.yml` führt seit 2026-09-13 `mvn test` bei jedem Push/PR aus (`docs/plan.md` §25) — deckt nur die automatisiert testbare Kern-Logik ab, ersetzt nicht die manuelle Abnahme unten |
 
 **Gesamt:** 10 von 10 MVP-Slices abgeschlossen. S10 und S11 (beide Nachtrag-Slices, nach
 `docs/plan.md` §23/§24) sowie die gesamte S-UI-Reihe (S-UI0–S-UI8, UI-Redesign nach §26) sind
-implementiert **und vom Nutzer manuell abgenommen (2026-09-17)**. Offen bleibt nur der
-Mehrmonitor-Bug-Nachtest mit echten zwei Monitoren (Abnahmeliste Punkt 24, bekannte
-Restgrenze an der Monitorgrenze, `docs/plan.md` §6) — blockiert keinen Slice.
+implementiert **und vom Nutzer manuell abgenommen (2026-09-17)**. Auch der
+Mehrmonitor-Nachtest (Abnahmeliste Punkt 24) ist seit 2026-12-14 abgenommen — die manuelle
+Abnahmeliste ist damit vollständig.
 
 ---
 
@@ -761,7 +761,7 @@ Auf der Entwicklungsmaschine (Wayland) nicht prüfbar. Quelle: `docs/plan.md` §
 | 21 | Sternchen im Titel erscheint bei Änderung, verschwindet nach „Speichern" | S6 | ✅ |
 | 22 | Makrowechsel im Baum bei ungespeicherten Änderungen fragt nach, Datei parallel im Texteditor geändert löst beim Speichern die Konfliktwarnung aus | S6 | ✅ |
 | 23 | Wiedergabe trifft bei Windows-Anzeigeskalierung ≠ 100 % (z. B. 150 %) — DPI-Fix nach Meldung vom 2026-09-06 | S6 | ✅ |
-| 24 | Wiedergabe trifft bei mehreren Monitoren mit unterschiedlicher Skalierung (bekannte Restgrenze an der Monitorgrenze, `plan.md` §6) | S6 | ⬜ |
+| 24 | Wiedergabe trifft bei mehreren Monitoren mit unterschiedlicher Skalierung (bekannte Restgrenze an der Monitorgrenze, `plan.md` §6) | S6 | ✅ (2026-12-14) |
 | 25 | Einstellungen-Dialog: Hotkeys umbelegen wirkt sofort (alte Kombination reagiert nicht mehr, neue schon), ungültige Eingabe wird abgewiesen | S9 | ✅ |
 | 26 | Dunkles Thema bleibt nach Neustart erhalten (aus `settings.json` gelesen) | S9 | ✅ |
 | 27 | Einmaliger Hinweis erscheint beim allerersten Start und danach nicht mehr | S9 | ✅ |
@@ -814,7 +814,7 @@ Aus `docs/plan.md` §20. Erledigte hierher nachtragen, nicht in `plan.md` verste
 |---|---|---|---|
 | 1 | Paketname im Code (Vorschlag `org.repeato`) | S0 | ✅ `org.repeato` bestätigt |
 | 2 | Lizenz | vor Veröffentlichung | ✅ MIT, `LICENSE`-Datei angelegt (2026-09-08) |
-| 3 | Abbruch bei Nutzer-Mausbewegung während der Wiedergabe? | nach Praxiserfahrung | ⏸️ |
+| 3 | Abbruch bei Nutzer-Mausbewegung während der Wiedergabe? | nach Praxiserfahrung | ✅ Nein — Makro läuft weiter, Abbruch nur per Not-Aus/Stopp (entschieden 2026-12-14) |
 | 4 | Versionen der Abhängigkeiten prüfen (v. a. JNativeHook) | S0 | ✅ siehe S0-Notiz — JNativeHook weiterhin 2.2.2, keine neueren Releases |
 
 ---
