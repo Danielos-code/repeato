@@ -16,6 +16,7 @@ import org.repeato.control.HotkeyDispatcher;
 import org.repeato.deletion.DeletionImpact;
 import org.repeato.io.MacroCodec;
 import org.repeato.model.Macro;
+import org.repeato.model.MacroDescription;
 import org.repeato.model.ScreenInfo;
 import org.repeato.model.action.Action;
 import org.repeato.model.action.RunMacroAction;
@@ -41,12 +42,15 @@ import org.repeato.store.LoadedMacro;
 import org.repeato.store.Store;
 import org.repeato.store.Trash;
 import org.repeato.store.TreeEntry;
+import org.repeato.ui.theme.RepeatoLogo;
 import org.repeato.ui.theme.RepeatoTheme;
 import org.repeato.ui.widgets.SegmentedControl;
 import org.repeato.ui.widgets.ToggleSwitch;
+import org.repeato.ui.widgets.WrapLayout;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JCheckBoxMenuItem;
@@ -66,6 +70,7 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.JToolBar;
 import javax.swing.JTree;
+import javax.swing.KeyStroke;
 import javax.swing.ListSelectionModel;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingUtilities;
@@ -82,6 +87,8 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Frame;
 import java.awt.GridLayout;
+import java.awt.event.ActionEvent;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
@@ -91,6 +98,7 @@ import java.nio.file.Path;
 import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Objects;
 import java.util.Map;
 import java.util.Optional;
 
@@ -148,7 +156,6 @@ public class MainFrame extends JFrame {
     private final JLabel repeatLabel = new JLabel("Wiederholungen:");
 
     private JSplitPane splitPane;
-    private JPanel extraControlsPanel;
     private JToolBar mainToolBar;
     /** Für den Sync mit dem Einstellungen-Dialog (S-UI5) nach {@link #openSettingsDialog()}. */
     private JCheckBoxMenuItem darkThemeMenuItem;
@@ -185,6 +192,8 @@ public class MainFrame extends JFrame {
                       Scheduler scheduler, SettingsStore settingsStore, Optional<AutostartInstaller> autostartInstaller,
                       Settings settings) {
         super("Repeato");
+        // Dialoge mit diesem Fenster als Owner erben das Icon, deshalb nur hier gesetzt.
+        setIconImages(RepeatoLogo.iconImages());
         this.store = store;
         this.globalHook = globalHook;
         this.controlCenter = controlCenter;
@@ -216,6 +225,7 @@ public class MainFrame extends JFrame {
         pauseButton.setEnabled(false);
 
         setSize(900, 600);
+        setMinimumSize(new Dimension(480, 360));
         setLocationRelativeTo(null);
 
         refreshTree();
@@ -402,6 +412,7 @@ public class MainFrame extends JFrame {
     private JToolBar buildToolBar() {
         mainToolBar = new JToolBar();
         mainToolBar.setFloatable(false);
+        mainToolBar.setLayout(new WrapLayout(FlowLayout.LEFT, 8, 2));
         recordButton.addActionListener(e -> toggleRecording(StopSource.OWN_UI));
         playButton.addActionListener(e -> startPlayback());
         stopButton.addActionListener(e -> onStopClicked());
@@ -414,17 +425,14 @@ public class MainFrame extends JFrame {
         mainToolBar.add(stopButton);
         mainToolBar.addSeparator();
 
-        extraControlsPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        extraControlsPanel.add(pauseButton);
-        extraControlsPanel.add(speedLabel);
-        extraControlsPanel.add(speedPresets.getComponent());
-        extraControlsPanel.add(speedSpinner);
-        extraControlsPanel.add(repeatLabel);
-        extraControlsPanel.add(repeatSpinner);
-        extraControlsPanel.add(toggleWithLabel(infiniteCheckBox, "endlos", HelpTexts.INFINITE));
-        extraControlsPanel.add(toggleWithLabel(dryRunCheckBox, "Dry-Run", HelpTexts.DRY_RUN));
-        extraControlsPanel.add(toggleWithLabel(screenshotsCheckBox, "Screenshots", HelpTexts.SCREENSHOTS));
-        mainToolBar.add(extraControlsPanel);
+        // Direkt in die Leiste statt in ein Unterpanel, damit bei schmalem Fenster jede Gruppe
+        // einzeln in die nächste Zeile rutscht; Beschriftung und Feld bleiben zusammen.
+        mainToolBar.add(pauseButton);
+        mainToolBar.add(group(speedLabel, speedPresets.getComponent(), speedSpinner));
+        mainToolBar.add(group(repeatLabel, repeatSpinner));
+        mainToolBar.add(toggleWithLabel(infiniteCheckBox, "endlos", HelpTexts.INFINITE));
+        mainToolBar.add(toggleWithLabel(dryRunCheckBox, "Dry-Run", HelpTexts.DRY_RUN));
+        mainToolBar.add(toggleWithLabel(screenshotsCheckBox, "Screenshots", HelpTexts.SCREENSHOTS));
         attachToolbarHelp();
         return mainToolBar;
     }
@@ -442,6 +450,16 @@ public class MainFrame extends JFrame {
         Tooltips.attach(TooltipText.withHotkey(HelpTexts.RECORD, settings.hotkeyToggleRecording), recordButton);
         Tooltips.attach(TooltipText.withHotkey(HelpTexts.PLAY, settings.hotkeyStartPlayback), playButton);
         Tooltips.attach(TooltipText.withHotkey(HelpTexts.STOP, settings.hotkeyStop), stopButton);
+    }
+
+    /** Hält Komponenten beim Umbrechen der Werkzeugleiste in einer Zeile zusammen. */
+    private static JPanel group(Component... components) {
+        JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        panel.setOpaque(false);
+        for (Component c : components) {
+            panel.add(c);
+        }
+        return panel;
     }
 
     /** Play/Stop im Akzent-/Neutral-Look, Aufnahme in Gefahrenfarbe (Mockup 1a, `docs/plan.md` §26). */
@@ -469,10 +487,7 @@ public class MainFrame extends JFrame {
     }
 
     private JPanel toggleWithLabel(ToggleSwitch toggle, String label, String help) {
-        JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
-        panel.setOpaque(false);
-        panel.add(toggle);
-        panel.add(new JLabel(label));
+        JPanel panel = group(toggle, new JLabel(label));
         Tooltips.attach(help, panel);
         return panel;
     }
@@ -506,6 +521,16 @@ public class MainFrame extends JFrame {
         tree.setRowHeight(24);
         tree.addTreeSelectionListener(e -> onTreeSelectionChanged());
         tree.addMouseListener(treeContextMenuListener());
+        tree.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0), "deleteEntry");
+        tree.getActionMap().put("deleteEntry", new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                // Wie der ausgegraute Menüpunkt: nie während Aufnahme oder Wiedergabe
+                if (!recording && !playing && tree.getLastSelectedPathComponent() instanceof TreeEntry target) {
+                    deleteEntry(target);
+                }
+            }
+        });
         JScrollPane treeScroll = new JScrollPane(tree);
         treeScroll.setPreferredSize(new Dimension(220, 0));
 
@@ -528,6 +553,7 @@ public class MainFrame extends JFrame {
     private JToolBar buildStepEditorToolBar() {
         JToolBar toolBar = new JToolBar();
         toolBar.setFloatable(false);
+        toolBar.setLayout(new WrapLayout(FlowLayout.LEFT, 2, 2));
         editStepButton.addActionListener(e -> editSelectedStep());
         deleteStepButton.addActionListener(e -> deleteSelectedStep());
         moveStepUpButton.addActionListener(e -> moveSelectedStep(-1));
@@ -611,7 +637,7 @@ public class MainFrame extends JFrame {
                         : "";
                 String weight = sel ? "600" : "400";
                 macroLabel.setText("<html><span style='font-weight:" + weight + ";color:" + RepeatoTheme.textPrimaryHex()
-                        + "'>" + entry.name() + "</span>" + countHtml + "</html>");
+                        + "'>" + HtmlText.escape(entry.name()) + "</span>" + countHtml + "</html>");
                 macroLabel.setBackground(sel ? RepeatoTheme.selectionTint() : RepeatoTheme.surface());
                 return macroLabel;
             }
@@ -653,8 +679,8 @@ public class MainFrame extends JFrame {
 
     private void showMacroContextMenu(TreeEntry.MacroEntry entry, int x, int y) {
         JPopupMenu menu = new JPopupMenu();
-        JMenuItem rename = new JMenuItem("Umbenennen…");
-        rename.addActionListener(e -> renameMacro(entry));
+        JMenuItem rename = new JMenuItem("Name und Beschreibung…");
+        rename.addActionListener(e -> editNameAndDescription(entry));
         JMenuItem move = new JMenuItem("Verschieben…");
         move.addActionListener(e -> moveMacro(entry));
         JMenuItem schedule = new JMenuItem("Zeitplan…");
@@ -795,18 +821,93 @@ public class MainFrame extends JFrame {
         selectMacroSilently(null);
     }
 
-    private void renameMacro(TreeEntry.MacroEntry entry) {
-        String newName = JOptionPane.showInputDialog(this, "Neuer Name:", entry.name());
-        if (newName == null || newName.isBlank() || newName.equals(entry.name())) {
+
+    /**
+     * Name und Beschreibung in einem Dialog (`docs/plan.md` §33): erst umbenennen, dann die
+     * Beschreibung schreiben — schlägt das Umbenennen fehl, bleibt die Beschreibung unangetastet.
+     */
+    private void editNameAndDescription(TreeEntry.MacroEntry entry) {
+        String oldDescription;
+        try {
+            oldDescription = currentDescription(entry.relativePath());
+        } catch (IOException e) {
+            setStatus("Makro konnte nicht geladen werden: ", e);
             return;
         }
+        JTextField nameField = new JTextField(entry.name(), 24);
+        JTextField descriptionField = new JTextField(oldDescription != null ? oldDescription : "", 24);
+        JPanel panel = new JPanel(new GridLayout(4, 1, 4, 4));
+        panel.add(new JLabel("Name:"));
+        panel.add(nameField);
+        panel.add(new JLabel("Beschreibung (optional):"));
+        panel.add(descriptionField);
+
+        int choice = JOptionPane.showConfirmDialog(this, panel, "Name und Beschreibung",
+                JOptionPane.OK_CANCEL_OPTION);
+        if (choice != JOptionPane.OK_OPTION) {
+            return;
+        }
+        String newName = nameField.getText().trim();
+        if (newName.isEmpty()) {
+            setStatus("Kein Name angegeben — nichts geändert");
+            return;
+        }
+        Path path = renameIfChanged(entry, newName);
+        if (path == null) {
+            return;
+        }
+        String newDescription = MacroDescription.normalize(descriptionField.getText());
+        if (!Objects.equals(newDescription, oldDescription)) {
+            updateDescription(path, newDescription);
+        }
+    }
+
+    /** Beim offenen Makro aus dem Editor-Stand, sonst frisch von der Platte. */
+    private String currentDescription(Path relativePath) throws IOException {
+        return isOpenInEditor(relativePath)
+                ? currentLoaded.macro().description
+                : store.load(relativePath).macro().description;
+    }
+
+    /** Liefert den (ggf. neuen) Pfad — {@code null}, wenn das Umbenennen fehlgeschlagen ist. */
+    private Path renameIfChanged(TreeEntry.MacroEntry entry, String newName) {
+        if (newName.equals(entry.name())) {
+            return entry.relativePath();
+        }
         try {
-            Path newPath = store.rename(entry.relativePath(), newName.trim());
-            refreshTree();
-            selectMacro(newPath);
-            setStatus("Umbenannt: " + newPath);
+            Path newPath = store.rename(entry.relativePath(), newName);
+            showRelocated(entry.relativePath(), newPath, "Umbenannt: " + newPath);
+            return newPath;
         } catch (IOException e) {
             setStatus("Umbenennen fehlgeschlagen: ", e);
+            return null;
+        }
+    }
+
+    private boolean isOpenInEditor(Path relativePath) {
+        return currentLoaded != null && currentLoaded.relativePath().equals(relativePath);
+    }
+
+    /**
+     * Schreibt nur die Beschreibung. Ist das Makro im Editor offen, bleiben ungespeicherte
+     * Schritt-Änderungen ungespeichert (und das {@code *} im Titel stehen); {@code currentLoaded}
+     * übernimmt den neuen Zeitstempel, damit ein späteres Speichern keinen falschen Konflikt meldet.
+     */
+    private void updateDescription(Path path, String description) {
+        try {
+            if (isOpenInEditor(path)) {
+                LoadedMacro updated = store.updateDescription(currentLoaded, description);
+                currentLoaded.macro().description = description;
+                currentLoaded = new LoadedMacro(path, currentLoaded.macro(), updated.lastModified());
+                headerLabel.setText(headerText(currentLoaded.macro()));
+            } else {
+                store.updateDescription(path, description);
+            }
+            setStatus("Beschreibung gespeichert: " + path);
+        } catch (ExternalChangeException e) {
+            setStatus("Beschreibung nicht gespeichert — Datei wurde extern geändert, bitte Makro neu laden");
+        } catch (IOException e) {
+            setStatus("Beschreibung konnte nicht gespeichert werden: ", e);
         }
     }
 
@@ -820,11 +921,32 @@ public class MainFrame extends JFrame {
         Path targetDir = target.isBlank() ? Path.of("") : Path.of(target.trim());
         try {
             Path newPath = store.move(entry.relativePath(), targetDir);
-            refreshTree();
-            selectMacro(newPath);
-            setStatus("Verschoben nach: " + newPath);
+            showRelocated(entry.relativePath(), newPath, "Verschoben nach: " + newPath);
         } catch (IOException e) {
             setStatus("Verschieben fehlgeschlagen: ", e);
+        }
+    }
+
+    /** Gemeinsamer Abschluss von Umbenennen und Verschieben: Baum, Auswahl, Status, Zeitplan. */
+    private void showRelocated(Path oldPath, Path newPath, String status) {
+        refreshTree();
+        selectMacro(newPath);
+        setStatus(status);
+        retargetSchedules(oldPath, newPath);
+    }
+
+    /**
+     * Zieht die Zeitplan-Einträge eines umbenannten/verschobenen Makros nach. Eigener
+     * Fehlerpfad: Das Makro ist zu diesem Zeitpunkt schon erfolgreich umbenannt — ein Fehler
+     * hier darf nicht als „Umbenennen fehlgeschlagen" erscheinen.
+     */
+    private void retargetSchedules(Path oldPath, Path newPath) {
+        try {
+            if (scheduleStore.retarget(oldPath, newPath) > 0) {
+                scheduler.reload();
+            }
+        } catch (IOException e) {
+            setStatus("Zeitplan-Einträge konnten nicht nachgezogen werden: ", e);
         }
     }
 
@@ -1054,7 +1176,7 @@ public class MainFrame extends JFrame {
     }
 
     private String headerText(Macro macro) {
-        String description = macro.description != null ? macro.description : "(ohne Beschreibung)";
+        String description = macro.description != null ? HtmlText.escape(macro.description) : "(ohne Beschreibung)";
         return "<html><div style='font-size:15px;font-weight:600;color:" + RepeatoTheme.textPrimaryHex() + "'>"
                 + description + "</div>"
                 + "<div style='font-family:" + RepeatoTheme.MONOSPACE_FONT + ";font-size:11px;color:"
@@ -1229,11 +1351,14 @@ public class MainFrame extends JFrame {
     private void promptAndSaveNewMacro(List<Action> actions, List<ScreenInfo> screens) {
         JTextField categoryField = new JTextField();
         JTextField nameField = new JTextField();
-        JPanel panel = new JPanel(new GridLayout(2, 2, 4, 4));
+        JTextField descriptionField = new JTextField();
+        JPanel panel = new JPanel(new GridLayout(3, 2, 4, 4));
         panel.add(new JLabel("Kategorie (optional, z. B. Buchhaltung/Monatlich):"));
         panel.add(categoryField);
         panel.add(new JLabel("Name:"));
         panel.add(nameField);
+        panel.add(new JLabel("Beschreibung (optional):"));
+        panel.add(descriptionField);
 
         int choice = JOptionPane.showConfirmDialog(this, panel, "Aufnahme speichern",
                 JOptionPane.OK_CANCEL_OPTION);
@@ -1253,6 +1378,7 @@ public class MainFrame extends JFrame {
 
         Macro macro = new Macro();
         macro.formatVersion = MacroCodec.CURRENT_FORMAT_VERSION;
+        macro.description = MacroDescription.normalize(descriptionField.getText());
         macro.createdAt = OffsetDateTime.now();
         macro.coordinateMode = settings.defaultCoordinateMode;
         macro.recordedScreens = screens;

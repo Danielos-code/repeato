@@ -50,7 +50,7 @@ final class HelpTexts {
     static final String MENU_AUTOSTART = "Startet Repeato bei der Anmeldung automatisch, "
             + "damit Zeitpläne auch ohne manuellen Start ausgeführt werden.";
     static final String MENU_START_MINIMIZED = "Beim Start nur das Tray-Symbol anzeigen, ohne Hauptfenster.";
-    static final String MENU_RENAME = "Gibt dem Makro einen neuen Namen (ändert den Dateinamen).";
+    static final String MENU_RENAME = "Ändert den Namen (und damit den Dateinamen) und die optionale Beschreibung des Makros.";
     static final String MENU_MOVE = "Verschiebt das Makro in eine andere Kategorie (anderen Unterordner).";
     static final String MENU_SCHEDULE = "Legt fest, wann dieses Makro automatisch abgespielt wird.";
     static final String MENU_DELETE = "Verschiebt den Eintrag in den Papierkorb des Systems. Zugehörige Zeitpläne werden mitgelöscht.";

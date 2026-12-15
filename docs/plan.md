@@ -889,6 +889,8 @@ Vom Nutzer auf Windows bzw. in einer Linux-Xorg-Sitzung durchzuführen:
 - [ ] Rechtsklick → „Löschen…“ an Makro und Kategorie: Rückfrage nennt Zeitpläne und Aufrufer, Makro bzw. Ordner landet im Papierkorb, Zeitpläne sind weg (S14)
 - [ ] Hilfe-Tooltips erscheinen nach kurzem Verweilen an Schaltflächen, Spinnern (auch über dem Eingabefeld), Segmenten und Einstellungen; Aufnahme/Wiedergabe/Stopp nennen das aktuelle Tastenkürzel (S15)
 - [ ] Autostart-Häkchen legt den Eintrag an und entfernt ihn wieder
+- [ ] Makro mit Zeitplan umbenennen/verschieben: Eintrag zeigt auf den neuen Pfad und löst weiter aus (S16)
+- [ ] Entf-Taste im Makrobaum löscht Makro bzw. Kategorie mit derselben Rückfrage wie das Kontextmenü; während Aufnahme oder Wiedergabe ohne Wirkung (S14, §32)
 
 ---
 
@@ -1128,11 +1130,9 @@ bereits manuell testet (`CLAUDE.md`, Abschnitt „Entwicklungsumgebung“). Eine
 
 - Ausgabe: `target/installer/Repeato-<version>.exe` (~86 MB, gebündelte Java-Runtime
   eingeschlossen).
-- **App-Icon:** bewusst auf das `jpackage`-Standardicon verzichtet (offene Frage aus §20
-  damit in diese Richtung entschieden) — das Tray-Icon wird weiterhin zur Laufzeit gezeichnet
-  (`TrayIconController.iconImage`), eine statische `.ico` existiert nicht und wäre nur für den
-  Installer/Startmenü-Eintrag relevant. Kann bei Bedarf später ergänzt werden
-  (`--icon <pfad>.ico`).
+- **App-Icon:** ~~bewusst auf das `jpackage`-Standardicon verzichtet~~ — seit §31 gibt es ein
+  eigenes Logo; der Installer bekommt es über `--icon packaging\repeato.ico` (Befehl in
+  `README.md` entsprechend ergänzt).
 - **Vertrieb:** Fertige Installer werden nicht ins Git-Repo committet (`target/` ist über
   `.gitignore` ausgeschlossen — Build-Artefakte gehören nicht in die Commit-Historie). Statt
   dessen als Anhang an ein GitHub Release: `gh release create v<version>
@@ -1913,3 +1913,123 @@ Anwendungen (Aufnahme-Leiste, Countdown — dort stört ein Popup eher), Tabelle
 - Mehrsprachigkeit (alle Texte deutsch).
 - Tooltips, die den Grund für einen deaktivierten Knopf nennen.
 - Ein Schalter, um Tooltips abzuschalten.
+
+---
+
+## 31. App-Logo (umgesetzt, 2026-10-26)
+
+Bisher hatte die App kein eigenes Icon: Fenster und Taskleiste zeigten das Java-Standardicon,
+das Tray einen einfarbigen Punkt, der Installer das `jpackage`-Standardicon (§24). Auf
+Nutzerwunsch ein modernes, schlichtes Logo ergänzt und überall eingesetzt.
+
+**Motiv:** abgerundetes Quadrat im Akzentblau (`RepeatoTheme.ACCENT`, leichter Verlauf), darauf
+ein weißer Wiederholungs-Ring mit Pfeilspitze und ein Play-Dreieck — „einmal aufnehmen,
+beliebig oft abspielen".
+
+**Umsetzung:**
+- `ui.theme.RepeatoLogo` zeichnet das Logo zur Laufzeit per Java2D (kein PNG im JAR, keine
+  SVG-Bibliothek als Abhängigkeit). Grund: scharf in jeder Größe, und der Tray kann die
+  Grundfarbe je Zustand tauschen. Unter 32 px gilt ein kräftigerer Zuschnitt (dickerer Ring,
+  größeres Dreieck), sonst ist das Motiv bei 16 px nicht lesbar.
+- `MainFrame` setzt `setIconImages(RepeatoLogo.iconImages())` (16–256 px). Alle Dialoge haben
+  das Hauptfenster als Owner und erben das Icon; `JWindow`-Overlays erscheinen nicht in der
+  Taskleiste und brauchen keines.
+- `TrayIconController`: statt des Punkts das Logo, eingefärbt nach Zustand — Ruhe = Akzentblau
+  (ersetzt das bisherige neutrale Grau), Aufnahme = `RECORD_DOT`, Wiedergabe = `PLAYING`.
+- `docs/brand/repeato-logo.svg` (Master, im README eingebunden) und `repeato-logo-256.png`;
+  `packaging/repeato.ico` (16–256 px, PNG-komprimiert) für `jpackage --icon`. Die SVG ist
+  deckungsgleich mit dem Java2D-Zuschnitt für große Größen — Geometrieänderungen an beiden
+  Stellen nachziehen und `.ico`/PNG neu exportieren.
+
+**Tests:** keine — reine Präsentation in der UI-Schicht, wie der Rest von `ui.theme`.
+
+---
+
+## 32. Makro löschen, erste Fassung (S16, 2026-10-26, ersetzt durch §29)
+
+Auf einem parallelen Entwicklungsstand (auf GitHub als „S12: Makro löschen" committet) entstand
+eine erste Löschfunktion: nur einzelne Makros, `Store.delete` mit Ergebnis `TRASHED`/`DELETED`,
+`backend.AwtTrash`, `ScheduleStore.entriesForMacro`/`removeForMacro`, Rückfragetext in
+`DeleteMacroText`. Beim Zusammenführen mit dem lokalen Stand (2026-12-15) **ersetzt durch S14
+(§29)**, weil §29 dasselbe abdeckt und zusätzlich Kategorien, Aufrufer-Warnung (`RUN_MACRO`) und
+eine zweite Rückfrage vor endgültigem Löschen bietet. Entfernt wurden `Store.delete`,
+`AwtTrash`, `DeleteMacroText` und `ScheduleStore.entriesForMacro`/`removeForMacro` samt Tests.
+
+**Übernommen** aus der ersten Fassung:
+- **Entf-Taste** im Makrobaum löst das Löschen aus — jetzt über den §29-Weg, damit auch für
+  Kategorien; gesperrt während Aufnahme oder Wiedergabe wie der Menüpunkt.
+- Der folgende Nachtrag zum Umbenennen/Verschieben.
+
+### Nachtrag: Zeitplan-Einträge bei Umbenennen/Verschieben (2026-10-26)
+
+Beim Refactoring von S16 aufgefallen: `Store.rename`/`Store.move` ändern den Pfad eines Makros,
+die Zeitplan-Einträge behielten aber den alten `macroPath` und lösten danach nie mehr aus.
+`ScheduleStore.retarget(alt, neu)` lenkt sie jetzt mit um (gleiche Pfad-Vergleichsregel wie
+beim Löschen, geschrieben wird immer mit `/` wie in `ScheduleDialog`). Ein Fehler beim
+Nachziehen erscheint in der Statuszeile als eigener Fehler, nicht als „Umbenennen
+fehlgeschlagen" — das Makro ist zu dem Zeitpunkt bereits umbenannt.
+
+
+## 33. Makro-Beschreibung bearbeiten (umgesetzt, S17, 2026-10-26)
+
+Ausgangslage: `Macro.description` existiert im Dateiformat und wird im Editor-Kopf, im Player-Log
+und bei Zeitplan-Läufen angezeigt — die UI bietet aber **nirgends** eine Eingabe dafür an, auch
+nicht beim Speichern einer Aufnahme. Ohne Handbearbeitung der JSON-Datei steht also immer
+„(ohne Beschreibung)" da.
+
+### Vorschlag
+
+| Frage | Vorschlag | Grund |
+|---|---|---|
+| Wo nachträglich bearbeiten? | Baum-Kontextmenü: „Umbenennen…" wird zu **„Name und Beschreibung…"** — ein Dialog mit beiden Feldern | Vom Nutzer gewünscht; ein Dialog statt zwei Menüpunkten, Umbenennen bleibt am gewohnten Ort. |
+| Auch beim Speichern einer Aufnahme? | **Ja**, drittes Feld „Beschreibung (optional)" im Dialog „Aufnahme speichern" | Sonst bleibt das Nachtragen der einzige Weg. |
+| Leere Eingabe? | Getrimmt; leer → `null` (Feld fehlt im JSON) | Hält die Datei für Handbearbeitung sauber; Anzeige bleibt „(ohne Beschreibung)". |
+| Mehrzeilig? | **Nein**, einzeiliges Feld | Die Beschreibung ist eine Überschrift im Editor-Kopf, kein Notizfeld. |
+
+### Umsetzung
+
+**Kern (TDD):**
+- `MacroDescription.normalize(String)` — trimmt, leer/`null` → `null`.
+- `Store.updateDescription(Path relativePath, String description)` — lädt, setzt, speichert über
+  den vorhandenen `save`-Pfad (Konflikterkennung bleibt erhalten); fehlende Datei →
+  `NoSuchFileException`.
+- `Store.updateDescription(LoadedMacro basis, String description)` für das im Editor offene
+  Makro: schreibt den Stand **von der Platte** mit neuer Beschreibung, prüft aber gegen den
+  Zeitstempel von `basis`. Grund (bei der Umsetzung aufgefallen): Der Schritt-Editor ändert
+  `Action`-Objekte in-place, und `currentLoaded.macro()` teilt sie — ein Speichern über
+  `saveCurrent` hätte ungespeicherte Schritt-Änderungen still mitgeschrieben.
+
+**UI (`MainFrame`, manuell abzunehmen):**
+- Dialog mit „Name" und „Beschreibung", vorbelegt mit den aktuellen Werten. Reihenfolge beim
+  Bestätigen: erst umbenennen (falls geändert, inkl. `retargetSchedules`), dann Beschreibung
+  (falls geändert). Schlägt das Umbenennen fehl, wird die Beschreibung nicht angefasst.
+- **Ist das Makro gerade im Editor offen**, wird die Beschreibung über
+  `Store.updateDescription(LoadedMacro, …)` auf den *gespeicherten* Stand geschrieben — ungespeicherte Schritt-Änderungen bleiben ungespeichert und
+  das `*` im Titel bleibt stehen. `currentLoaded` bekommt dadurch den neuen Zeitstempel, ein
+  späteres „Speichern" der Schritte meldet also keinen falschen externen Konflikt. Editor-Kopf
+  wird sofort aktualisiert.
+- Nebenbei behoben: `headerText` setzt die Beschreibung ungeschützt in HTML ein — ein `<` oder `&`
+  in der Beschreibung würde die Anzeige zerschießen. Wird HTML-escaped.
+
+### Bewusst nicht enthalten
+
+| Weggelassen | Grund |
+|---|---|
+| Direktes Bearbeiten per Klick auf den Editor-Kopf | Zweiter Bedienweg für dasselbe; Kontextmenü reicht vorerst. |
+| Beschreibung im Baum anzeigen (Tooltip o. Ä.) | Nicht gewünscht; später leicht ergänzbar. |
+
+### Offener Fund: Umbenennen eines offenen, geänderten Makros (2026-10-26, noch nicht behoben)
+
+Beim Refactoring von S17 aufgefallen, besteht schon seit S4: Nach `store.rename` wählt
+`showRelocated` den neuen Pfad im Baum aus. Das löst den normalen Auswahl-Listener aus — ist
+genau dieses Makro offen und hat ungespeicherte Schritt-Änderungen, fragt er „Ungespeicherte
+Änderungen verwerfen?". Lehnt der Nutzer ab, bleibt `currentLoaded` auf dem **alten, nicht mehr
+existierenden** Pfad: „Speichern" läuft dann in eine `ExternalChangeException` (Datei fehlt), und
+der anschließende Überschreiben-Versuch scheitert mit `NoSuchFileException`. Gleiches gilt für
+„Verschieben".
+
+Lösungsvorschlag: Ist das umbenannte/verschobene Makro im Editor offen, `currentLoaded` direkt
+auf den neuen Pfad umhängen (Zeitstempel bleibt — `Files.move` erhält ihn), Thumbnail-Ordner
+im `ActionTableModel` nachziehen und den neuen Pfad **ohne** Auswahl-Listener markieren
+(`selectMacroSilently`). Ungespeicherte Änderungen bleiben dann einfach erhalten, die Rückfrage
+entfällt. Vor Umsetzung mit dem Nutzer abstimmen.

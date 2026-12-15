@@ -15,9 +15,9 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 
 | | |
 |---|---|
-| **Aktiver Slice** | S14 · Makros und Kategorien löschen — wartet auf manuelle Abnahme (Punkte 73–79); S15 · Hilfe-Tooltips abgenommen (2026-12-15) |
-| **Zuletzt abgeschlossen** | S12 + S13 (vom Nutzer manuell abgenommen, 2026-12-15); davor S-UI1–S-UI8 (2026-09-17) |
-| **Nächster Schritt** | manuelle Abnahme S14 durch den Nutzer |
+| **Aktiver Slice** | Zusammenführung mit dem GitHub-Stand (2026-12-15) — wartet auf manuelle Abnahme (Punkte 90–91); S14 · Makros und Kategorien löschen wartet weiterhin auf Abnahme (Punkte 73–79) |
+| **Zuletzt abgeschlossen** | S15 · Hilfe-Tooltips (2026-12-15); davor S12 + S13 (2026-12-15) sowie auf dem GitHub-Stand App-Logo, S16, S17 (2026-10-26) |
+| **Nächster Schritt** | manuelle Abnahme S14 und Zusammenführung; weiterhin offen: Mehrmonitor-Fix manuell auf Windows nachtesten (Abnahmeliste Punkt 24) |
 | **Blockiert durch** | nichts |
 | **CI** | `.github/workflows/test.yml` führt seit 2026-09-13 `mvn test` bei jedem Push/PR aus (`docs/plan.md` §25) — deckt nur die automatisiert testbare Kern-Logik ab, ersetzt nicht die manuelle Abnahme unten |
 
@@ -62,6 +62,10 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 | S13 | Stopp-Klick aus der Aufnahme verwerfen (`docs/plan.md` §28) | ✅ | Bugfix aus der S12-Abnahme: per Klick gestoppte Aufnahmen endeten mit hängendem `MOUSE_DOWN`; abgebrochenes Verwerfen hinterließ Klicks mitten im Makro — vom Nutzer manuell abgenommen (2026-12-15) |
 | S14 | Makros und Kategorien löschen (`docs/plan.md` §29) | 🟡 | Rechtsklick → „Löschen…“ an Makro und Kategorie, in den Papierkorb, Zeitpläne werden mitgelöscht, Aufrufer gewarnt — implementiert, `mvn test` grün (370 Tests), manuelle Abnahme offen |
 | S15 | Hilfe-Tooltips (`docs/plan.md` §30) | ✅ | Erklärende Tooltips an Schaltflächen, Menüs und Einstellungen; Aufnahme/Wiedergabe/Stopp nennen ihr Tastenkürzel — `mvn test` grün (378 Tests), vom Nutzer manuell abgenommen (2026-12-15) |
+| — | App-Logo (`docs/plan.md` §31) | ✅ | Eigenes Icon für Fenster, Tray und Installer (GitHub-Stand, 2026-10-26) |
+| S16 | Makro löschen, erste Fassung (`docs/plan.md` §32) | ✅ | Auf GitHub als „S12“ — durch S14 ersetzt; übrig bleiben Entf-Taste und das Nachziehen der Zeitpläne beim Umbenennen/Verschieben |
+| S17 | Makro-Beschreibung bearbeiten (`docs/plan.md` §33) | ✅ | Auf GitHub als „S13“ — „Name und Beschreibung…“ im Kontextmenü, Beschreibungsfeld beim Speichern einer Aufnahme |
+| — | Zusammenführung mit dem GitHub-Stand | 🟡 | `lokal-dez` + `origin/master` zusammengeführt, `mvn test` grün (391 Tests) — manuelle Abnahme offen (Punkte 90–91) |
 
 Plan-Details: `~/.claude/plans/cryptic-juggling-lampson.md` sowie `docs/plan.md` §26.
 
@@ -855,6 +859,134 @@ erneute Bildschirmprüfung nötig; `mvn test` bleibt grün.
 
 ---
 
+## App-Logo ✅
+
+`docs/plan.md` §31. Eigenes Logo statt Java-/`jpackage`-Standardicon und Tray-Punkt.
+
+- [x] `ui.theme.RepeatoLogo` (Java2D, Klein-Zuschnitt unter 32 px)
+- [x] Fenster-/Taskleisten-Icon über `MainFrame#setIconImages`, Dialoge erben es
+- [x] Tray zeigt das Logo in Zustandsfarbe (Ruhe blau, Aufnahme rot, Wiedergabe grün)
+- [x] `docs/brand/repeato-logo.svg` + PNG, README-Kopf; `packaging/repeato.ico` +
+  `--icon` im Installer-Befehl
+- [x] Gerenderte Größen 16–256 px und SVG-Deckungsgleichheit per Bildvergleich geprüft
+- [ ] Manuelle Abnahme: Taskleiste, Alt-Tab, Tray (alle drei Zustände), Installer-Icon
+
+---
+
+## S16 · Makro löschen, erste Fassung ✅ (ersetzt durch S14)
+
+*Auf dem GitHub-Stand als „S12“ committet; beim Zusammenführen am 2026-12-15 umbenannt. Die
+Löschfunktion selbst wurde durch S14 ersetzt (`docs/plan.md` §32) — `Store.delete`, `AwtTrash`,
+`DeleteMacroText`, `ScheduleStore.entriesForMacro`/`removeForMacro` samt Tests sind entfernt.
+Erhalten sind die Entf-Taste (jetzt auf dem S14-Weg) und `ScheduleStore.retarget`.*
+
+`docs/plan.md` §32. Rechtsklick auf ein Makro → „Löschen…" (rot, unter Trennlinie), alternativ
+Entf im Baum. Papierkorb mit Fallback auf endgültiges Löschen; Zeitplan-Einträge des Makros
+werden mit entfernt.
+
+**Automatisiert getestet (TDD)**
+- [x] `Store.delete`: Makro + `.thumbs` in den Papierkorb, ohne `.thumbs` nur die Datei, ohne
+  Papierkorb endgültig (Ordner rekursiv), fehlende Datei → `NoSuchFileException`, abgelehnter
+  Papierkorb → `IOException` und Datei bleibt (5 Tests)
+- [x] `ScheduleStore.entriesForMacro`/`removeForMacro`: unabhängig vom Pfadtrenner, entfernt nur
+  die betroffenen Einträge, schreibt nichts, wenn keiner betroffen ist (3 Tests)
+- [x] `mvn test` grün (288 Tests)
+
+**Nur manuell abnehmbar**
+- [x] `backend.AwtTrash` (reicht an `Desktop.moveToTrash` durch)
+- [x] `MainFrame`: Kontextmenüpunkt + Entf-Taste, Rückfrage (Papierkorb/endgültig,
+  Zeitplan-Anzahl, ungespeicherte Änderungen), Editor leeren, `scheduler.reload()`, gesperrt
+  während Aufnahme/Wiedergabe
+- [x] Manuelle Abnahme durch den Nutzer (damalige Punkte 62–63, jetzt 85–86, 2026-10-26)
+
+**Refactoring-Durchgang (2026-10-26, `/coderefactor`)**, Verhalten unverändert bis auf den
+Grammatikfix: Rückfrage- und Statustext als `ui.DeleteMacroText` herausgezogen (8 Tests) — dabei
+„1 Zeitplan-Einträge entfernt" in der Statuszeile behoben; `MainFrame#deleteMacro` verschlankt
+(`showStateAfterDelete`); `ScheduleStore` mit gemeinsamer `pointsTo`-Bedingung; `RepeatoLogo`
+mit benannten Geometrie-Konstanten (Ausgabe in allen Größen bytegleich geprüft).
+
+**Bugfix im Zuge des Refactorings:** Umbenennen/Verschieben eines Makros ließ dessen
+Zeitplan-Einträge ins Leere zeigen (Scheduler übersprang sie nur mit Log-Warnung). Neu
+`ScheduleStore.retarget(alt, neu)` (3 Tests), aufgerufen aus `renameMacro`/`moveMacro`, danach
+`scheduler.reload()`. `mvn test` grün (299 Tests).
+
+---
+
+## S17 · Makro-Beschreibung bearbeiten ✅
+
+*Auf dem GitHub-Stand als „S13“ committet; beim Zusammenführen am 2026-12-15 umbenannt.*
+
+`docs/plan.md` §33. Kontextmenü „Umbenennen…" → „Name und Beschreibung…" (ein Dialog für beides);
+der Dialog „Aufnahme speichern" bekommt ein optionales Beschreibungsfeld.
+
+**Automatisiert getestet (TDD)**
+- [x] `MacroDescription.normalize`: trimmt, leer/`null` → `null` (3 Tests)
+- [x] `Store.updateDescription(Path, …)`: setzt Beschreibung, leer entfernt das Feld aus dem JSON,
+  fehlende Datei → `NoSuchFileException` (3 Tests)
+- [x] `Store.updateDescription(LoadedMacro, …)` für das offene Makro: schreibt den Stand von der
+  Platte statt der im Editor ungespeichert geänderten Aktionen; externe Änderung →
+  `ExternalChangeException` (2 Tests)
+- [x] `ui.HtmlText.escape` für den Editor-Kopf (2 Tests)
+- [x] `mvn test` grün (309 Tests)
+
+**Nur manuell abnehmbar**
+- [x] `MainFrame`: Dialog Name + Beschreibung, erst Umbenennen dann Beschreibung; offenes Makro:
+  Kopf sofort aktualisiert, `*` bleibt bei ungespeicherten Schritten; Beschreibungsfeld beim
+  Speichern einer Aufnahme
+- [x] Manuelle Abnahme durch den Nutzer (damalige Punkte 64–66, jetzt 87–89, 2026-10-26)
+
+**Refactoring-Durchgang (2026-10-26, `/coderefactor`)**, Verhalten unverändert bis auf das
+Escaping: gemeinsamer Abschluss von Umbenennen/Verschieben als `MainFrame#showRelocated`;
+`editNameAndDescription` aufgeteilt (`currentDescription`, `renameIfChanged`); `deleteMacro`
+nutzt `isOpenInEditor`; Makroname im Baum-Renderer jetzt über `HtmlText.escape` (Namen mit `&`
+wurden ggf. als HTML-Entität gedeutet). `mvn test` grün (309 Tests).
+
+---
+
+## Responsive Hauptfenster 🔄
+
+Bei verkleinertem Fenster wurden die rechten Elemente der Werkzeugleiste abgeschnitten.
+Neu: `ui.widgets.WrapLayout` (FlowLayout, dessen Höhe sich nach der verfügbaren Breite richtet)
+für die Haupt- und die Schritt-Werkzeugleiste. Die Steuerelemente sitzen jetzt direkt in der
+Leiste (kein Unterpanel mehr), Beschriftung + Feld bleiben als Gruppe zusammen.
+Mindestgröße des Fensters 480×360.
+
+Nachtrag (2026-10-27): auch die in der Größe veränderbaren Dialoge nutzen `WrapLayout` —
+Zeitplan-Übersicht (Leiste „Neuer Zeitplan", Stunde : Minute als Gruppe; Mindestgröße
+480×360) und Zeitplan pro Makro (Fußzeile; Mindestgröße 360×260). Die übrigen Dialoge
+(Schritt-Editor, Zeitplan-Eintrag, Einstellungen) sind per `pack()` fest und nicht
+vergrößerbar, brauchen also keinen Umbruch.
+
+**Nur manuell abnehmbar**
+- [x] Headless-Layoutprüfung (jshell): Leiste bricht bei 700/350 px um, kein Element ragt über
+  den Rand, beim Vergrößern wieder einzeilig; Layout übersteht `updateComponentTreeUI`
+- [ ] Manuelle Abnahme: Fenster schmal ziehen → Knöpfe brechen um und bleiben sichtbar; Theme
+  hell/dunkel wechseln; Kompakt-Modus an/aus (Aufnahme/Play/Stopp wieder vorne in der Leiste)
+- [x] Headless-Layoutprüfung Zeitplan-Übersicht: Leiste „Neuer Zeitplan" bricht bei 480 px
+  um, kein Element ragt über den Rand, bei 780 px wieder einzeilig
+- [ ] Manuelle Abnahme: Zeitplan-Übersicht und Zeitplan-Dialog schmal ziehen → alles bleibt
+  sichtbar und bedienbar
+
+---
+
+## Zusammenführung mit dem GitHub-Stand 🟡
+
+Am 2026-12-15 war `origin/master` seit dem 2026-09-18 eigenständig weiterentwickelt worden
+(App-Logo, Makro löschen, Makro-Beschreibung, umbrechende Werkzeugleisten, Releases v0.2.0 und
+v0.3.0). Der lokale Stand (S12–S15) wurde vorher als Branch `lokal-dez` gesichert und dann
+zusammengeführt:
+
+- Abschnittsnummern: lokale §27–§30 bleiben, die GitHub-Abschnitte sind jetzt §31 (App-Logo),
+  §32 (Makro löschen, erste Fassung) und §33 (Makro-Beschreibung); Slices S12/S13 des GitHub-Stands
+  heißen jetzt S16/S17, ihre Abnahmepunkte 62–66 jetzt 85–89.
+- Löschen: die S14-Fassung bleibt, die erste Fassung ist entfernt (siehe S16); Entf-Taste
+  übernommen.
+- Werkzeugleiste: `WrapLayout` und Gruppen aus dem GitHub-Stand, Tooltips aus S15 daran angebracht.
+- `mvn test` grün (391 Tests).
+- [ ] Manuelle Abnahme durch den Nutzer (Punkte 90–91)
+
+---
+
 ## Manuelle Abnahme
 
 Vom **Nutzer** auf Windows oder in einer Linux-Xorg-Sitzung durchzuführen.
@@ -946,6 +1078,13 @@ Auf der Entwicklungsmaschine (Wayland) nicht prüfbar. Quelle: `docs/plan.md` §
 | 82 | Einstellungsdialog: jede Einstellung zeigt ihre Erklärung, sowohl über der Beschriftung als auch über dem Feld/Schalter; die beiden Koordinatenmodus-Karten haben je eine eigene | S15 | ✅ |
 | 83 | Menüpunkte (Ansicht, Einstellungen, Zeitplan, Rechtsklick im Makrobaum), Schritt-Bearbeiten-Dialog, Zeitplan-Übersicht (inkl. Aktiv-Schalter in der Tabelle), Zeitplan-Eintrag und „Einfügen“ im Makro-Aufruf-Dialog zeigen ihre Erklärungen | S15 | ✅ |
 | 84 | Kompaktleiste: „⤢“ und die drei Knöpfe zeigen ihre Tooltips, obwohl die Leiste keinen Fokus hat; nach Hell/Dunkel-Wechsel passen die Tooltip-Farben zum Thema | S15 | ✅ |
+| 85 | Makro löschen per Kontextmenü und Entf: Rückfrage nennt Papierkorb und ggf. Zeitplan-Anzahl; danach liegen Makro und `.thumbs` im Windows-Papierkorb, die Zeitplan-Einträge sind aus der Übersicht verschwunden, ein offener Editor ist leer; während Wiedergabe ist „Löschen…" ausgegraut — *erste Fassung, ersetzt durch S14 (Punkte 73–79, 90)* | S16 | ✅ |
+| 86 | Makro mit Zeitplan umbenennen und verschieben: Zeitplan-Übersicht zeigt danach den neuen Namen/Pfad, der Eintrag löst weiterhin aus | S16 | ✅ |
+| 87 | Rechtsklick → „Name und Beschreibung…“: Beschreibung nachtragen erscheint sofort im Editor-Kopf und steht in der JSON-Datei; leeren entfernt sie wieder („(ohne Beschreibung)“); Name und Beschreibung gleichzeitig ändern klappt | S17 | ✅ |
+| 88 | Offenes Makro mit ungespeicherten Schritt-Änderungen: Beschreibung ändern → `*` bleibt, Datei enthält die alten Schritte; danach „Speichern“ ohne Konflikt-Rückfrage | S17 | ✅ |
+| 89 | Neue Aufnahme speichern mit Beschreibung → erscheint im Editor-Kopf; Beschreibung mit `<b>` wird wörtlich angezeigt, nicht fett | S17 | ✅ |
+| 90 | Makro bzw. Kategorie im Baum markieren, **Entf** drücken → dieselbe Rückfrage wie über „Löschen…“ im Kontextmenü; während Aufnahme oder Wiedergabe passiert nichts | Merge | ⬜ |
+| 91 | Nach der Zusammenführung: Hauptfenster schmal ziehen → Werkzeugleiste bricht um, Tooltips an Geschwindigkeit/Wiederholungen/endlos/Dry-Run/Screenshots bleiben; Aufnahme speichern fragt weiterhin Name, Kategorie und Beschreibung ab, und der Stopp-Klick landet nicht in der Aufnahme | Merge | ⬜ |
 
 Hinweis zu #9/#10: Die dortige Abnahme fand vermutlich bei 100 % Skalierung statt — der
 DPI-Bug (#23) trat erst bei 150 % zutage. Kein Widerspruch, aber #23/#24 sind die genauere

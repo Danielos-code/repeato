@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/brand/repeato-logo.svg" width="96" alt="Repeato logo"></p>
+
 # Repeato
 
 A desktop macro recorder and player for Windows (and Linux/X11) — record mouse and keyboard
@@ -7,6 +9,8 @@ input once, replay it as many times as you like.
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 ![Java](https://img.shields.io/badge/java-21-orange.svg)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20(X11)-lightgrey.svg)
+
+<p align="center"><img src="docs/screenshots/demo.gif" alt="Recording and replaying a macro with Repeato"></p>
 
 ## Features
 
@@ -29,6 +33,19 @@ input once, replay it as many times as you like.
 - **Human-editable storage** — every macro is a plain JSON file under `~/.repeato/macros/`,
   organized into folders as categories. No database, no index file — the filesystem is the
   single source of truth, and files can be hand-edited.
+
+## Screenshots
+
+The user interface is in German.
+
+![Main window: macro tree by category, recorded steps, and playback controls](docs/screenshots/main-window.png)
+*Main window — macros grouped by category on the left, the recorded steps of the selected
+macro on the right, playback controls (speed, repeats, dry-run, screenshots) on top.*
+
+| Step editor | Scheduling | Settings (dark theme) |
+|---|---|---|
+| [![Editing a single recorded step](docs/screenshots/step-editor.png)](docs/screenshots/step-editor.png) | [![Schedule overview with planned macros](docs/screenshots/schedule.png)](docs/screenshots/schedule.png) | [![Settings dialog with hotkeys in the dark theme](docs/screenshots/settings-dark.png)](docs/screenshots/settings-dark.png) |
+| Edit, duplicate, reorder, or delete individual steps. | Run macros once, daily, or weekly; optionally start with Windows. | Configurable global hotkeys for record, play, and stop. |
 
 ## Installation
 
@@ -55,11 +72,15 @@ To build a Windows installer yourself (on Windows, with the
 
 ```powershell
 mvn -DskipTests package
-jpackage --type exe --input target --main-jar repeato-0.1.0-SNAPSHOT.jar `
-  --main-class org.repeato.Main --name Repeato --app-version 0.1.0 `
+# only the fat JAR goes into the package, not the rest of target/
+New-Item -ItemType Directory -Force target\jpackage-input | Out-Null
+Copy-Item target\repeato-0.3.0.jar target\jpackage-input\
+jpackage --type exe --input target\jpackage-input --main-jar repeato-0.3.0.jar `
+  --main-class org.repeato.Main --name Repeato --app-version 0.3.0 `
   --vendor "Repeato" --description "Macro recorder and player" `
   --dest target\installer --win-shortcut --win-menu --win-menu-group "Repeato" `
-  --win-dir-chooser --win-per-user-install --license-file LICENSE
+  --win-dir-chooser --win-per-user-install --license-file LICENSE `
+  --icon packaging\repeato.ico
 ```
 
 `jpackage` always builds for the OS it runs on, so the Windows installer must be built on

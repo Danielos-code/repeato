@@ -1,19 +1,17 @@
 package org.repeato.ui;
 
+import org.repeato.ui.theme.RepeatoLogo;
 import org.repeato.ui.theme.RepeatoTheme;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.awt.AWTException;
 import java.awt.Color;
-import java.awt.Graphics2D;
 import java.awt.Image;
 import java.awt.MenuItem;
 import java.awt.PopupMenu;
-import java.awt.RenderingHints;
 import java.awt.SystemTray;
 import java.awt.TrayIcon;
-import java.awt.image.BufferedImage;
 import java.util.Optional;
 
 /**
@@ -25,8 +23,8 @@ public final class TrayIconController {
     private static final Logger log = LoggerFactory.getLogger(TrayIconController.class);
 
     public enum State {
-        /** Kein Äquivalent anderswo in der App — bewusst ein eigenes neutrales Grau. */
-        IDLE(new Color(120, 120, 120)),
+        /** Ruhezustand zeigt das App-Logo in Markenfarbe. */
+        IDLE(RepeatoTheme.ACCENT),
         RECORDING(RepeatoTheme.RECORD_DOT),
         PLAYING(RepeatoTheme.PLAYING);
 
@@ -88,13 +86,13 @@ public final class TrayIconController {
         trayIcon.setImage(iconImage(state));
     }
 
+    /**
+     * Das App-Logo, eingefärbt nach Zustand — direkt in der vom Tray gemeldeten Größe gezeichnet,
+     * damit {@code setImageAutoSize} nichts nachskalieren muss (und {@link RepeatoLogo} bei
+     * kleinen Trays den kräftigeren Kleinzuschnitt wählt).
+     */
     private static Image iconImage(State state) {
-        BufferedImage image = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = image.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setColor(state.color);
-        g.fillOval(1, 1, 14, 14);
-        g.dispose();
-        return image;
+        int size = SystemTray.getSystemTray().getTrayIconSize().width;
+        return RepeatoLogo.image(Math.max(size, 16), state.color);
     }
 }
