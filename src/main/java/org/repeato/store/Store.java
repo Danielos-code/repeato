@@ -8,8 +8,12 @@ import org.repeato.model.action.Action;
 import javax.imageio.ImageIO;
 import java.io.IOException;
 import java.nio.file.DirectoryStream;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -241,5 +245,99 @@ public class Store {
         Path newThumbsDir = thumbsDir(newRelativePath);
         Files.createDirectories(newThumbsDir.getParent());
         Files.move(oldThumbsDir, newThumbsDir);
+    }
+
+    // --- Löschen (S14, `docs/plan.md` §29) ------------------------------------------------
+
+    /**
+     * Das Makro ist schon im Papierkorb, nur sein {@code .thumbs}-Nebenordner nicht — kein
+     * Grund, das Löschen als gescheitert zu melden, aber die UI soll den Ordner nennen.
+     */
+    public static final class ThumbsLeftBehindException extends IOException {
+        private final Path thumbsDir;
+
+        ThumbsLeftBehindException(Path thumbsDir, IOException cause) {
+            super("Screenshot-Ordner blieb liegen: " + thumbsDir, cause);
+            this.thumbsDir = thumbsDir;
+        }
+
+        public Path thumbsDir() {
+            return thumbsDir;
+        }
+    }
+
+    /**
+     * Verschiebt ein Makro (Datei, danach ggf. {@code .thumbs}-Ordner) oder eine Kategorie
+     * (als ganzer Ordner, ein einziger Papierkorb-Eintrag) in den Papierkorb. Scheitert die
+     * Makrodatei, bleibt alles unverändert; scheitert nur der Thumbs-Ordner, ist das Makro
+     * trotzdem weg und es kommt {@link ThumbsLeftBehindException}.
+     */
+    public void moveToTrash(Path relativePath, Trash trash) throws IOException {
+        Path absolute = existingDeletionTarget(relativePath);
+        boolean isCategory = Files.isDirectory(absolute);
+        trash.moveToTrash(absolute);
+        if (isCategory) {
+            return;
+        }
+        Path thumbsDir = thumbsDir(relativePath);
+        if (Files.isDirectory(thumbsDir)) {
+            try {
+                trash.moveToTrash(thumbsDir);
+            } catch (IOException e) {
+                throw new ThumbsLeftBehindException(thumbsDir, e);
+            }
+        }
+    }
+
+    /** Wie {@link #moveToTrash}, aber endgültig — für Plattformen ohne Papierkorb, nach ausdrücklicher Rückfrage. */
+    public void deletePermanently(Path relativePath) throws IOException {
+        Path absolute = existingDeletionTarget(relativePath);
+        boolean isCategory = Files.isDirectory(absolute);
+        deleteRecursively(absolute);
+        if (isCategory) {
+            return;
+        }
+        Path thumbsDir = thumbsDir(relativePath);
+        if (Files.isDirectory(thumbsDir)) {
+            deleteRecursively(thumbsDir);
+        }
+    }
+
+    /**
+     * Weist alles ab, was nicht echt unterhalb des Makroverzeichnisses liegt — auch das
+     * Verzeichnis selbst. Ein Löschfehler hier wäre nicht mehr rückgängig zu machen.
+     */
+    private Path existingDeletionTarget(Path relativePath) throws IOException {
+        if (relativePath.isAbsolute()) {
+            throw new IllegalArgumentException("Löschziel muss relativ sein: " + relativePath);
+        }
+        Path normalized = relativePath.normalize();
+        if (normalized.toString().isEmpty() || normalized.startsWith("..")) {
+            throw new IllegalArgumentException("Löschziel liegt nicht im Makroverzeichnis: " + relativePath);
+        }
+        Path absolute = macrosRoot.resolve(normalized);
+        if (!Files.exists(absolute)) {
+            throw new NoSuchFileException(absolute.toString());
+        }
+        return absolute;
+    }
+
+    private static void deleteRecursively(Path absolute) throws IOException {
+        Files.walkFileTree(absolute, new SimpleFileVisitor<>() {
+            @Override
+            public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
+                Files.delete(file);
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult postVisitDirectory(Path dir, IOException exc) throws IOException {
+                if (exc != null) {
+                    throw exc;
+                }
+                Files.delete(dir);
+                return FileVisitResult.CONTINUE;
+            }
+        });
     }
 }

@@ -15,9 +15,9 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 
 | | |
 |---|---|
-| **Aktiver Slice** | keiner — S12 · `RUN_MACRO` und S13 · Stopp-Klick verwerfen sind abgeschlossen |
+| **Aktiver Slice** | S14 · Makros und Kategorien löschen (`docs/plan.md` §29) — implementiert, wartet auf manuelle Abnahme (Punkte 73–79) |
 | **Zuletzt abgeschlossen** | S12 + S13 (vom Nutzer manuell abgenommen, 2026-12-15); davor S-UI1–S-UI8 (2026-09-17) |
-| **Nächster Schritt** | nächstes Feature/Slice planen (§21/§22) |
+| **Nächster Schritt** | manuelle Abnahme S14 durch den Nutzer |
 | **Blockiert durch** | nichts |
 | **CI** | `.github/workflows/test.yml` führt seit 2026-09-13 `mvn test` bei jedem Push/PR aus (`docs/plan.md` §25) — deckt nur die automatisiert testbare Kern-Logik ab, ersetzt nicht die manuelle Abnahme unten |
 
@@ -60,6 +60,7 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 | S-UI8 | Feinschliff UI-Redesign | ✅ | Gemeinsames Abstands-/Typografie-Raster, zwei Dunkel-Theme-Bugfixes, Radius-Korrektur, Zustandsfarben-Konsolidierung, `ScheduleDialog`/`ScheduleEntryEditDialog` neu gebaut — implementiert, `mvn test` grün (280 Tests), vom Nutzer manuell abgenommen (2026-09-17) |
 | S12 | Makro-Aufruf `RUN_MACRO` (`docs/plan.md` §27) | ✅ | Ein Makro ruft ein anderes als Baustein auf; kaputte Verweise und Zyklen verhindern den Start — Play spielt den Bearbeitungsstand; vom Nutzer manuell abgenommen (2026-12-15) |
 | S13 | Stopp-Klick aus der Aufnahme verwerfen (`docs/plan.md` §28) | ✅ | Bugfix aus der S12-Abnahme: per Klick gestoppte Aufnahmen endeten mit hängendem `MOUSE_DOWN`; abgebrochenes Verwerfen hinterließ Klicks mitten im Makro — vom Nutzer manuell abgenommen (2026-12-15) |
+| S14 | Makros und Kategorien löschen (`docs/plan.md` §29) | 🟡 | Rechtsklick → „Löschen…“ an Makro und Kategorie, in den Papierkorb, Zeitpläne werden mitgelöscht, Aufrufer gewarnt — implementiert, `mvn test` grün (370 Tests), manuelle Abnahme offen |
 
 Plan-Details: `~/.claude/plans/cryptic-juggling-lampson.md` sowie `docs/plan.md` §26.
 
@@ -686,6 +687,30 @@ der Leiste anzulegen (kein Platz für eine Wochentage-Auswahl dort).
 
 ---
 
+## S14 · Makros und Kategorien löschen 🟡
+
+`docs/plan.md` §29. Nutzerwunsch vom 2026-12-15: Löschen per Rechtsklick im Makrobaum.
+Implementiert, `mvn test` grün (370 Tests, vorher 335).
+
+**Automatisiert getestet (TDD)**
+- [x] `StoreTest`: Papierkorb für Makro mit und ohne `.thumbs`-Ordner (Reihenfolge Datei →
+  Ordner), Kategorie als ein Eintrag, gescheiterte Datei lässt alles unberührt, gescheiterter
+  Thumbs-Ordner meldet `ThumbsLeftBehindException`; endgültiges Löschen von Makro und Kategorie
+  samt Fremddateien; Wurzel, `..` und absolute Pfade abgewiesen; fehlendes Ziel
+- [x] `DeletionImpactTest`: betroffene Makros, Zeitpläne (auch `\`, verwaiste unter der
+  Kategorie, unbrauchbare Pfade), Aufrufer von außen/innen, Selbstaufruf, Umweg über `..`,
+  unlesbare/fehlende Makros
+- [x] `DeletionPromptTextTest`: Rückfragetext in allen Varianten
+- [x] Branch-Coverage: `DeletionImpact` und `DeletionPromptText` vollständig; in den neuen
+  `Store`-Methoden offen nur der E/A-Fehler mitten im rekursiven Löschen (plattformnah)
+
+**Nur manuell abnehmbar**
+- [ ] `backend.DesktopTrash` (Papierkorb über `java.awt.Desktop`), unter Linux/GNOME **und** Windows
+- [ ] `MainFrame`: Kontextmenü, Rückfrage, Editor/Baum/Zeitpläne danach
+- [ ] Manuelle Abnahme durch den Nutzer (Punkte 73–79)
+
+---
+
 ## S13 · Stopp-Klick aus der Aufnahme verwerfen ✅
 
 `docs/plan.md` §28. Bugfix, gefunden bei der Abnahme von S12 (2026-12-15): Alle per Klick
@@ -888,6 +913,13 @@ Auf der Entwicklungsmaschine (Wayland) nicht prüfbar. Quelle: `docs/plan.md` §
 | 70 | Dasselbe mit „■ Stopp Aufnahme“ in der Werkzeugleiste und in der Kompakt-Karte | S13 | ✅ |
 | 71 | Aufnahme per Stopp-Hotkey beenden, nachdem zuletzt geklickt wurde → dieser letzte Klick bleibt erhalten | S13 | ✅ |
 | 72 | „Verwerfen“ → „Weiter aufnehmen“ → weiter aufnehmen und stoppen: weder der Verwerfen-Klick noch der Klick in der Rückfrage stehen im Makro; „Verwerfen“ bestätigt verwirft wie bisher | S13 | ✅ |
+| 73 | Rechtsklick auf ein Makro → „Löschen…“ (rot) → „In den Papierkorb“: Makro verschwindet aus dem Baum, liegt samt `.thumbs`-Ordner im Papierkorb und lässt sich von dort zurückholen | S14 | ⬜ |
+| 74 | Rechtsklick auf eine Kategorie mit Unterkategorie → Rückfrage nennt die Makro-Anzahl; der ganze Ordner landet als ein Eintrag im Papierkorb | S14 | ⬜ |
+| 75 | Makro mit Zeitplan löschen → Rückfrage nennt „1 Zeitplan wird ebenfalls entfernt.“; danach fehlt er in der Zeitplan-Übersicht | S14 | ⬜ |
+| 76 | Makro löschen, das von einem anderen per `RUN_MACRO` aufgerufen wird → Rückfrage listet den Aufrufer; nach dem Löschen meldet dessen Wiedergabe den kaputten Verweis | S14 | ⬜ |
+| 77 | Geöffnetes Makro mit ungespeicherter Änderung löschen → Rückfrage warnt; danach ist der Editor leer, kein Sternchen im Titel. Ein **anderes** Makro löschen → das geöffnete bleibt geöffnet und ausgewählt | S14 | ⬜ |
+| 78 | Während Aufnahme oder Wiedergabe ist „Löschen…“ ausgegraut; „Abbrechen“ und `Esc` in der Rückfrage löschen nichts | S14 | ⬜ |
+| 79 | Gibt es keinen Papierkorb (vermutlich je nach Linux-Desktop), kommt die zweite Rückfrage „Endgültig löschen“; nur nach Bestätigung ist das Makro weg | S14 | ⬜ |
 
 Hinweis zu #9/#10: Die dortige Abnahme fand vermutlich bei 100 % Skalierung statt — der
 DPI-Bug (#23) trat erst bei 150 % zutage. Kein Widerspruch, aber #23/#24 sind die genauere

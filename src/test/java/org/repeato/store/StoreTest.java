@@ -14,10 +14,12 @@ import org.repeato.model.action.WaitAction;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import javax.imageio.ImageIO;
 
@@ -349,5 +351,180 @@ class StoreTest {
         store.createNew(Path.of("Büro", "Login.macro.json"), macro("Login"));
 
         assertEquals("Login", store.loadReference("Büro/Login.macro.json").description);
+    }
+
+    // --- Löschen (S14, `docs/plan.md` §29) ------------------------------------------------
+
+    /** Protokolliert, was in den Papierkorb soll, und verschiebt es in einen Nachbarordner. */
+    private static final class RecordingTrash implements Trash {
+        final List<Path> trashed = new ArrayList<>();
+        final Path bin;
+        Path failOn;
+
+        RecordingTrash(Path bin) {
+            this.bin = bin;
+        }
+
+        @Override
+        public boolean isAvailable() {
+            return true;
+        }
+
+        @Override
+        public void moveToTrash(Path absolute) throws IOException {
+            if (absolute.equals(failOn)) {
+                throw new IOException("Papierkorb verweigert: " + absolute);
+            }
+            trashed.add(absolute);
+            Files.createDirectories(bin);
+            Files.move(absolute, bin.resolve(trashed.size() + "-" + absolute.getFileName()));
+        }
+    }
+
+    @Test
+    void makroOhneThumbsOrdnerWandertAlsEinEintragInDenPapierkorb(@TempDir Path tmp) throws IOException {
+        Store store = new Store(tmp.resolve(".repeato"));
+        store.ensureInitialized();
+        Path relativePath = Path.of("Büro", "Login.macro.json");
+        store.createNew(relativePath, macro("Login"));
+        RecordingTrash trash = new RecordingTrash(tmp.resolve("bin"));
+
+        store.moveToTrash(relativePath, trash);
+
+        assertEquals(List.of(store.macrosRoot().resolve(relativePath)), trash.trashed);
+        assertFalse(Files.exists(store.macrosRoot().resolve(relativePath)));
+        assertTrue(Files.isDirectory(store.macrosRoot().resolve("Büro")), "Kategorie bleibt stehen");
+    }
+
+    @Test
+    void makroMitThumbsOrdnerWandertErstAlsDateiDannAlsOrdnerInDenPapierkorb(@TempDir Path tmp) throws IOException {
+        Store store = new Store(tmp.resolve(".repeato"));
+        store.ensureInitialized();
+        Path relativePath = Path.of("Büro", "Login.macro.json");
+        store.createNew(relativePath, macroWithThumbnail("Login"));
+        RecordingTrash trash = new RecordingTrash(tmp.resolve("bin"));
+
+        store.moveToTrash(relativePath, trash);
+
+        assertEquals(List.of(store.macrosRoot().resolve(relativePath), store.thumbsDir(relativePath)), trash.trashed);
+        assertFalse(Files.exists(store.thumbsDir(relativePath)));
+    }
+
+    @Test
+    void scheitertDieMakrodateiBleibtDerThumbsOrdnerUnberuehrt(@TempDir Path tmp) throws IOException {
+        Store store = new Store(tmp.resolve(".repeato"));
+        store.ensureInitialized();
+        Path relativePath = Path.of("Login.macro.json");
+        store.createNew(relativePath, macroWithThumbnail("Login"));
+        RecordingTrash trash = new RecordingTrash(tmp.resolve("bin"));
+        trash.failOn = store.macrosRoot().resolve(relativePath);
+
+        assertThrows(IOException.class, () -> store.moveToTrash(relativePath, trash));
+
+        assertTrue(trash.trashed.isEmpty());
+        assertTrue(Files.exists(store.macrosRoot().resolve(relativePath)));
+        assertTrue(Files.isDirectory(store.thumbsDir(relativePath)));
+    }
+
+    @Test
+    void scheitertNurDerThumbsOrdnerIstDasMakroTrotzdemWegUndDerFehlerNenntDenOrdner(@TempDir Path tmp)
+            throws IOException {
+        Store store = new Store(tmp.resolve(".repeato"));
+        store.ensureInitialized();
+        Path relativePath = Path.of("Login.macro.json");
+        store.createNew(relativePath, macroWithThumbnail("Login"));
+        RecordingTrash trash = new RecordingTrash(tmp.resolve("bin"));
+        trash.failOn = store.thumbsDir(relativePath);
+
+        Store.ThumbsLeftBehindException e = assertThrows(Store.ThumbsLeftBehindException.class,
+                () -> store.moveToTrash(relativePath, trash));
+
+        assertEquals(store.thumbsDir(relativePath), e.thumbsDir());
+        assertFalse(Files.exists(store.macrosRoot().resolve(relativePath)));
+    }
+
+    @Test
+    void kategorieWandertAlsGanzerOrdnerInDenPapierkorb(@TempDir Path tmp) throws IOException {
+        Store store = new Store(tmp.resolve(".repeato"));
+        store.ensureInitialized();
+        store.createNew(Path.of("Büro", "Login.macro.json"), macroWithThumbnail("Login"));
+        store.createNew(Path.of("Büro", "Monatlich", "Abschluss.macro.json"), macro("Abschluss"));
+        RecordingTrash trash = new RecordingTrash(tmp.resolve("bin"));
+
+        store.moveToTrash(Path.of("Büro"), trash);
+
+        assertEquals(List.of(store.macrosRoot().resolve("Büro")), trash.trashed);
+        assertFalse(Files.exists(store.macrosRoot().resolve("Büro")));
+    }
+
+    @Test
+    void loeschtMakroSamtThumbsOrdnerEndgueltig(@TempDir Path tmp) throws IOException {
+        Store store = new Store(tmp.resolve(".repeato"));
+        store.ensureInitialized();
+        Path relativePath = Path.of("Büro", "Login.macro.json");
+        store.createNew(relativePath, macroWithThumbnail("Login"));
+        store.createNew(Path.of("Büro", "Andere.macro.json"), macro("Andere"));
+
+        store.deletePermanently(relativePath);
+
+        assertFalse(Files.exists(store.macrosRoot().resolve(relativePath)));
+        assertFalse(Files.exists(store.thumbsDir(relativePath)));
+        assertTrue(Files.exists(store.macrosRoot().resolve("Büro").resolve("Andere.macro.json")));
+    }
+
+    @Test
+    void loeschtKategorieMitUnterkategorienUndFremddateienEndgueltig(@TempDir Path tmp) throws IOException {
+        Store store = new Store(tmp.resolve(".repeato"));
+        store.ensureInitialized();
+        store.createNew(Path.of("Büro", "Login.macro.json"), macroWithThumbnail("Login"));
+        store.createNew(Path.of("Büro", "Monatlich", "Abschluss.macro.json"), macro("Abschluss"));
+        Files.writeString(store.macrosRoot().resolve("Büro").resolve("notizen.txt"), "von Hand");
+        store.createNew(Path.of("Privat.macro.json"), macro("bleibt"));
+
+        store.deletePermanently(Path.of("Büro"));
+
+        assertFalse(Files.exists(store.macrosRoot().resolve("Büro")));
+        assertTrue(Files.exists(store.macrosRoot().resolve("Privat.macro.json")));
+    }
+
+    @Test
+    void verweigertLoeschenDesMakroverzeichnissesUndAusbrueche(@TempDir Path tmp) throws IOException {
+        Store store = new Store(tmp.resolve(".repeato"));
+        store.ensureInitialized();
+        Files.writeString(tmp.resolve("fremd.macro.json"), "{}");
+        RecordingTrash trash = new RecordingTrash(tmp.resolve("bin"));
+
+        for (Path bad : List.of(Path.of(""), Path.of("."), Path.of("..", "fremd.macro.json"),
+                Path.of("Büro", "..", ".."), tmp.resolve("fremd.macro.json"))) {
+            assertThrows(IllegalArgumentException.class, () -> store.deletePermanently(bad), bad.toString());
+            assertThrows(IllegalArgumentException.class, () -> store.moveToTrash(bad, trash), bad.toString());
+        }
+        assertTrue(Files.exists(tmp.resolve("fremd.macro.json")));
+        assertTrue(Files.isDirectory(store.macrosRoot()));
+        assertTrue(trash.trashed.isEmpty());
+    }
+
+    @Test
+    void loeschenEinesNichtVorhandenenEintragsMeldetFehler(@TempDir Path tmp) throws IOException {
+        Store store = new Store(tmp.resolve(".repeato"));
+        store.ensureInitialized();
+        RecordingTrash trash = new RecordingTrash(tmp.resolve("bin"));
+
+        assertThrows(NoSuchFileException.class,
+                () -> store.moveToTrash(Path.of("weg.macro.json"), trash));
+        assertThrows(NoSuchFileException.class,
+                () -> store.deletePermanently(Path.of("weg.macro.json")));
+    }
+
+    @Test
+    void loeschtMakroOhneThumbsOrdnerEndgueltig(@TempDir Path tmp) throws IOException {
+        Store store = new Store(tmp.resolve(".repeato"));
+        store.ensureInitialized();
+        Path relativePath = Path.of("Login.macro.json");
+        store.createNew(relativePath, macro("Login"));
+
+        store.deletePermanently(relativePath);
+
+        assertFalse(Files.exists(store.macrosRoot().resolve(relativePath)));
     }
 }

@@ -4,6 +4,7 @@ import com.formdev.flatlaf.FlatDarkLaf;
 import com.formdev.flatlaf.FlatLightLaf;
 import org.repeato.model.MacroReference;
 import org.repeato.backend.AwtScreens;
+import org.repeato.backend.DesktopTrash;
 import org.repeato.backend.jnativehook.JNativeHookInputSource;
 import org.repeato.backend.robot.RobotInputSink;
 import org.repeato.backend.robot.RobotScreenCapture;
@@ -12,6 +13,7 @@ import org.repeato.control.ControlCenter;
 import org.repeato.control.EchoSuppressingInputSink;
 import org.repeato.control.EchoSuppressor;
 import org.repeato.control.HotkeyDispatcher;
+import org.repeato.deletion.DeletionImpact;
 import org.repeato.io.MacroCodec;
 import org.repeato.model.Macro;
 import org.repeato.model.ScreenInfo;
@@ -37,6 +39,7 @@ import org.repeato.settings.SettingsStore;
 import org.repeato.store.ExternalChangeException;
 import org.repeato.store.LoadedMacro;
 import org.repeato.store.Store;
+import org.repeato.store.Trash;
 import org.repeato.store.TreeEntry;
 import org.repeato.ui.theme.RepeatoTheme;
 import org.repeato.ui.widgets.SegmentedControl;
@@ -167,6 +170,7 @@ public class MainFrame extends JFrame {
 
     private final ScheduleStore scheduleStore;
     private final Scheduler scheduler;
+    private final Trash trash = new DesktopTrash();
     private final SettingsStore settingsStore;
     private final Optional<AutostartInstaller> autostartInstaller;
     private Settings settings;
@@ -601,11 +605,16 @@ public class MainFrame extends JFrame {
                     return;
                 }
                 TreePath path = tree.getPathForLocation(e.getX(), e.getY());
-                if (path == null || !(path.getLastPathComponent() instanceof TreeEntry.MacroEntry entry)) {
+                if (path == null) {
                     return;
                 }
-                tree.setSelectionPath(path);
-                showMacroContextMenu(entry, e.getX(), e.getY());
+                if (path.getLastPathComponent() instanceof TreeEntry.MacroEntry entry) {
+                    tree.setSelectionPath(path);
+                    showMacroContextMenu(entry, e.getX(), e.getY());
+                } else if (path.getLastPathComponent() instanceof TreeEntry.Category category) {
+                    // Auswahl bewusst nicht umsetzen: eine Kategorie lädt nichts, das geöffnete Makro bleibt
+                    showCategoryContextMenu(category, e.getX(), e.getY());
+                }
             }
         };
     }
@@ -621,7 +630,133 @@ public class MainFrame extends JFrame {
         menu.add(rename);
         menu.add(move);
         menu.add(schedule);
+        menu.addSeparator();
+        menu.add(deleteMenuItem(entry));
         menu.show(tree, x, y);
+    }
+
+    private void showCategoryContextMenu(TreeEntry.Category category, int x, int y) {
+        JPopupMenu menu = new JPopupMenu();
+        menu.add(deleteMenuItem(category));
+        menu.show(tree, x, y);
+    }
+
+    // --- Löschen (S14, `docs/plan.md` §29) ------------------------------------------------
+
+    /** Während Aufnahme oder Wiedergabe ausgegraut — auch ein Untermakro der Wiedergabe könnte betroffen sein. */
+    private JMenuItem deleteMenuItem(TreeEntry target) {
+        JMenuItem delete = new JMenuItem("Löschen…");
+        delete.putClientProperty("FlatLaf.style", "foreground:" + RepeatoTheme.DANGER_HEX);
+        delete.setEnabled(!recording && !playing);
+        delete.addActionListener(e -> deleteEntry(target));
+        return delete;
+    }
+
+    private void deleteEntry(TreeEntry target) {
+        List<ScheduleEntry> schedules;
+        DeletionImpact impact;
+        try {
+            schedules = scheduleStore.load();
+            impact = DeletionImpact.of(target, store.listTree(), p -> store.load(p).macro(), schedules);
+        } catch (IOException e) {
+            setStatus("Löschen nicht möglich: ", e);
+            return;
+        }
+        boolean openMacroAffected = currentLoaded != null && impact.affects(currentLoaded.relativePath());
+        if (!confirmDeletion(impact, openMacroAffected && dirty)) {
+            return;
+        }
+        boolean permanent = !trash.isAvailable();
+        if (permanent && !confirmPermanentDeletion(target)) {
+            return;
+        }
+
+        String warning;
+        try {
+            warning = removeFromDisk(target, permanent);
+        } catch (IOException e) {
+            log.warn("Löschen von {} fehlgeschlagen", target.relativePath(), e);
+            setStatus("Löschen fehlgeschlagen: ", e);
+            return;
+        }
+        warning += removeSchedules(impact, schedules);
+
+        afterDeletion(openMacroAffected);
+        setStatus((permanent ? "Endgültig gelöscht: " : "In den Papierkorb verschoben: ") + target.name() + warning);
+    }
+
+    /** Löscht Datei bzw. Ordner; liefert einen Warnungs-Zusatz für die Statuszeile, leer wenn alles glatt ging. */
+    private String removeFromDisk(TreeEntry target, boolean permanent) throws IOException {
+        try {
+            if (permanent) {
+                store.deletePermanently(target.relativePath());
+            } else {
+                store.moveToTrash(target.relativePath(), trash);
+            }
+            return "";
+        } catch (Store.ThumbsLeftBehindException e) {
+            log.warn("Screenshot-Ordner blieb beim Löschen liegen", e);
+            return " — Screenshot-Ordner blieb liegen: " + e.thumbsDir();
+        }
+    }
+
+    /** Das Makro ist schon weg — ein Fehler hier wird nur als Warnungs-Zusatz gemeldet, nicht als Abbruch. */
+    private String removeSchedules(DeletionImpact impact, List<ScheduleEntry> schedules) {
+        if (impact.schedulesToRemove().isEmpty()) {
+            return "";
+        }
+        try {
+            scheduleStore.save(impact.remainingSchedules(schedules));
+            scheduler.reload();
+            return "";
+        } catch (IOException e) {
+            log.warn("Zeitpläne konnten nach dem Löschen nicht bereinigt werden", e);
+            return " — Zeitpläne konnten nicht bereinigt werden: " + e.getMessage();
+        }
+    }
+
+    private boolean confirmDeletion(DeletionImpact impact, boolean unsavedChangesLost) {
+        Object[] options = {"In den Papierkorb", "Abbrechen"};
+        int choice = JOptionPane.showOptionDialog(this,
+                DeletionPromptText.message(impact, unsavedChangesLost),
+                impact.isCategory() ? "Kategorie löschen" : "Makro löschen",
+                JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, options, options[1]);
+        return choice == 0;
+    }
+
+    private boolean confirmPermanentDeletion(TreeEntry target) {
+        Object[] options = {"Endgültig löschen", "Abbrechen"};
+        int choice = JOptionPane.showOptionDialog(this,
+                "Auf diesem System ist kein Papierkorb verfügbar.\n„" + target.name()
+                        + "“ endgültig löschen? Das lässt sich nicht rückgängig machen.",
+                "Kein Papierkorb", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, options, options[1]);
+        return choice == 0;
+    }
+
+    /** Baum neu lesen; ein betroffenes geöffnetes Makro aus dem Editor nehmen, ein anderes geöffnet lassen. */
+    private void afterDeletion(boolean openMacroAffected) {
+        suppressTreeSelection = true;
+        try {
+            refreshTree();
+        } finally {
+            suppressTreeSelection = false;
+        }
+        if (openMacroAffected) {
+            clearEditor();
+        } else if (currentLoaded != null) {
+            selectMacroSilently(currentLoaded.relativePath());
+        }
+    }
+
+    private void clearEditor() {
+        currentLoaded = null;
+        headerLabel.setText(" ");
+        actionTableModel.setThumbsDir(null);
+        actionTableModel.setActions(List.of());
+        playButton.setEnabled(false);
+        setDirty(false);
+        updateStepButtons();
+        selectMacroSilently(null);
     }
 
     private void renameMacro(TreeEntry.MacroEntry entry) {

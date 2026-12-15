@@ -886,6 +886,7 @@ Vom Nutzer auf Windows bzw. in einer Linux-Xorg-Sitzung durchzuführen:
 - [ ] Schritt-Editor: Felder passend zum Aktionstyp, Speichern übernimmt, Abbrechen/`Esc` verwirft (S-UI4)
 - [ ] Schritt-Editor: Duplizieren/Nach oben/Nach unten/Löschen wirken sofort und schließen den Dialog (S-UI4)
 - [ ] Makro läuft nach Löschen des `.thumbs`-Ordners weiterhin
+- [ ] Rechtsklick → „Löschen…“ an Makro und Kategorie: Rückfrage nennt Zeitpläne und Aufrufer, Makro bzw. Ordner landet im Papierkorb, Zeitpläne sind weg (S14)
 - [ ] Autostart-Häkchen legt den Eintrag an und entfernt ihn wieder
 
 ---
@@ -903,7 +904,7 @@ Vom Nutzer auf Windows bzw. in einer Linux-Xorg-Sitzung durchzuführen:
 | Hotkeys | Drei globale, konfigurierbar; Echo-Unterdrückung; Filterung der eigenen Tasten |
 | Zeitplan | Einmalig / täglich / wöchentlich, Vorwarnfenster, verpasste Läufe überspringen |
 | Autostart | Windows-Autostart-Ordner / Linux `.desktop`, „minimiert starten" |
-| Verwaltung | Ordnerbaum als Kategorien, Umbenennen, Verschieben |
+| Verwaltung | Ordnerbaum als Kategorien, Umbenennen, Verschieben; Löschen seit S14 (§29) |
 | Editor | Schritte ansehen/löschen/verschieben, Wartezeit, Text und Koordinaten bearbeiten, explizites Speichern |
 | Screenshots | Ausschnitt pro Klick im Nebenordner, abschaltbar |
 | UI | Swing + FlatLaf, ein Fenster, Tray-Icon, Statuszeile |
@@ -1754,3 +1755,97 @@ Der Hook-Thread schreibt in die Ereignisliste, während die UI beim Verwerfen au
 entfernt. Die listenverändernden und -lesenden Methoden des Recorders werden deshalb
 `synchronized` (betrifft auch das bestehende `events()`/`thumbnails()`, die bisher ungeschützt
 vom EDT gelesen wurden).
+
+## 29. Makros und Kategorien löschen (S14, umgesetzt 2026-12-15)
+
+Nutzerwunsch: Im Makrobaum lassen sich Makros per Rechtsklick löschen. Bisher gab es dort nur
+Umbenennen, Verschieben und Zeitplan, also keine Möglichkeit, ein Makro aus der App heraus
+loszuwerden. §19 führt Löschen nicht als bewusste Auslassung, es fehlte einfach.
+
+### Mit dem Nutzer entschieden (2026-12-15)
+
+- **Papierkorb statt endgültig.** Gelöscht wird über den Papierkorb des Systems
+  (`java.awt.Desktop.moveToTrash`), damit ein Fehlklick rückgängig zu machen ist. Bietet die
+  Plattform keinen Papierkorb an, gibt es eine zweite, ausdrückliche Rückfrage („Kein
+  Papierkorb verfügbar, endgültig löschen?“), erst dann wird endgültig gelöscht.
+- **Zeitpläne werden mitgelöscht.** Einträge, deren `macroPath` auf ein gelöschtes Makro zeigt,
+  werden entfernt. Die Rückfrage nennt ihre Anzahl. Wer das Makro aus dem Papierkorb
+  zurückholt, muss die Zeitpläne neu anlegen; das wird hingenommen.
+- **`RUN_MACRO`-Verweise: warnen, aber erlauben.** Die Rückfrage listet die Makros auf, die ein
+  zu löschendes Makro aufrufen. Wie beim Umbenennen (§27) werden die Aufrufer **nicht**
+  umgeschrieben; den kaputten Verweis meldet später die Vorprüfung vor dem Abspielen.
+- **Auch Kategorien mit Inhalt.** Der Menüpunkt „Löschen…“ erscheint an Makros und an
+  Kategorien. Eine Kategorie wird mit allem darin gelöscht: Unterkategorien, Makros und deren
+  `.thumbs`-Ordner.
+
+### Detailentscheidungen (vom Nutzer freigegeben 2026-12-15)
+
+- **Eine Kategorie wandert als ganzer Ordner in den Papierkorb**, also ein einziger Eintrag dort,
+  der sich als Ganzes zurückholen lässt. Das schließt auch Fremddateien ein, die von Hand in den
+  Ordner gelegt wurden. Die Rückfrage sagt das. Beim endgültigen Löschen (kein Papierkorb) wird
+  der Ordner ebenso vollständig entfernt.
+- **Ein Makro sind zwei Einträge im Papierkorb:** die `.macro.json` und, falls vorhanden, der
+  `.thumbs`-Nebenordner. Erst die Datei, dann der Ordner. Scheitert die Datei, bleibt alles
+  unverändert. Scheitert danach der Ordner, ist das Makro trotzdem weg und die Statuszeile
+  nennt den liegengebliebenen Ordner. Ein verwaister `.thumbs`-Ordner stört nicht, weil der
+  Baum ihn ausblendet.
+- **Reihenfolge Dateien → Zeitpläne.** Erst wird gelöscht, dann werden die Zeitpläne bereinigt
+  (`ScheduleStore.save` + `Scheduler.reload`, wie in `ScheduleDialog`). Scheitert das Löschen,
+  bleiben die Zeitpläne unberührt. Scheitert danach das Bereinigen, bleiben verwaiste Einträge
+  übrig, die der Scheduler schon heute erkennt (`onOrphaned`). Die Statuszeile meldet das.
+- **Verweis-Suche nur von außen.** Als Aufrufer zählen nur Makros, die **nicht** selbst
+  mitgelöscht werden. Verweise innerhalb einer gelöschten Kategorie sind egal. Gesucht wird in
+  allen Makros des Baums (alle Dateien werden geladen, wie schon für die Schritt-Zähler im
+  Baum). Unlesbare Makros werden dabei übersprungen, das Löschen scheitert nicht daran.
+- **Rückfrage, ein Dialog.** Inhalt je nach Lage: Name des Makros bzw. der Kategorie samt Anzahl
+  der enthaltenen Makros, Anzahl der Zeitpläne, die Liste der Aufrufer (gekürzt nach 10), und
+  der Hinweis auf ungespeicherte Änderungen, falls das geöffnete Makro betroffen ist. Knöpfe:
+  „In den Papierkorb“ (`DANGER`) / „Abbrechen“, Voreinstellung „Abbrechen“.
+- **Geöffnetes Makro betroffen:** Nach dem Löschen wird der Editor geleert (wie ohne
+  Auswahl), das Sternchen verschwindet, ungespeicherte Änderungen sind verloren (die Rückfrage
+  hat das gesagt). Ist ein **anderes** Makro geöffnet und ungeändert oder geändert, bleibt es
+  geöffnet und ausgewählt.
+- **Gesperrt während Aufnahme und Wiedergabe.** „Löschen…“ ist dann ausgegraut. Das gilt für jede
+  Wiedergabe, weil auch ein Untermakro betroffen sein könnte. Ein Zeitplan-Lauf, der zwischen
+  Rückfrage und Löschen startet, spielt von der Platte und scheitert sauber an der Vorprüfung.
+- **Das Makroverzeichnis selbst** ist kein Baumknoten und lässt sich nicht löschen.
+- **Kein Tastenkürzel `Entf` im Baum.** Nur das Kontextmenü, wie gewünscht. `Entf` ist in der
+  Schrittliste schon mit „Schritt löschen“ belegt, und eine zweite Belegung im Baum wäre eine
+  Verwechslungsfalle.
+
+### Architektur
+
+- **`store.Trash`** (Schnittstelle): `isAvailable()`, `moveToTrash(Path absolute)`. Die
+  Implementierung **`backend.DesktopTrash`** ist ein reiner Adapter um `java.awt.Desktop`
+  (Regel 4) und nur manuell abnehmbar.
+- **`Store.moveToTrash(Path relative, Trash)`** und **`Store.deletePermanently(Path relative)`**,
+  je für Makro oder Kategorie. Bleibt nur der `.thumbs`-Ordner liegen, wirft der Store
+  `Store.ThumbsLeftBehindException`. Abgewiesen wird alles, was aus dem Makroverzeichnis
+  herausführt (absolut, `..`), und das Verzeichnis selbst.
+- **`deletion.DeletionImpact`** (reiner Kern): ermittelt zu einem Baumknoten die betroffenen
+  Makros, die zu entfernenden Zeitplan-Einträge und die Aufrufer von außen. Eigenes Paket statt
+  `store`, weil es Baum und Zeitpläne verbindet und `schedule` schon von `store` abhängt. Der
+  Text der Rückfrage entsteht in **`ui.DeletionPromptText`**, ebenfalls ohne Bildschirm testbar.
+- **`MainFrame`** verdrahtet nur Kontextmenü, Rückfrage und Aktualisierung von Baum, Editor und
+  Zeitplänen. Ein Rechtsklick auf eine Kategorie ändert die Baumauswahl nicht, damit das
+  geöffnete Makro geöffnet bleibt.
+
+### Tests (TDD)
+
+- `StoreTest`: Makro mit und ohne `.thumbs`-Ordner, Kategorie mit Unterkategorien, Papierkorb
+  über eine protokollierende `Trash`-Attrappe, endgültiges Löschen gegen ein temporäres
+  Verzeichnis, Ausbruch über `..` und das Wurzelverzeichnis abgewiesen, Fehlschlag der Datei
+  lässt den Thumbs-Ordner unberührt.
+- `DeletionImpactTest`: betroffene Makros einer verschachtelten Kategorie; Zeitpläne per
+  `macroPath`, auch mit `\` geschriebenen; Aufrufer von außen gefunden, Aufrufer von innen
+  ignoriert, Selbstaufruf ignoriert; unlesbares Makro übersprungen.
+- `DeletionPromptTextTest`: Makro, Kategorie mit einem und mehreren Makros, leere Kategorie,
+  Einzahl/Mehrzahl der Zeitpläne, Aufruferliste mit Kürzung nach 10, Hinweis auf ungespeicherte
+  Änderungen.
+
+### Bewusst nicht enthalten
+
+- Mehrfachauswahl im Baum: ein Knoten pro Löschvorgang, mehrere Makros auf einmal über eine Kategorie.
+- Rückgängig innerhalb der App; dafür gibt es den Papierkorb.
+- Wiederherstellen der Zeitpläne beim Zurückholen aus dem Papierkorb.
+- Umschreiben oder Entfernen der `RUN_MACRO`-Schritte in den Aufrufern.
