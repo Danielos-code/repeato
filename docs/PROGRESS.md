@@ -15,9 +15,9 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 
 | | |
 |---|---|
-| **Aktiver Slice** | S15 · Hilfe-Tooltips (`docs/plan.md` §30) — implementiert, wartet auf manuelle Abnahme (Punkte 80–84); S14 wartet weiterhin auf Abnahme (Punkte 73–79) |
+| **Aktiver Slice** | S14 · Makros und Kategorien löschen — wartet auf manuelle Abnahme (Punkte 73–79); S15 · Hilfe-Tooltips abgenommen (2026-12-15) |
 | **Zuletzt abgeschlossen** | S12 + S13 (vom Nutzer manuell abgenommen, 2026-12-15); davor S-UI1–S-UI8 (2026-09-17) |
-| **Nächster Schritt** | manuelle Abnahme S14 und S15 durch den Nutzer |
+| **Nächster Schritt** | manuelle Abnahme S14 durch den Nutzer |
 | **Blockiert durch** | nichts |
 | **CI** | `.github/workflows/test.yml` führt seit 2026-09-13 `mvn test` bei jedem Push/PR aus (`docs/plan.md` §25) — deckt nur die automatisiert testbare Kern-Logik ab, ersetzt nicht die manuelle Abnahme unten |
 
@@ -61,6 +61,7 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 | S12 | Makro-Aufruf `RUN_MACRO` (`docs/plan.md` §27) | ✅ | Ein Makro ruft ein anderes als Baustein auf; kaputte Verweise und Zyklen verhindern den Start — Play spielt den Bearbeitungsstand; vom Nutzer manuell abgenommen (2026-12-15) |
 | S13 | Stopp-Klick aus der Aufnahme verwerfen (`docs/plan.md` §28) | ✅ | Bugfix aus der S12-Abnahme: per Klick gestoppte Aufnahmen endeten mit hängendem `MOUSE_DOWN`; abgebrochenes Verwerfen hinterließ Klicks mitten im Makro — vom Nutzer manuell abgenommen (2026-12-15) |
 | S14 | Makros und Kategorien löschen (`docs/plan.md` §29) | 🟡 | Rechtsklick → „Löschen…“ an Makro und Kategorie, in den Papierkorb, Zeitpläne werden mitgelöscht, Aufrufer gewarnt — implementiert, `mvn test` grün (370 Tests), manuelle Abnahme offen |
+| S15 | Hilfe-Tooltips (`docs/plan.md` §30) | ✅ | Erklärende Tooltips an Schaltflächen, Menüs und Einstellungen; Aufnahme/Wiedergabe/Stopp nennen ihr Tastenkürzel — `mvn test` grün (378 Tests), vom Nutzer manuell abgenommen (2026-12-15) |
 
 Plan-Details: `~/.claude/plans/cryptic-juggling-lampson.md` sowie `docs/plan.md` §26.
 
@@ -687,7 +688,7 @@ der Leiste anzulegen (kein Platz für eine Wochentage-Auswahl dort).
 
 ---
 
-## S15 · Hilfe-Tooltips 🟡
+## S15 · Hilfe-Tooltips ✅
 
 `docs/plan.md` §30. Nutzerwunsch vom 2026-12-15: Beim Verweilen mit der Maus über Schaltflächen
 und Einstellungen erscheint eine kurze Erklärung. Implementiert, `mvn test` grün (378 Tests,
@@ -700,10 +701,10 @@ vorher 370).
 - [x] Branch-Coverage: `TooltipText` vollständig
 
 **Nur manuell abnehmbar**
-- [ ] `Tooltips` (rekursives Anbringen, Timing 600 ms / 20 s), `HelpTexts` und die Verdrahtung in
+- [x] `Tooltips` (rekursives Anbringen, Timing 600 ms / 20 s), `HelpTexts` und die Verdrahtung in
   `MainFrame`, `CompactBar`, `SettingsDialog`, `ActionEditDialog`, `MacroPickerDialog` und den
   drei Zeitplan-Dialogen
-- [ ] Manuelle Abnahme durch den Nutzer (Punkte 80–84)
+- [x] Manuelle Abnahme durch den Nutzer (Punkte 80–84, 2026-12-15)
 
 ---
 
@@ -940,11 +941,11 @@ Auf der Entwicklungsmaschine (Wayland) nicht prüfbar. Quelle: `docs/plan.md` §
 | 77 | Geöffnetes Makro mit ungespeicherter Änderung löschen → Rückfrage warnt; danach ist der Editor leer, kein Sternchen im Titel. Ein **anderes** Makro löschen → das geöffnete bleibt geöffnet und ausgewählt | S14 | ⬜ |
 | 78 | Während Aufnahme oder Wiedergabe ist „Löschen…“ ausgegraut; „Abbrechen“ und `Esc` in der Rückfrage löschen nichts | S14 | ⬜ |
 | 79 | Gibt es keinen Papierkorb (vermutlich je nach Linux-Desktop), kommt die zweite Rückfrage „Endgültig löschen“; nur nach Bestätigung ist das Makro weg | S14 | ⬜ |
-| 80 | Maus ca. eine halbe Sekunde über Aufnahme/Wiedergabe/Stopp/Pause, Geschwindigkeit (Feld **und** Schnellwahl-Segmente, auch über dem Zahlenfeld und den Pfeilen), Wiederholungen, endlos, Dry-Run, Screenshots und den Schritt-Werkzeugen halten → Erklärung erscheint, lange Texte umgebrochen, bleibt ca. 20 s stehen | S15 | ⬜ |
-| 81 | Tooltips von Aufnahme/Wiedergabe/Stopp nennen das Tastenkürzel; Hotkey in den Einstellungen ändern und speichern → Tooltip zeigt sofort das neue Kürzel | S15 | ⬜ |
-| 82 | Einstellungsdialog: jede Einstellung zeigt ihre Erklärung, sowohl über der Beschriftung als auch über dem Feld/Schalter; die beiden Koordinatenmodus-Karten haben je eine eigene | S15 | ⬜ |
-| 83 | Menüpunkte (Ansicht, Einstellungen, Zeitplan, Rechtsklick im Makrobaum), Schritt-Bearbeiten-Dialog, Zeitplan-Übersicht (inkl. Aktiv-Schalter in der Tabelle), Zeitplan-Eintrag und „Einfügen“ im Makro-Aufruf-Dialog zeigen ihre Erklärungen | S15 | ⬜ |
-| 84 | Kompaktleiste: „⤢“ und die drei Knöpfe zeigen ihre Tooltips, obwohl die Leiste keinen Fokus hat; nach Hell/Dunkel-Wechsel passen die Tooltip-Farben zum Thema | S15 | ⬜ |
+| 80 | Maus ca. eine halbe Sekunde über Aufnahme/Wiedergabe/Stopp/Pause, Geschwindigkeit (Feld **und** Schnellwahl-Segmente, auch über dem Zahlenfeld und den Pfeilen), Wiederholungen, endlos, Dry-Run, Screenshots und den Schritt-Werkzeugen halten → Erklärung erscheint, lange Texte umgebrochen, bleibt ca. 20 s stehen | S15 | ✅ |
+| 81 | Tooltips von Aufnahme/Wiedergabe/Stopp nennen das Tastenkürzel; Hotkey in den Einstellungen ändern und speichern → Tooltip zeigt sofort das neue Kürzel | S15 | ✅ |
+| 82 | Einstellungsdialog: jede Einstellung zeigt ihre Erklärung, sowohl über der Beschriftung als auch über dem Feld/Schalter; die beiden Koordinatenmodus-Karten haben je eine eigene | S15 | ✅ |
+| 83 | Menüpunkte (Ansicht, Einstellungen, Zeitplan, Rechtsklick im Makrobaum), Schritt-Bearbeiten-Dialog, Zeitplan-Übersicht (inkl. Aktiv-Schalter in der Tabelle), Zeitplan-Eintrag und „Einfügen“ im Makro-Aufruf-Dialog zeigen ihre Erklärungen | S15 | ✅ |
+| 84 | Kompaktleiste: „⤢“ und die drei Knöpfe zeigen ihre Tooltips, obwohl die Leiste keinen Fokus hat; nach Hell/Dunkel-Wechsel passen die Tooltip-Farben zum Thema | S15 | ✅ |
 
 Hinweis zu #9/#10: Die dortige Abnahme fand vermutlich bei 100 % Skalierung statt — der
 DPI-Bug (#23) trat erst bei 150 % zutage. Kein Widerspruch, aber #23/#24 sind die genauere
