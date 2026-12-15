@@ -1266,7 +1266,7 @@ der aufgezeichneten Anwendung verschwände.
 **Bekannte Grenze:** Klicks auf die Leiste und auf die Rückfrage landen in der laufenden
 Aufnahme — der globale Hook sieht sie wie jeden anderen Klick. Das gilt heute schon für den
 Stopp-Knopf in der Werkzeugleiste; die Selbstfilterung aus §8 deckt nur Tasten ab. Sauber ist
-weiterhin nur der Hotkey.
+weiterhin nur der Hotkey. *(Stopp- und Verwerfen-Klick: behoben in §28, S13.)*
 
 ### S-UI4: Schritt-Editor (umgesetzt 2026-09-14)
 
@@ -1629,9 +1629,14 @@ kennen den Typ nicht und lehnen eine solche Datei beim Laden ab — hingenommen.
 - Die Schrittzählung im Ergebnis zählt die Aktionen der Untermakros mit, zuzüglich des
   `RUN_MACRO`-Schritts selbst. Der Dry-Run protokolliert `RUN_MACRO <pfad>` und danach die
   Einträge des Untermakros.
-- Das Hauptmakro wird wie bisher im Bearbeitungsstand gespielt (inklusive ungespeicherter
+- Das Hauptmakro wird im **Bearbeitungsstand** gespielt (inklusive ungespeicherter
   Änderungen), Untermakros dagegen **von der Platte** — eine ungespeicherte Änderung an einem
   anderen Makro gibt es in der UI ohnehin nicht, weil immer nur eines geöffnet ist.
+  *Korrektur 2026-12-15:* Hier stand ursprünglich „wie bisher“ — tatsächlich spielte „Play“ bis
+  dahin den zuletzt **gespeicherten** Stand (`currentLoaded.macro()`), ein eingefügter, nicht
+  gespeicherter `RUN_MACRO`-Schritt lief also nicht mit (gefunden bei der S12-Abnahme). Mit dem
+  Nutzer entschieden: „Play“ baut das Makro aus der Schrittliste, genau wie „Speichern“
+  (`ActionTableModel.editedCopyOf`). Zeitplan-Läufe spielen weiterhin die Datei von der Platte.
 
 ### Vorprüfung
 
@@ -1648,3 +1653,104 @@ Der Player kennt den Store nicht (Regel 1/4): Er bekommt eine Schnittstelle `Mac
 (Pfad → `Macro`), die der Store bedient. Die Vorprüfung (`MacroLinker`) ist reiner Kern und
 vollständig ohne Bildschirm testbar. Die Pfadprüfung gegen Ausbruch aus dem Makroverzeichnis
 sitzt im Store.
+
+## 28. Stopp-Klick aus der Aufnahme verwerfen (S13, umgesetzt 2026-12-15)
+
+Bugfix aus der Abnahme von S12. Wer eine Aufnahme per Mausklick beendet (Stopp in der
+Aufnahme-Leiste, „■ Stopp Aufnahme“ in Werkzeugleiste oder Kompakt-Karte), bekommt diesen Klick
+als letzte Aktion mitgespeichert: der globale Hook sieht das Drücken, Swing löst den Knopf aber
+erst beim Loslassen aus — dann ist die Aufnahme schon beendet, das `MOUSE_UP` fehlt. Übrig
+bleiben eine Mausbewegung zum Knopf und ein **`MOUSE_DOWN` ohne Gegenstück**. Beobachtet bei
+allen vier Testaufnahmen am 2026-12-15 (`MOUSE_DOWN` bei y ≈ 0,09, also auf der Leiste).
+
+Bisher als „bekannte Grenze“ hingenommen (§26, S-UI3), weil der Fehler nur am Makroende auftrat.
+Seit `RUN_MACRO` (§27) steht er mitten im Ablauf: Die linke Maustaste bleibt nach dem Untermakro
+gedrückt, alle folgenden Bewegungen des Hauptmakros werden zu Drags. Auch einzeln abgespielt
+endet das Makro mit einem Klick auf die Stelle, an der bei der Aufnahme die Leiste lag.
+
+### Entscheidung
+
+Der Recorder-Kern **verwirft rückwirkend die Klick-Geste, die die Aufnahme beendet hat** —
+analog zur Selbstfilterung der Steuertasten (§8, `Recorder.removeKeyDownEvents`). Verworfen
+wird nur, wenn die Aufnahme **nicht per Hotkey** beendet wurde: Beim Stopp-Hotkey und beim
+Not-Aus ist das letzte Mausereignis ein echtes und muss bleiben.
+
+Verworfen wurde die Alternative, die UI dem Kern die Fensterflächen der App zu melden und Klicks
+darin zu ignorieren (allgemeiner, aber mehr Kopplung UI → Kern, und Fenster bewegen sich).
+
+### Algorithmus (`Recorder.removeTrailingClick()`, reiner Kern)
+
+Rückwärts vom Ende der Ereignisliste:
+
+1. `MOUSE_MOVE` überspringen (Bewegungen, die nach dem Klick noch eintrafen).
+2. Ist das nächste Ereignis ein `MOUSE_UP`: merken und überspringen, danach wieder
+   `MOUSE_MOVE` überspringen. Damit ist auch der Fall abgedeckt, dass das Loslassen den
+   Recorder noch vor dem Abklemmen erreicht hat (Wettlauf Hook-Thread ↔ EDT).
+3. Das nächste Ereignis muss ein `MOUSE_DOWN` sein (bei vorhandenem `MOUSE_UP` mit derselben
+   Taste), **und es darf höchstens 2 s alt sein** (`Clock` des Recorders). Sonst wird
+   **nichts** entfernt — lieber ein überzähliger Klick als ein fehlender echter Schritt.
+4. Entfernt werden: dieses `MOUSE_DOWN`, alles danach, und die unmittelbar davorliegende
+   Folge von `MOUSE_MOVE`s (der Weg zum Knopf). Die parallele Screenshot-Liste wird synchron
+   gekürzt.
+
+Ein reiner Mausbewegungs-Makro, das per Klick gestoppt wird, verliert so seine letzte
+Bewegungsstrecke — hingenommen, der Stopp-Hotkey nimmt alles auf.
+
+### Verdrahtung (UI, nur Übersetzung)
+
+`MainFrame.stopRecording` bekommt die Quelle des Stopps mit. Hotkey (`toggleRecording` über
+den `HotkeyDispatcher`) und Not-Aus filtern nicht; alle übrigen Wege — Stopp in der
+Aufnahme-Leiste, Aufnahme-Knopf in Werkzeugleiste/Kompakt-Karte, Beenden über Tray-Menü oder
+Fensterschließen — rufen nach `controlCenter.setRecorder(null)` und vor dem Auslesen der
+Ereignisse `recorder.removeTrailingClick()` auf. Ein per Tastatur (Leertaste) ausgelöster
+Knopf ist dadurch abgesichert, dass dann zuletzt ein Tastenereignis steht (Schritt 3 greift
+nicht).
+
+### Tests (TDD, `RecorderTest`)
+
+Einzelnes `MOUSE_DOWN` am Ende samt Anfahrt wird entfernt; `MOUSE_DOWN` + `MOUSE_UP` am Ende
+ebenso; nachlaufende Bewegungen nach dem Klick; verschiedene Tasten Down/Up → nichts entfernt;
+letztes Nicht-Bewegungs-Ereignis ist eine Taste oder ein Scroll → nichts; Klick älter als 2 s →
+nichts; leere Aufnahme; Screenshot-Liste bleibt index-gleich zu den Ereignissen; ein früherer
+echter Klick vor der Anfahrt bleibt unangetastet. Dazu: Stummschaltung zeichnet nichts auf und lässt sich
+aufheben; `MOUSE_UP` ohne aufgezeichnetes `MOUSE_DOWN` wird verworfen, auch nach
+`removeTrailingClick()`.
+
+### Bewusst nicht enthalten
+
+- **Bereits gespeicherte Makros werden nicht repariert.** Betroffene Makros (endend auf ein
+  `MOUSE_DOWN` ohne Gegenstück) lassen sich im Schritt-Editor bereinigen: die letzten beiden
+  Schritte löschen.
+- **Kein Player-seitiges Aufräumen nach Untermakros.** Gedrückte Tasten nach einem
+  Untermakro loszulassen würde absichtlich über Makrogrenzen gehaltene Tasten zerstören; die
+  Ursache sitzt in der Aufnahme, nicht im Player.
+
+### Abgebrochenes Verwerfen (mit dem Nutzer entschieden 2026-12-15: in S13 enthalten)
+
+Klick auf „Verwerfen“ in der Aufnahme-Leiste und danach „Weiter aufnehmen“ in der Rückfrage
+hinterließen bisher Klicks **mitten** in der Aufnahme, die bei der Wiedergabe in der
+Zielanwendung landen. Ablauf neu:
+
+1. Beim Klick auf „Verwerfen“ ruft die UI sofort `removeTrailingClick()` auf (der
+   Verwerfen-Klick ist dann höchstens Sekundenbruchteile alt) und schaltet den Recorder mit
+   `setSuspended(true)` stumm: Während die Rückfrage offen ist, wird **nichts** aufgezeichnet.
+2. „Verwerfen“ bestätigt → Aufnahme endet wie bisher.
+3. „Weiter aufnehmen“ → `setSuspended(false)`, die Aufnahme läuft weiter.
+
+Damit das Loslassen eines verworfenen oder während der Stummschaltung gedrückten Knopfs nicht
+nachträglich als einzelnes `MOUSE_UP` hineinrutscht, gilt im Recorder neu: **Ein `MOUSE_UP`
+wird nur aufgezeichnet, wenn das zugehörige `MOUSE_DOWN` aufgezeichnet wurde.** Der Recorder
+führt dafür Buch über gedrückte Maustasten; `removeTrailingClick()` streicht eine entfernte,
+noch gedrückte Taste aus dieser Buchführung. Nebeneffekt: Auch eine beim Aufnahmestart schon
+gedrückte Taste erzeugt kein verwaistes `MOUSE_UP` mehr.
+
+Tastenereignisse der Rückfrage (Enter/Esc) fallen in die Stummschaltung; ein nachlaufendes
+`KEY_UP` kann übrig bleiben — hingenommen, ein Loslassen ohne Drücken bewirkt bei der
+Wiedergabe nichts.
+
+### Nebenläufigkeit
+
+Der Hook-Thread schreibt in die Ereignisliste, während die UI beim Verwerfen auf dem EDT darin
+entfernt. Die listenverändernden und -lesenden Methoden des Recorders werden deshalb
+`synchronized` (betrifft auch das bestehende `events()`/`thumbnails()`, die bisher ungeschützt
+vom EDT gelesen wurden).

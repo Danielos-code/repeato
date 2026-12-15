@@ -29,10 +29,9 @@ import java.awt.Font;
  * <p>Reines Swing (Architekturregel 1), nur manuell abnehmbar. Die beiden formatierenden
  * Bausteine ({@link DurationText}, {@code HotkeyText.display}) sind eigenständig getestet.
  *
- * <p><b>Bekannte Grenze:</b> Klicks auf diese Leiste landen in der laufenden Aufnahme — der
- * globale Hook sieht sie wie jeden anderen Klick (gilt genauso für den Stopp-Knopf in der
- * Werkzeugleiste). Sauber ist weiterhin nur der Hotkey; die Selbstfilterung aus `docs/plan.md`
- * §8 deckt nur Tasten ab.
+ * <p>Der globale Hook sieht Klicks auf diese Leiste wie jeden anderen Klick. Den Stopp-Klick
+ * und den Verwerfen-Klick nimmt {@code MainFrame} deshalb rückwirkend wieder aus der Aufnahme,
+ * und während der Verwerfen-Rückfrage ist der Recorder stummgeschaltet (`docs/plan.md` §28).
  */
 final class RecordingBar extends JWindow {
 

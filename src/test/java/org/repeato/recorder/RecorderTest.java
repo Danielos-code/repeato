@@ -12,7 +12,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
-/** Nur die Maus-Abtastschwelle (`docs/plan.md` §8) — Verdichtung ist Sache des {@link Compactor}. */
+/**
+ * Rohaufzeichnung (`docs/plan.md` §8): Maus-Abtastschwelle, Selbstfilterung der Steuertasten,
+ * Verwerfen des Stopp-Klicks und Stummschaltung (§28) — Verdichtung ist Sache des {@link Compactor}.
+ */
 class RecorderTest {
 
     private final FakeClock clock = new FakeClock();
@@ -193,5 +196,247 @@ class RecorderTest {
         recorder.onMouseDown(50, 60, MouseButton.LEFT);
 
         assertSame(image, recorder.thumbnails().get(0));
+    }
+
+    // --- Stopp-Klick verwerfen (`docs/plan.md` §28) ----------------------------------------
+
+    /** Echter Schritt: Klick bei (10,10), danach Tastendruck — darf nie angetastet werden. */
+    private void echterKlickUndTaste() {
+        recorder.onMouseDown(10, 10, MouseButton.LEFT);
+        clock.advance(50);
+        recorder.onMouseUp(10, 10, MouseButton.LEFT);
+        clock.advance(50);
+        recorder.onKeyDown("A", KeyLocation.STANDARD);
+        clock.advance(50);
+        recorder.onKeyUp("A", KeyLocation.STANDARD);
+        clock.advance(500);
+    }
+
+    /** Anfahrt zum Stopp-Knopf bei (500,40), drei abgetastete Bewegungen. */
+    private void anfahrtZumKnopf() {
+        recorder.onMouseMove(100, 100);
+        clock.advance(100);
+        recorder.onMouseMove(300, 70);
+        clock.advance(100);
+        recorder.onMouseMove(500, 40);
+        clock.advance(100);
+    }
+
+    @Test
+    void entferntEinzelnesMouseDownAmEndeSamtAnfahrt() {
+        clock.set(0);
+        echterKlickUndTaste();
+        List<RawEvent> vorher = recorder.events();
+        anfahrtZumKnopf();
+        recorder.onMouseDown(500, 40, MouseButton.LEFT);
+
+        recorder.removeTrailingClick();
+
+        assertEquals(vorher, recorder.events());
+    }
+
+    @Test
+    void entferntKlickMitLoslassenUndNachlaufendenBewegungen() {
+        clock.set(0);
+        echterKlickUndTaste();
+        List<RawEvent> vorher = recorder.events();
+        anfahrtZumKnopf();
+        recorder.onMouseDown(500, 40, MouseButton.LEFT);
+        clock.advance(80);
+        recorder.onMouseMove(510, 40);
+        clock.advance(20);
+        recorder.onMouseUp(510, 40, MouseButton.LEFT);
+        clock.advance(20);
+        recorder.onMouseMove(530, 45);
+
+        recorder.removeTrailingClick();
+
+        assertEquals(vorher, recorder.events());
+    }
+
+    @Test
+    void thumbnailsBleibenIndexGleichZuDenEreignissen() {
+        BufferedImage echt = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage stopp = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
+        ScreenCapture capture = (x, y, w, h) -> x == 500 ? stopp : echt;
+        Recorder recorder = new Recorder(clock, capture);
+        clock.set(0);
+        recorder.onMouseDown(10, 10, MouseButton.LEFT);
+        clock.advance(50);
+        recorder.onMouseUp(10, 10, MouseButton.LEFT);
+        clock.advance(200);
+        recorder.onMouseMove(500, 40);
+        clock.advance(100);
+        recorder.onMouseDown(500, 40, MouseButton.LEFT);
+
+        recorder.removeTrailingClick();
+
+        assertEquals(2, recorder.events().size());
+        assertEquals(2, recorder.thumbnails().size());
+        assertSame(echt, recorder.thumbnails().get(0));
+        assertNull(recorder.thumbnails().get(1));
+    }
+
+    @Test
+    void entferntNichtsWennZuletztEineTasteKam() {
+        clock.set(0);
+        echterKlickUndTaste();
+        List<RawEvent> vorher = recorder.events();
+
+        recorder.removeTrailingClick();
+
+        assertEquals(vorher, recorder.events());
+    }
+
+    @Test
+    void entferntNichtsWennZuletztGescrolltWurde() {
+        clock.set(0);
+        recorder.onMouseDown(10, 10, MouseButton.LEFT);
+        clock.advance(50);
+        recorder.onScroll(-3, false);
+        List<RawEvent> vorher = recorder.events();
+
+        recorder.removeTrailingClick();
+
+        assertEquals(vorher, recorder.events());
+    }
+
+    @Test
+    void entferntNichtsWennDerKlickAelterAlsZweiSekundenIst() {
+        clock.set(0);
+        recorder.onMouseDown(10, 10, MouseButton.LEFT);
+        clock.advance(50);
+        recorder.onMouseUp(10, 10, MouseButton.LEFT);
+        clock.advance(Recorder.TRAILING_CLICK_MAX_AGE_MS + 1);
+        List<RawEvent> vorher = recorder.events();
+
+        recorder.removeTrailingClick();
+
+        assertEquals(vorher, recorder.events());
+    }
+
+    @Test
+    void zweiSekundenAlterKlickWirdNochEntfernt() {
+        clock.set(0);
+        recorder.onMouseDown(10, 10, MouseButton.LEFT);
+        clock.advance(Recorder.TRAILING_CLICK_MAX_AGE_MS);
+
+        recorder.removeTrailingClick();
+
+        assertEquals(List.of(), recorder.events());
+    }
+
+    @Test
+    void entferntNichtsBeiLoslassenEinerAnderenTaste() {
+        clock.set(0);
+        recorder.onMouseDown(10, 10, MouseButton.RIGHT);
+        clock.advance(50);
+        recorder.onMouseDown(20, 20, MouseButton.LEFT);
+        clock.advance(50);
+        recorder.onMouseUp(20, 20, MouseButton.RIGHT);
+        List<RawEvent> vorher = recorder.events();
+
+        recorder.removeTrailingClick();
+
+        assertEquals(vorher, recorder.events());
+    }
+
+    @Test
+    void entferntNichtsWennZwischenDrueckenUndLoslassenEineTasteLiegt() {
+        clock.set(0);
+        recorder.onMouseDown(10, 10, MouseButton.LEFT);
+        clock.advance(50);
+        recorder.onKeyDown("A", KeyLocation.STANDARD);
+        clock.advance(50);
+        recorder.onMouseUp(10, 10, MouseButton.LEFT);
+        List<RawEvent> vorher = recorder.events();
+
+        recorder.removeTrailingClick();
+
+        assertEquals(vorher, recorder.events());
+    }
+
+    @Test
+    void leereAufnahmeBleibtLeer() {
+        recorder.removeTrailingClick();
+
+        assertEquals(List.of(), recorder.events());
+    }
+
+    @Test
+    void nurBewegungenOhneKlickBleibenErhalten() {
+        clock.set(0);
+        anfahrtZumKnopf();
+        List<RawEvent> vorher = recorder.events();
+
+        recorder.removeTrailingClick();
+
+        assertEquals(vorher, recorder.events());
+    }
+
+    // --- verwaistes Loslassen und Stummschaltung (`docs/plan.md` §28) ----------------------
+
+    @Test
+    void loslassenOhneAufgezeichnetesDrueckenWirdVerworfen() {
+        recorder.onMouseUp(10, 10, MouseButton.LEFT);
+
+        assertEquals(List.of(), recorder.events());
+    }
+
+    @Test
+    void loslassenNachEntferntemKlickWirdVerworfen() {
+        clock.set(0);
+        recorder.onMouseDown(500, 40, MouseButton.LEFT);
+        recorder.removeTrailingClick();
+        clock.advance(80);
+
+        recorder.onMouseUp(500, 40, MouseButton.LEFT);
+
+        assertEquals(List.of(), recorder.events());
+    }
+
+    @Test
+    void stummgeschalteterRecorderZeichnetNichtsAuf() {
+        clock.set(0);
+        recorder.setSuspended(true);
+
+        recorder.onMouseMove(1, 1);
+        recorder.onMouseDown(1, 1, MouseButton.LEFT);
+        recorder.onMouseUp(1, 1, MouseButton.LEFT);
+        recorder.onScroll(1, false);
+        recorder.onKeyDown("A", KeyLocation.STANDARD);
+        recorder.onKeyTyped('a');
+        recorder.onKeyUp("A", KeyLocation.STANDARD);
+
+        assertEquals(List.of(), recorder.events());
+    }
+
+    @Test
+    void nachAufgehobenerStummschaltungWirdWeiterAufgezeichnet() {
+        clock.set(0);
+        recorder.setSuspended(true);
+        recorder.onMouseDown(1, 1, MouseButton.LEFT); // Knopf der Rückfrage
+        recorder.setSuspended(false);
+
+        recorder.onMouseUp(1, 1, MouseButton.LEFT); // dessen Loslassen kommt nachgelaufen
+        recorder.onKeyDown("B", KeyLocation.STANDARD);
+
+        assertEquals(List.of(new RawEvent.KeyDownEvent(0, "B", KeyLocation.STANDARD)), recorder.events());
+    }
+
+    @Test
+    void stummschaltungWaehrendDesScreenshotsVerwirftDenKlick() {
+        Recorder[] holder = new Recorder[1];
+        ScreenCapture capture = (x, y, w, h) -> {
+            holder[0].setSuspended(true); // EDT öffnet die Rückfrage, während der Hook-Thread knipst
+            return null;
+        };
+        holder[0] = new Recorder(clock, capture);
+
+        holder[0].onMouseDown(1, 1, MouseButton.LEFT);
+        holder[0].setSuspended(false);
+        holder[0].onMouseUp(1, 1, MouseButton.LEFT);
+
+        assertEquals(List.of(), holder[0].events());
     }
 }

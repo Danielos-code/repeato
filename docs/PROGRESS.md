@@ -15,9 +15,9 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 
 | | |
 |---|---|
-| **Aktiver Slice** | S12 · Makro-Aufruf `RUN_MACRO` (`docs/plan.md` §27) |
-| **Zuletzt abgeschlossen** | S-UI1–S-UI8 (alle vom Nutzer manuell abgenommen, 2026-09-17); davor S9 · Einstellungen, Logging, Abnahme (2026-09-08) |
-| **Nächster Schritt** | S12: manuelle Abnahme der Wiedergabe (Punkte 63–66, 68) |
+| **Aktiver Slice** | keiner — S12 · `RUN_MACRO` und S13 · Stopp-Klick verwerfen sind abgeschlossen |
+| **Zuletzt abgeschlossen** | S12 + S13 (vom Nutzer manuell abgenommen, 2026-12-15); davor S-UI1–S-UI8 (2026-09-17) |
+| **Nächster Schritt** | nächstes Feature/Slice planen (§21/§22) |
 | **Blockiert durch** | nichts |
 | **CI** | `.github/workflows/test.yml` führt seit 2026-09-13 `mvn test` bei jedem Push/PR aus (`docs/plan.md` §25) — deckt nur die automatisiert testbare Kern-Logik ab, ersetzt nicht die manuelle Abnahme unten |
 
@@ -58,7 +58,8 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 | S-UI6 | Kompakt-Modus + Tray (Mockup 1g) | ✅ | Kompakt-Karte als eigenes schwebendes Fenster (beide Themes) statt geschrumpftem Hauptfenster; Tray-„Öffnen" respektiert Kompakt-Modus — implementiert, `mvn test` grün (261 Tests), vom Nutzer manuell abgenommen (2026-09-17) |
 | S-UI7 | Zeitplan-Übersicht (Mockup 1e) | ✅ | `ScheduleOverviewDialog` über alle Makros, `active`/`lastRunAt` runden — implementiert, `mvn test` grün (277 Tests), vom Nutzer manuell abgenommen (2026-09-17) |
 | S-UI8 | Feinschliff UI-Redesign | ✅ | Gemeinsames Abstands-/Typografie-Raster, zwei Dunkel-Theme-Bugfixes, Radius-Korrektur, Zustandsfarben-Konsolidierung, `ScheduleDialog`/`ScheduleEntryEditDialog` neu gebaut — implementiert, `mvn test` grün (280 Tests), vom Nutzer manuell abgenommen (2026-09-17) |
-| S12 | Makro-Aufruf `RUN_MACRO` (`docs/plan.md` §27) | 🟡 | Ein Makro ruft ein anderes als Baustein auf; kaputte Verweise und Zyklen verhindern den Start |
+| S12 | Makro-Aufruf `RUN_MACRO` (`docs/plan.md` §27) | ✅ | Ein Makro ruft ein anderes als Baustein auf; kaputte Verweise und Zyklen verhindern den Start — Play spielt den Bearbeitungsstand; vom Nutzer manuell abgenommen (2026-12-15) |
+| S13 | Stopp-Klick aus der Aufnahme verwerfen (`docs/plan.md` §28) | ✅ | Bugfix aus der S12-Abnahme: per Klick gestoppte Aufnahmen endeten mit hängendem `MOUSE_DOWN`; abgebrochenes Verwerfen hinterließ Klicks mitten im Makro — vom Nutzer manuell abgenommen (2026-12-15) |
 
 Plan-Details: `~/.claude/plans/cryptic-juggling-lampson.md` sowie `docs/plan.md` §26.
 
@@ -685,7 +686,34 @@ der Leiste anzulegen (kein Platz für eine Wochentage-Auswahl dort).
 
 ---
 
-## S12 · Makro-Aufruf `RUN_MACRO` 🟡
+## S13 · Stopp-Klick aus der Aufnahme verwerfen ✅
+
+`docs/plan.md` §28. Bugfix, gefunden bei der Abnahme von S12 (2026-12-15): Alle per Klick
+gestoppten Aufnahmen endeten mit Anfahrt zum Stopp-Knopf plus `MOUSE_DOWN` ohne Gegenstück — als
+Untermakro blieb danach die linke Maustaste gedrückt. Implementiert, `mvn test` grün (335 Tests,
+vorher 318).
+
+**Automatisiert getestet (TDD, `RecorderTest`)**
+- [x] `Recorder.removeTrailingClick()`: einzelnes `MOUSE_DOWN` samt Anfahrt, Down+Up mit
+  nachlaufenden Bewegungen, Screenshot-Liste bleibt index-gleich; nichts entfernt bei Taste
+  oder Scroll am Ende, Klick älter als 2 s (Grenze 2 s inklusive), andere Taste beim
+  Loslassen, Taste zwischen Drücken und Loslassen, leerer Aufnahme, nur Bewegungen
+- [x] `MOUSE_UP` ohne aufgezeichnetes `MOUSE_DOWN` wird verworfen (auch nach entferntem Klick)
+- [x] `setSuspended`: zeichnet nichts auf, lässt sich aufheben; Stummschaltung während des
+  Screenshots verwirft den Klick
+- [x] Branch-Coverage `Recorder`: 49/50, offen nur der ältere Zweig in `removeKeyDownEvents`
+
+**Nur manuell abnehmbar**
+- [x] `MainFrame`: Stopp-Quelle (Hotkey/Not-Aus vs. eigene Oberfläche), Verwerfen-Ablauf mit
+  Stummschaltung; Recorder-Zugriffe jetzt `synchronized`
+- [x] Manuelle Abnahme durch den Nutzer (Punkte 69–72, 2026-12-15)
+
+**Hinweis:** Die am 2026-12-15 aufgenommenen Testmakros (`test1512`, `test1512_2`, `rech`, `rech2`)
+enthalten den Stopp-Klick noch — neu aufnehmen oder die letzten beiden Schritte löschen.
+
+---
+
+## S12 · Makro-Aufruf `RUN_MACRO` ✅
 
 `docs/plan.md` §27. Erstes Feature nach dem MVP, Entscheidungen mit dem Nutzer am 2026-12-14.
 Implementiert, `mvn test` grün (318 Tests, vorher 280); wartet auf manuelle Abnahme.
@@ -715,13 +743,19 @@ Implementiert, `mvn test` grün (318 Tests, vorher 280); wartet auf manuelle Abn
 - [x] Selbst-Check per Wegwerf-Harness (Xorg, Robot-Screenshot, nicht committet):
   `MacroPickerDialog` und `ActionEditDialog` mit `RUN_MACRO`, je Hell und Dunkel
 - [x] Manuelle Abnahme UI durch den Nutzer (Punkte 62, 67 — 2026-12-15)
-- [ ] Manuelle Abnahme Wiedergabe (Punkte 63–66, 68)
+- [x] Manuelle Abnahme Wiedergabe (Punkte 63–66, 68, 2026-12-15)
 
 **Refactoring nach `/coderefactor`:** Verweis-Schreibweise (`\`→`/`, Endung abschneiden) aus
 `Store`, `MacroLinker` und den beiden Zeitplan-Dialogen in `org.repeato.model.MacroReference`
 zusammengezogen — damit hängt der Player-Kern nicht mehr vom Store ab (wie `MacroResolver`
 es dokumentiert). `ActionEditDialog.fieldAboveDelay` ersetzt doppelten Layout-Code,
 Laufwerksbuchstaben-Regex in `Store` als Konstante. Verhalten unverändert, `mvn test` grün.
+
+**Fix aus der Abnahme (2026-12-15):** „Play“ spielte den zuletzt *gespeicherten* Stand, ein
+eingefügter, nicht gespeicherter `RUN_MACRO`-Schritt lief nicht mit — entgegen `plan.md` §27, das
+den Bearbeitungsstand beschrieb (Annahme „wie bisher“ war falsch). Mit dem Nutzer entschieden:
+Play spielt den Bearbeitungsstand. `ActionTableModel.editedCopyOf` baut das Makro für Play und
+Speichern gleichermaßen (3 Tests in `ActionTableModelTest`), `mvn test` grün (338 Tests).
 
 **Bekannt, bewusst so gelassen:** Ein kaputter Verweis fällt erst nach dem Countdown auf (die
 Vorprüfung sitzt im Player, nicht in der UI) — die Wiedergabe startet trotzdem nicht.
@@ -844,12 +878,16 @@ Auf der Entwicklungsmaschine (Wayland) nicht prüfbar. Quelle: `docs/plan.md` §
 | 60 | Zeitplan-Eintrag-Dialog: Typ-Umschalter (Einmalig/Täglich/Wöchentlich), Uhrzeit-, Datums- und Wochentage-Felder übernehmen bestehende Werte beim Bearbeiten korrekt; „Wöchentlich“ ohne gewählten Wochentag zeigt die Warnung und speichert nicht; `Esc` schließt wie „Abbrechen“ | S-UI8 | ✅ |
 | 61 | Dunkel-Theme: Segmentierte Auswahl (z. B. Zeitplan-Typ, Einstellungen-Theme) hat einen sichtbaren Rahmen und eine sichtbare Auswahl-Füllung; Kategorie-Zähler-Badges im Baum sind lesbar | S-UI8 | ✅ |
 | 62 | „Makro-Aufruf einfügen…“ fügt hinter dem gewählten Schritt einen `RUN_MACRO`-Schritt mit dem gewählten Ziel ein; Sternchen im Titel, nach „Speichern“ steht der Schritt in der JSON-Datei | S12 | ✅ |
-| 63 | Wiedergabe: das Untermakro läuft an der richtigen Stelle, danach geht das Hauptmakro weiter | S12 | ⬜ |
-| 64 | Not-Aus während des Untermakros → keine hängenden Tasten/Maustasten | S12 | ⬜ |
-| 65 | Ziel umbenennen oder löschen → Wiedergabe startet nicht, Statuszeile nennt den kaputten Verweis | S12 | ⬜ |
-| 66 | Zyklus (von Hand im JSON, A ruft B, B ruft A) → Wiedergabe startet nicht, Meldung zeigt die Kette | S12 | ⬜ |
+| 63 | Wiedergabe: das Untermakro läuft an der richtigen Stelle, danach geht das Hauptmakro weiter | S12 | ✅ |
+| 64 | Not-Aus während des Untermakros → keine hängenden Tasten/Maustasten | S12 | ✅ |
+| 65 | Ziel umbenennen oder löschen → Wiedergabe startet nicht, Statuszeile nennt den kaputten Verweis | S12 | ✅ |
+| 66 | Zyklus (von Hand im JSON, A ruft B, B ruft A) → Wiedergabe startet nicht, Meldung zeigt die Kette | S12 | ✅ |
 | 67 | Schritt-Editor: Ziel eines `RUN_MACRO`-Schritts lässt sich ändern | S12 | ✅ |
-| 68 | Zeitplan-Lauf eines Makros mit Makro-Aufruf funktioniert | S12 | ⬜ |
+| 68 | Zeitplan-Lauf eines Makros mit Makro-Aufruf funktioniert | S12 | ✅ |
+| 69 | Aufnahme per Stopp-Knopf in der Aufnahme-Leiste beenden → letzter Schritt ist der letzte echte, kein `MOUSE_DOWN`/keine Anfahrt zur Leiste | S13 | ✅ |
+| 70 | Dasselbe mit „■ Stopp Aufnahme“ in der Werkzeugleiste und in der Kompakt-Karte | S13 | ✅ |
+| 71 | Aufnahme per Stopp-Hotkey beenden, nachdem zuletzt geklickt wurde → dieser letzte Klick bleibt erhalten | S13 | ✅ |
+| 72 | „Verwerfen“ → „Weiter aufnehmen“ → weiter aufnehmen und stoppen: weder der Verwerfen-Klick noch der Klick in der Rückfrage stehen im Makro; „Verwerfen“ bestätigt verwirft wie bisher | S13 | ✅ |
 
 Hinweis zu #9/#10: Die dortige Abnahme fand vermutlich bei 100 % Skalierung statt — der
 DPI-Bug (#23) trat erst bei 150 % zutage. Kein Widerspruch, aber #23/#24 sind die genauere

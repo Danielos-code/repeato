@@ -1,5 +1,6 @@
 package org.repeato.ui;
 
+import org.repeato.model.Macro;
 import org.repeato.model.MacroReference;
 import org.repeato.model.action.Action;
 import org.repeato.model.action.ClickAction;
@@ -123,6 +124,17 @@ public class ActionTableModel extends AbstractTableModel {
         actions.add(newRow, action);
         fireTableRowsInserted(newRow, newRow);
         return newRow;
+    }
+
+    /**
+     * Der Bearbeitungsstand als Makro: Kopfdaten von {@code saved}, Schritte aus der aktuellen
+     * Liste — gemeinsame Grundlage für „Speichern“ und „Play“ (`docs/plan.md` §27, Korrektur
+     * 2026-12-15). {@code saved} bleibt unverändert.
+     */
+    public Macro editedCopyOf(Macro saved) {
+        Macro edited = saved.copy();
+        edited.actions = snapshot();
+        return edited;
     }
 
     /** Unabhängige Kopie der aktuellen Liste, zum Bau des zu speichernden {@code Macro}. */

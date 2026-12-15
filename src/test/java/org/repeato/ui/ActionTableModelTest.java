@@ -2,6 +2,8 @@ package org.repeato.ui;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.repeato.model.CoordinateMode;
+import org.repeato.model.Macro;
 import org.repeato.model.MouseButton;
 import org.repeato.model.action.Action;
 import org.repeato.model.action.ClickAction;
@@ -309,5 +311,51 @@ class ActionTableModelTest {
 
         assertEquals(1, newRow);
         assertEquals(List.of(a, run), model.snapshot());
+    }
+
+    // --- Bearbeitungsstand als Makro (`docs/plan.md` §27, Korrektur 2026-12-15) ------------
+
+    @Test
+    void editedCopyOfUebernimmtKopfdatenUndSetztDieAktuellenSchritte() {
+        Macro gespeichert = new Macro();
+        gespeichert.description = "Login";
+        gespeichert.coordinateMode = CoordinateMode.SCREEN_RELATIVE;
+        gespeichert.actions = List.of(new WaitAction());
+        model.setActions(gespeichert.actions);
+        RunMacroAction aufruf = new RunMacroAction();
+        aufruf.macro = "b.macro.json";
+        model.insertAfter(0, aufruf);
+
+        Macro bearbeitet = model.editedCopyOf(gespeichert);
+
+        assertEquals("Login", bearbeitet.description);
+        assertEquals(CoordinateMode.SCREEN_RELATIVE, bearbeitet.coordinateMode);
+        assertEquals(2, bearbeitet.actions.size());
+        assertSame(aufruf, bearbeitet.actions.get(1));
+    }
+
+    @Test
+    void editedCopyOfLaesstDasGespeicherteMakroUnveraendert() {
+        Macro gespeichert = new Macro();
+        gespeichert.actions = List.of(new WaitAction());
+        model.setActions(gespeichert.actions);
+        model.insertAfter(0, new WaitAction());
+
+        Macro bearbeitet = model.editedCopyOf(gespeichert);
+
+        assertNotSame(gespeichert, bearbeitet);
+        assertEquals(1, gespeichert.actions.size());
+    }
+
+    @Test
+    void spaetereAenderungenAmModellWirkenNichtAufsGebauteMakro() {
+        Macro gespeichert = new Macro();
+        gespeichert.actions = List.of(new WaitAction());
+        model.setActions(gespeichert.actions);
+
+        Macro bearbeitet = model.editedCopyOf(gespeichert);
+        model.insertAfter(0, new WaitAction());
+
+        assertEquals(1, bearbeitet.actions.size());
     }
 }

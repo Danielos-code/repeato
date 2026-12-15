@@ -258,7 +258,8 @@ public class MainFrame extends JFrame {
     }
 
     private void registerHotkeyHandlers() {
-        hotkeys.on(ControlAction.TOGGLE_RECORDING, () -> SwingUtilities.invokeLater(this::toggleRecording));
+        hotkeys.on(ControlAction.TOGGLE_RECORDING,
+                () -> SwingUtilities.invokeLater(() -> toggleRecording(StopSource.HOTKEY)));
         hotkeys.on(ControlAction.START_PLAYBACK, () -> SwingUtilities.invokeLater(this::startPlayback));
         hotkeys.on(ControlAction.STOP, () -> SwingUtilities.invokeLater(this::notAus));
     }
@@ -388,7 +389,7 @@ public class MainFrame extends JFrame {
     private JToolBar buildToolBar() {
         mainToolBar = new JToolBar();
         mainToolBar.setFloatable(false);
-        recordButton.addActionListener(e -> toggleRecording());
+        recordButton.addActionListener(e -> toggleRecording(StopSource.OWN_UI));
         playButton.addActionListener(e -> startPlayback());
         stopButton.addActionListener(e -> onStopClicked());
         pauseButton.addActionListener(e -> togglePause());
@@ -851,8 +852,7 @@ public class MainFrame extends JFrame {
         if (currentLoaded == null) {
             return;
         }
-        Macro edited = currentLoaded.macro().copy();
-        edited.actions = actionTableModel.snapshot();
+        Macro edited = actionTableModel.editedCopyOf(currentLoaded.macro());
 
         if (saveCurrent(edited)) {
             setDirty(false);
@@ -893,9 +893,16 @@ public class MainFrame extends JFrame {
 
     // --- Aufnahme -----------------------------------------------------------------------
 
-    private void toggleRecording() {
+    /**
+     * Woher ein Aufnahme-Stopp kommt (`docs/plan.md` §28): Über die eigene Oberfläche
+     * ausgelöst, steht der auslösende Klick in der Aufnahme und muss heraus; per Hotkey
+     * ausgelöst, ist das letzte Mausereignis ein echtes und bleibt.
+     */
+    private enum StopSource { HOTKEY, OWN_UI }
+
+    private void toggleRecording(StopSource source) {
         if (recording) {
-            stopRecording();
+            stopRecording(source);
             return;
         }
         if (playing) {
@@ -946,11 +953,16 @@ public class MainFrame extends JFrame {
         playButton.setEnabled(false);
         setState(TrayIconController.State.RECORDING);
         setStatus("Aufnahme läuft …");
-        recordingBar = RecordingBar.show(stopRecordingHotkeyText(), this::stopRecording, this::discardRecording);
+        recordingBar = RecordingBar.show(stopRecordingHotkeyText(),
+                () -> stopRecording(StopSource.OWN_UI), this::discardRecording);
     }
 
-    private void stopRecording() {
-        List<RawEvent> events = endRecording();
+    private void stopRecording(StopSource source) {
+        endRecording();
+        if (source == StopSource.OWN_UI) {
+            recorder.removeTrailingClick();
+        }
+        List<RawEvent> events = recorder.events();
         if (events.isEmpty()) {
             setStatus("Aufnahme beendet — keine Ereignisse");
             return;
@@ -963,14 +975,27 @@ public class MainFrame extends JFrame {
 
     /**
      * „Verwerfen" in der Aufnahme-Leiste (Mockup 1c): beendet die Aufnahme ohne Speichern-Dialog.
-     * Mit Rückfrage, weil sonst eine lange Aufnahme mit einem Klick weg wäre — die Aufnahme läuft
-     * während der Rückfrage weiter, „Weiter aufnehmen" muss also nichts fortsetzen.
+     * Mit Rückfrage, weil sonst eine lange Aufnahme mit einem Klick weg wäre. Der Verwerfen-Klick
+     * fliegt sofort aus der Aufnahme, und solange die Rückfrage offen ist, ist der Recorder
+     * stummgeschaltet — sonst landeten bei „Weiter aufnehmen" beide Klicks mitten im Makro
+     * (`docs/plan.md` §28).
      */
     private void discardRecording() {
-        if (!recording || !confirmDiscardRecording()) {
+        if (!recording) {
             return;
         }
-        int discarded = endRecording().size();
+        recorder.removeTrailingClick();
+        recorder.setSuspended(true);
+        boolean confirmed = confirmDiscardRecording();
+        if (!recording) {
+            return; // während der Rückfrage per Hotkey gestoppt
+        }
+        if (!confirmed) {
+            recorder.setSuspended(false);
+            return;
+        }
+        endRecording();
+        int discarded = recorder.events().size();
         setStatus("Aufnahme verworfen (" + discarded + " Ereignisse nicht gespeichert)");
     }
 
@@ -994,16 +1019,16 @@ public class MainFrame extends JFrame {
 
     /**
      * Gemeinsamer Abschluss von Stoppen und Verwerfen: Hook abklemmen, Oberfläche zurückstellen,
-     * schwebende Leiste schließen — und die Rohereignisse für den Aufrufer zurückgeben.
+     * schwebende Leiste schließen. Danach kommt nichts mehr beim Recorder an, seine Ereignisse
+     * sind stabil.
      */
-    private List<RawEvent> endRecording() {
+    private void endRecording() {
         controlCenter.setRecorder(null);
         recording = false;
         recordButton.setText("● Aufnahme");
         enableRecordAndPlayButtons();
         setState(TrayIconController.State.IDLE);
         closeRecordingBar();
-        return recorder.events();
     }
 
     private void closeRecordingBar() {
@@ -1102,8 +1127,9 @@ public class MainFrame extends JFrame {
         return speed + " · " + repeats + (dryRunCheckBox.isSelected() ? " · Dry-Run" : "");
     }
 
+    /** Spielt den Bearbeitungsstand inklusive ungespeicherter Änderungen (`docs/plan.md` §27). */
     private void startPlaybackNow() {
-        Macro macro = currentLoaded.macro();
+        Macro macro = actionTableModel.editedCopyOf(currentLoaded.macro());
         double speedFactor = (double) speedSpinner.getValue();
         boolean infiniteRepeat = infiniteCheckBox.isSelected();
         int repeatCount = (int) repeatSpinner.getValue();
@@ -1228,7 +1254,7 @@ public class MainFrame extends JFrame {
         if (activeScheduledStartWindow != null) {
             activeScheduledStartWindow.cancel();
         } else if (recording) {
-            stopRecording();
+            stopRecording(StopSource.HOTKEY);
         } else if (playing) {
             stopPlayback();
         }
@@ -1324,7 +1350,7 @@ public class MainFrame extends JFrame {
 
     private void exitApplication() {
         if (recording) {
-            stopRecording(); // schließt die Aufnahme-Leiste mit
+            stopRecording(StopSource.OWN_UI); // Tray-Menü/Fensterschließen; schließt die Aufnahme-Leiste mit
         }
         if (player != null) {
             player.requestStop();
