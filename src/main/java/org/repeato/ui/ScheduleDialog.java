@@ -97,6 +97,8 @@ final class ScheduleDialog extends JDialog {
         JPanel primaryRow = new JPanel(new FlowLayout(FlowLayout.RIGHT, RepeatoTheme.BUTTON_ROW_GAP, 0));
         primaryRow.add(editButton);
         primaryRow.add(newButton);
+        Tooltips.attach(HelpTexts.SCHEDULE_EDIT, editButton);
+        Tooltips.attach(HelpTexts.SCHEDULE_NEW, newButton);
 
         JButton deleteLink = LinkButton.of("Löschen", RepeatoTheme.DANGER);
         deleteLink.addActionListener(e -> onDelete());

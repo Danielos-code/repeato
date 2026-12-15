@@ -89,6 +89,7 @@ final class MacroPickerDialog extends JDialog {
         insertButton.setEnabled(list.getModel().getSize() > 0);
         insertButton.addActionListener(e -> closeWith(Optional.ofNullable(list.getSelectedValue())));
         getRootPane().setDefaultButton(insertButton);
+        Tooltips.attach(HelpTexts.MACRO_PICKER_INSERT, insertButton);
 
         JPanel row = new JPanel(new FlowLayout(FlowLayout.RIGHT, RepeatoTheme.BUTTON_ROW_GAP, 0));
         row.setBorder(RepeatoTheme.footerPadding());

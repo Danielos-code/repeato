@@ -93,13 +93,13 @@ final class ScheduleEntryEditDialog extends JDialog {
         JPanel body = new JPanel();
         body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
         body.setBorder(RepeatoTheme.dialogPadding());
-        body.add(fieldColumn("Typ", typeControl.getComponent()));
+        body.add(Tooltips.with(HelpTexts.SCHEDULE_TYPE, fieldColumn("Typ", typeControl.getComponent())));
         body.add(Box.createVerticalStrut(12));
-        body.add(fieldColumn("Uhrzeit", timeRow()));
+        body.add(Tooltips.with(HelpTexts.SCHEDULE_TIME, fieldColumn("Uhrzeit", timeRow())));
         body.add(Box.createVerticalStrut(12));
-        body.add(fieldColumn("Datum (einmalig)", dateSpinner));
+        body.add(Tooltips.with(HelpTexts.SCHEDULE_DATE, fieldColumn("Datum (einmalig)", dateSpinner)));
         body.add(Box.createVerticalStrut(12));
-        body.add(fieldColumn("Wochentage (wöchentlich)", daysRow()));
+        body.add(Tooltips.with(HelpTexts.SCHEDULE_WEEKDAYS, fieldColumn("Wochentage (wöchentlich)", daysRow())));
 
         setContentPane(new JPanel(new BorderLayout()));
         getContentPane().add(body, BorderLayout.CENTER);

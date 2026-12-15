@@ -157,6 +157,7 @@ final class ScheduleOverviewDialog extends JDialog {
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, RepeatoTheme.BUTTON_ROW_GAP, 0));
         right.add(switchLabel);
         right.add(autostartSwitch);
+        Tooltips.attach(HelpTexts.SCHEDULE_AUTOSTART, switchLabel, autostartSwitch);
 
         JPanel row = new JPanel(new BorderLayout());
         row.setBorder(BorderFactory.createCompoundBorder(
@@ -197,6 +198,10 @@ final class ScheduleOverviewDialog extends JDialog {
 
     private static final class ActiveCellRenderer implements TableCellRenderer {
         private final ToggleSwitch toggle = new ToggleSwitch();
+
+        ActiveCellRenderer() {
+            Tooltips.attach(HelpTexts.SCHEDULE_ACTIVE, toggle);
+        }
 
         @Override
         public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
@@ -269,6 +274,10 @@ final class ScheduleOverviewDialog extends JDialog {
         fieldsRow.add(new JLabel(":"));
         fieldsRow.add(minuteSpinner);
         fieldsRow.add(addButton);
+        Tooltips.attach(HelpTexts.SCHEDULE_MACRO, macroCombo);
+        Tooltips.attach(HelpTexts.SCHEDULE_TYPE, typeControl.getComponent());
+        Tooltips.attach(HelpTexts.SCHEDULE_TIME, hourSpinner, minuteSpinner);
+        Tooltips.attach(HelpTexts.SCHEDULE_ADD, addButton);
 
         JLabel heading = new JLabel("NEUER ZEITPLAN");
         heading.setFont(heading.getFont().deriveFont(Font.PLAIN, 10.5f));

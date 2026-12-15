@@ -189,7 +189,7 @@ final class SettingsDialog extends JDialog {
     private void buildAllgemein(JPanel panel) {
         macrosDirectoryField = new JTextField(
                 settings.macrosDirectory != null ? settings.macrosDirectory : "", 20);
-        addColumn(panel, fieldColumn("Speicherort der Makros", macrosDirectoryPanel()));
+        addField(panel, "Speicherort der Makros", macrosDirectoryPanel(), HelpTexts.SETTINGS_MACROS_DIRECTORY);
         addColumn(panel, note("leer = Standard, wirkt erst nach Neustart"));
         addStrut(panel, 20);
 
@@ -201,6 +201,8 @@ final class SettingsDialog extends JDialog {
         absoluteCard.addMouseListener(coordinateModeClick(CoordinateMode.ABSOLUTE));
         screenRelativeCard.setSelected(selectedCoordinateMode == CoordinateMode.SCREEN_RELATIVE);
         absoluteCard.setSelected(selectedCoordinateMode == CoordinateMode.ABSOLUTE);
+        Tooltips.attach(HelpTexts.SETTINGS_COORDINATES_SCREEN_RELATIVE, screenRelativeCard);
+        Tooltips.attach(HelpTexts.SETTINGS_COORDINATES_ABSOLUTE, absoluteCard);
 
         JPanel cardsRow = new JPanel(new GridLayout(1, 2, 10, 0));
         cardsRow.add(screenRelativeCard);
@@ -221,69 +223,69 @@ final class SettingsDialog extends JDialog {
 
     private void buildHotkeys(JPanel panel) {
         toggleRecordingField = new JTextField(HotkeyText.format(settings.hotkeyToggleRecording), 16);
-        addColumn(panel, fieldColumn("Hotkey Aufnahme", toggleRecordingField));
+        addField(panel, "Hotkey Aufnahme", toggleRecordingField, HelpTexts.SETTINGS_HOTKEY_RECORD);
         addStrut(panel, 12);
         startPlaybackField = new JTextField(HotkeyText.format(settings.hotkeyStartPlayback), 16);
-        addColumn(panel, fieldColumn("Hotkey Wiedergabe", startPlaybackField));
+        addField(panel, "Hotkey Wiedergabe", startPlaybackField, HelpTexts.SETTINGS_HOTKEY_PLAY);
         addStrut(panel, 12);
         stopField = new JTextField(HotkeyText.format(settings.hotkeyStop), 16);
-        addColumn(panel, fieldColumn("Hotkey Stopp", stopField));
+        addField(panel, "Hotkey Stopp", stopField, HelpTexts.SETTINGS_HOTKEY_STOP);
         addStrut(panel, 6);
         addColumn(panel, note("kommagetrennte Tastennamen, z. B. CTRL,ALT,R"));
     }
 
     private void buildWiedergabe(JPanel panel) {
         repeatPauseSpinner = new JSpinner(new SpinnerNumberModel(settings.repeatPauseMs, 0, 60_000, 100));
-        addColumn(panel, fieldColumn("Pause zwischen Wiederholungen (ms)", repeatPauseSpinner));
+        addField(panel, "Pause zwischen Wiederholungen (ms)", repeatPauseSpinner, HelpTexts.SETTINGS_REPEAT_PAUSE);
         addStrut(panel, 14);
 
         delayCapEnabledSwitch = new ToggleSwitch(settings.delayCapEnabled);
-        addColumn(panel, switchRow("Delay-Kappung aktiv", delayCapEnabledSwitch));
+        addSwitch(panel, "Delay-Kappung aktiv", delayCapEnabledSwitch, HelpTexts.SETTINGS_DELAY_CAP);
         addStrut(panel, 8);
         delayCapSpinner = new JSpinner(new SpinnerNumberModel(settings.delayCapMs, 0, 60_000, 100));
         delayCapSpinner.setEnabled(settings.delayCapEnabled);
         delayCapEnabledSwitch.addActionListener(e -> delayCapSpinner.setEnabled(delayCapEnabledSwitch.isSelected()));
-        addColumn(panel, fieldColumn("Maximalwert (ms)", delayCapSpinner));
+        addField(panel, "Maximalwert (ms)", delayCapSpinner, HelpTexts.SETTINGS_DELAY_CAP_MAX);
         addStrut(panel, 14);
 
         countdownManualSpinner = new JSpinner(new SpinnerNumberModel(settings.countdownSecondsManual, 0, 60, 1));
-        addColumn(panel, fieldColumn("Countdown manuell (s)", countdownManualSpinner));
+        addField(panel, "Countdown manuell (s)", countdownManualSpinner, HelpTexts.SETTINGS_COUNTDOWN_MANUAL);
         addStrut(panel, 12);
         countdownScheduledSpinner = new JSpinner(new SpinnerNumberModel(settings.countdownSecondsScheduled, 0, 300, 1));
-        addColumn(panel, fieldColumn("Countdown Zeitplan (s)", countdownScheduledSpinner));
+        addField(panel, "Countdown Zeitplan (s)", countdownScheduledSpinner, HelpTexts.SETTINGS_COUNTDOWN_SCHEDULED);
         addStrut(panel, 12);
 
         typeTextIntervalSpinner = new JSpinner(new SpinnerNumberModel(settings.typeTextIntervalMs, 0, 1000, 5));
-        addColumn(panel, fieldColumn("Tippintervall (ms)", typeTextIntervalSpinner));
+        addField(panel, "Tippintervall (ms)", typeTextIntervalSpinner, HelpTexts.SETTINGS_TYPE_TEXT_INTERVAL);
     }
 
     private void buildDarstellung(JPanel panel) {
         themeControl = new SegmentedControl(List.of("Hell", "Dunkel"), settings.isDarkTheme() ? 1 : 0);
-        addColumn(panel, switchRow("Theme", themeControl.getComponent()));
+        addSwitch(panel, "Theme", themeControl.getComponent(), HelpTexts.SETTINGS_THEME);
         addStrut(panel, 14);
 
         compactModeSwitch = new ToggleSwitch(settings.compactMode);
-        addColumn(panel, switchRow("Kompakt-Modus beim Start", compactModeSwitch));
+        addSwitch(panel, "Kompakt-Modus beim Start", compactModeSwitch, HelpTexts.SETTINGS_COMPACT_MODE);
     }
 
     private void buildErweitert(JPanel panel) {
         screenshotsEnabledSwitch = new ToggleSwitch(settings.screenshotsEnabled);
-        addColumn(panel, switchRow("Klick-Screenshots aktiv", screenshotsEnabledSwitch));
+        addSwitch(panel, "Klick-Screenshots aktiv", screenshotsEnabledSwitch, HelpTexts.SETTINGS_SCREENSHOTS);
         addStrut(panel, 14);
 
         screenshotWidthSpinner = new JSpinner(new SpinnerNumberModel(settings.screenshotWidth, 20, 800, 10));
-        addColumn(panel, fieldColumn("Ausschnittbreite (px)", screenshotWidthSpinner));
+        addField(panel, "Ausschnittbreite (px)", screenshotWidthSpinner, HelpTexts.SETTINGS_SCREENSHOT_WIDTH);
         addStrut(panel, 12);
         screenshotHeightSpinner = new JSpinner(new SpinnerNumberModel(settings.screenshotHeight, 20, 800, 10));
-        addColumn(panel, fieldColumn("Ausschnitthöhe (px)", screenshotHeightSpinner));
+        addField(panel, "Ausschnitthöhe (px)", screenshotHeightSpinner, HelpTexts.SETTINGS_SCREENSHOT_HEIGHT);
         addStrut(panel, 14);
 
         mouseSampleIntervalSpinner = new JSpinner(
                 new SpinnerNumberModel((int) settings.mouseSampleIntervalMs, 1, 1000, 5));
-        addColumn(panel, fieldColumn("Abtastintervall Maus (ms)", mouseSampleIntervalSpinner));
+        addField(panel, "Abtastintervall Maus (ms)", mouseSampleIntervalSpinner, HelpTexts.SETTINGS_MOUSE_SAMPLE_INTERVAL);
         addStrut(panel, 12);
         mouseSampleDistanceSpinner = new JSpinner(new SpinnerNumberModel(settings.mouseSampleDistancePx, 1, 100, 1));
-        addColumn(panel, fieldColumn("Abtastdistanz Maus (px)", mouseSampleDistanceSpinner));
+        addField(panel, "Abtastdistanz Maus (px)", mouseSampleDistanceSpinner, HelpTexts.SETTINGS_MOUSE_SAMPLE_DISTANCE);
     }
 
     // --- Speichern ------------------------------------------------------------------------
@@ -368,6 +370,16 @@ final class SettingsDialog extends JDialog {
         component.setAlignmentX(Component.LEFT_ALIGNMENT);
         component.setMaximumSize(new Dimension(Integer.MAX_VALUE, component.getPreferredSize().height));
         panel.add(component);
+    }
+
+    /** Beschriftetes Feld samt Hilfe-Tooltip (S15, `docs/plan.md` §30) auf Beschriftung und Feld. */
+    private static void addField(JPanel panel, String label, JComponent field, String help) {
+        addColumn(panel, Tooltips.with(help, fieldColumn(label, field)));
+    }
+
+    /** Schalterzeile samt Hilfe-Tooltip (S15, `docs/plan.md` §30) auf Beschriftung und Schalter. */
+    private static void addSwitch(JPanel panel, String label, JComponent control, String help) {
+        addColumn(panel, Tooltips.with(help, switchRow(label, control)));
     }
 
     private static void addStrut(JPanel panel, int height) {

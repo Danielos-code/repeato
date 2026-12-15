@@ -135,7 +135,7 @@ final class ActionEditDialog extends JDialog {
             textArea = new JTextArea(typeText.text != null ? typeText.text : "", 5, 30);
             textArea.setLineWrap(true);
             textArea.setWrapStyleWord(true);
-            return fieldAboveDelay("Text", new JScrollPane(textArea));
+            return fieldAboveDelay("Text", Tooltips.with(HelpTexts.STEP_TEXT, new JScrollPane(textArea)));
         }
         if (action instanceof RunMacroAction run) {
             List<String> choices = new ArrayList<>(macroRefs);
@@ -145,19 +145,19 @@ final class ActionEditDialog extends JDialog {
             targetCombo = new JComboBox<>(choices.toArray(String[]::new));
             targetCombo.setRenderer(new MacroPickerDialog.ReferenceRenderer());
             targetCombo.setSelectedItem(run.macro);
-            return fieldAboveDelay("Ziel-Makro", targetCombo);
+            return fieldAboveDelay("Ziel-Makro", Tooltips.with(HelpTexts.STEP_TARGET_MACRO, targetCombo));
         }
         if (action instanceof PointerAction pointer) {
             xSpinner = new JSpinner(new SpinnerNumberModel(pointer.x, -1e6, 1e6, 1));
             ySpinner = new JSpinner(new SpinnerNumberModel(pointer.y, -1e6, 1e6, 1));
             JPanel row = new JPanel(new GridLayout(1, 3, 10, 0));
             row.setAlignmentX(Component.LEFT_ALIGNMENT);
-            row.add(fieldColumn("X", xSpinner));
-            row.add(fieldColumn("Y", ySpinner));
-            row.add(fieldColumn("Pause (ms)", delaySpinner));
+            row.add(Tooltips.with(HelpTexts.STEP_COORDINATE, fieldColumn("X", xSpinner)));
+            row.add(Tooltips.with(HelpTexts.STEP_COORDINATE, fieldColumn("Y", ySpinner)));
+            row.add(delayColumn());
             return row;
         }
-        return fieldColumn("Pause (ms)", delaySpinner);
+        return delayColumn();
     }
 
     /** Typspezifisches Hauptfeld, darunter die Pause — für Schritte mit genau einem großen Feld. */
@@ -167,8 +167,13 @@ final class ActionEditDialog extends JDialog {
         column.setAlignmentX(Component.LEFT_ALIGNMENT);
         column.add(fieldColumn(label, field));
         column.add(Box.createVerticalStrut(12));
-        column.add(fieldColumn("Pause (ms)", delaySpinner));
+        column.add(delayColumn());
         return column;
+    }
+
+    /** Pause-Feld samt Hilfe-Tooltip — gehört zu jedem Schritttyp. */
+    private JPanel delayColumn() {
+        return Tooltips.with(HelpTexts.STEP_DELAY, fieldColumn("Pause (ms)", delaySpinner));
     }
 
     private Component screenshotBox(Icon thumbnail) {

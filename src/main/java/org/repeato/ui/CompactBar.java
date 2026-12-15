@@ -63,7 +63,7 @@ final class CompactBar extends JWindow {
         expand.setBorderPainted(false);
         expand.setFocusPainted(false);
         expand.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        expand.setToolTipText("Vollansicht");
+        Tooltips.attach(HelpTexts.COMPACT_EXPAND, expand);
         expand.addActionListener(e -> onExpand.run());
 
         JPanel header = new JPanel(new BorderLayout());

@@ -144,6 +144,8 @@ public class MainFrame extends JFrame {
     private final JButton moveStepDownButton = new JButton("▼");
     private final JButton saveStepsButton = new JButton("Speichern");
     private final JButton insertMacroCallButton = new JButton("Makro-Aufruf einfügen…");
+    private final JLabel speedLabel = new JLabel("Geschwindigkeit:");
+    private final JLabel repeatLabel = new JLabel("Wiederholungen:");
 
     private JSplitPane splitPane;
     private JPanel extraControlsPanel;
@@ -286,6 +288,8 @@ public class MainFrame extends JFrame {
         compactModeMenuItem = new JCheckBoxMenuItem("Kompakter Modus", settings.compactMode);
         compactModeMenuItem.addActionListener(e -> onCompactModeToggled(compactModeMenuItem.isSelected()));
         viewMenu.add(compactModeMenuItem);
+        Tooltips.attach(HelpTexts.MENU_DARK_THEME, darkThemeMenuItem);
+        Tooltips.attach(HelpTexts.MENU_COMPACT_MODE, compactModeMenuItem);
         return viewMenu;
     }
 
@@ -294,6 +298,7 @@ public class MainFrame extends JFrame {
         JMenuItem openSettings = new JMenuItem("Einstellungen…");
         openSettings.addActionListener(e -> openSettingsDialog());
         menu.add(openSettings);
+        Tooltips.attach(HelpTexts.MENU_SETTINGS, openSettings);
         return menu;
     }
 
@@ -308,6 +313,7 @@ public class MainFrame extends JFrame {
         trySaveSettings();
         screenshotsCheckBox.setSelected(settings.screenshotsEnabled);
         hotkeys.rebind(settings.hotkeyBindings());
+        updateHotkeyTooltips();
 
         boolean darkAfter = settings.isDarkTheme();
         if (darkAfter != darkBefore) {
@@ -339,6 +345,9 @@ public class MainFrame extends JFrame {
         JCheckBoxMenuItem minimizedItem = new JCheckBoxMenuItem("Minimiert im Tray starten", settings.startMinimizedToTray);
         minimizedItem.addActionListener(e -> onStartMinimizedToggled(minimizedItem));
         scheduleMenu.add(minimizedItem);
+        Tooltips.attach(HelpTexts.MENU_SCHEDULE_OVERVIEW, overviewItem);
+        Tooltips.attach(HelpTexts.MENU_AUTOSTART, autostartMenuItem);
+        Tooltips.attach(HelpTexts.MENU_START_MINIMIZED, minimizedItem);
 
         return scheduleMenu;
     }
@@ -407,16 +416,32 @@ public class MainFrame extends JFrame {
 
         extraControlsPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         extraControlsPanel.add(pauseButton);
-        extraControlsPanel.add(new JLabel("Geschwindigkeit:"));
+        extraControlsPanel.add(speedLabel);
         extraControlsPanel.add(speedPresets.getComponent());
         extraControlsPanel.add(speedSpinner);
-        extraControlsPanel.add(new JLabel("Wiederholungen:"));
+        extraControlsPanel.add(repeatLabel);
         extraControlsPanel.add(repeatSpinner);
-        extraControlsPanel.add(toggleWithLabel(infiniteCheckBox, "endlos"));
-        extraControlsPanel.add(toggleWithLabel(dryRunCheckBox, "Dry-Run"));
-        extraControlsPanel.add(toggleWithLabel(screenshotsCheckBox, "Screenshots"));
+        extraControlsPanel.add(toggleWithLabel(infiniteCheckBox, "endlos", HelpTexts.INFINITE));
+        extraControlsPanel.add(toggleWithLabel(dryRunCheckBox, "Dry-Run", HelpTexts.DRY_RUN));
+        extraControlsPanel.add(toggleWithLabel(screenshotsCheckBox, "Screenshots", HelpTexts.SCREENSHOTS));
         mainToolBar.add(extraControlsPanel);
+        attachToolbarHelp();
         return mainToolBar;
+    }
+
+    /** Hilfe-Tooltips der Werkzeugleiste (S15, `docs/plan.md` §30). */
+    private void attachToolbarHelp() {
+        updateHotkeyTooltips();
+        Tooltips.attach(HelpTexts.PAUSE, pauseButton);
+        Tooltips.attach(HelpTexts.SPEED, speedSpinner, speedPresets.getComponent(), speedLabel);
+        Tooltips.attach(HelpTexts.REPEAT, repeatSpinner, repeatLabel);
+    }
+
+    /** Aufnahme/Wiedergabe/Stopp nennen ihr Tastenkürzel — nach jeder Hotkey-Änderung neu setzen. */
+    private void updateHotkeyTooltips() {
+        Tooltips.attach(TooltipText.withHotkey(HelpTexts.RECORD, settings.hotkeyToggleRecording), recordButton);
+        Tooltips.attach(TooltipText.withHotkey(HelpTexts.PLAY, settings.hotkeyStartPlayback), playButton);
+        Tooltips.attach(TooltipText.withHotkey(HelpTexts.STOP, settings.hotkeyStop), stopButton);
     }
 
     /** Play/Stop im Akzent-/Neutral-Look, Aufnahme in Gefahrenfarbe (Mockup 1a, `docs/plan.md` §26). */
@@ -443,11 +468,12 @@ public class MainFrame extends JFrame {
         });
     }
 
-    private JPanel toggleWithLabel(ToggleSwitch toggle, String label) {
+    private JPanel toggleWithLabel(ToggleSwitch toggle, String label, String help) {
         JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         panel.setOpaque(false);
         panel.add(toggle);
         panel.add(new JLabel(label));
+        Tooltips.attach(help, panel);
         return panel;
     }
 
@@ -516,6 +542,12 @@ public class MainFrame extends JFrame {
         toolBar.add(insertMacroCallButton);
         toolBar.addSeparator();
         toolBar.add(saveStepsButton);
+        Tooltips.attach(HelpTexts.EDIT_STEP, editStepButton);
+        Tooltips.attach(HelpTexts.DELETE_STEP, deleteStepButton);
+        Tooltips.attach(HelpTexts.MOVE_STEP_UP, moveStepUpButton);
+        Tooltips.attach(HelpTexts.MOVE_STEP_DOWN, moveStepDownButton);
+        Tooltips.attach(HelpTexts.INSERT_MACRO_CALL, insertMacroCallButton);
+        Tooltips.attach(HelpTexts.SAVE_STEPS, saveStepsButton);
         updateStepButtons();
         return toolBar;
     }
@@ -627,6 +659,9 @@ public class MainFrame extends JFrame {
         move.addActionListener(e -> moveMacro(entry));
         JMenuItem schedule = new JMenuItem("Zeitplan…");
         schedule.addActionListener(e -> new ScheduleDialog(this, entry, scheduleStore, store, scheduler).setVisible(true));
+        Tooltips.attach(HelpTexts.MENU_RENAME, rename);
+        Tooltips.attach(HelpTexts.MENU_MOVE, move);
+        Tooltips.attach(HelpTexts.MENU_SCHEDULE, schedule);
         menu.add(rename);
         menu.add(move);
         menu.add(schedule);
@@ -649,6 +684,7 @@ public class MainFrame extends JFrame {
         delete.putClientProperty("FlatLaf.style", "foreground:" + RepeatoTheme.DANGER_HEX);
         delete.setEnabled(!recording && !playing);
         delete.addActionListener(e -> deleteEntry(target));
+        Tooltips.attach(HelpTexts.MENU_DELETE, delete);
         return delete;
     }
 
@@ -1522,6 +1558,8 @@ public class MainFrame extends JFrame {
         }
         RepeatoTheme.apply(dark);
         SwingUtilities.updateComponentTreeUI(this);
+        // Der L&F-Wechsel baut Unterkomponenten (z. B. Spinner-Pfeilknöpfe) neu — ohne Tooltip.
+        attachToolbarHelp();
     }
 
     private void onCompactModeToggled(boolean compact) {

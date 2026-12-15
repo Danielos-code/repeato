@@ -887,6 +887,7 @@ Vom Nutzer auf Windows bzw. in einer Linux-Xorg-Sitzung durchzuführen:
 - [ ] Schritt-Editor: Duplizieren/Nach oben/Nach unten/Löschen wirken sofort und schließen den Dialog (S-UI4)
 - [ ] Makro läuft nach Löschen des `.thumbs`-Ordners weiterhin
 - [ ] Rechtsklick → „Löschen…“ an Makro und Kategorie: Rückfrage nennt Zeitpläne und Aufrufer, Makro bzw. Ordner landet im Papierkorb, Zeitpläne sind weg (S14)
+- [ ] Hilfe-Tooltips erscheinen nach kurzem Verweilen an Schaltflächen, Spinnern (auch über dem Eingabefeld), Segmenten und Einstellungen; Aufnahme/Wiedergabe/Stopp nennen das aktuelle Tastenkürzel (S15)
 - [ ] Autostart-Häkchen legt den Eintrag an und entfernt ihn wieder
 
 ---
@@ -1849,3 +1850,66 @@ loszuwerden. §19 führt Löschen nicht als bewusste Auslassung, es fehlte einfa
 - Rückgängig innerhalb der App; dafür gibt es den Papierkorb.
 - Wiederherstellen der Zeitpläne beim Zurückholen aus dem Papierkorb.
 - Umschreiben oder Entfernen der `RUN_MACRO`-Schritte in den Aufrufern.
+
+---
+
+## 30. Hilfe-Tooltips an Schaltflächen und Einstellungen (S15, umgesetzt 2026-12-15)
+
+Nutzerwunsch: Bleibt die Maus über einer Schaltfläche oder Einstellung stehen, erscheint nach
+kurzer Zeit ein kleines Popup mit einer Erklärung. Bisher hat genau ein Bedienelement einen
+Tooltip (das „⤢" der Kompaktleiste).
+
+### Ansatz
+
+- **Swing-Bordmittel statt Eigenbau.** `setToolTipText` + `ToolTipManager`; FlatLaf zeichnet
+  die Tooltips bereits passend zu Hell/Dunkel. Kein eigenes Popup-Fenster.
+- **Timing global in `Main`:** Verzögerung bis zum Erscheinen ca. **600 ms** (Swing-Standard
+  750 ms), Anzeigedauer auf **20 s** angehoben (Standard 4 s reicht für zwei Sätze nicht).
+- **Alle Texte zentral in einer Klasse `ui/HelpTexts`** (Konstanten, nach Fenster gruppiert),
+  nicht verstreut im Layout-Code. So lassen sich Ton und Länge an einer Stelle pflegen.
+- **Zeilenumbruch:** Swing-Tooltips brechen nicht um. Ein reiner Text-Helfer
+  `TooltipText.wrap(String)` (Muster wie `DurationText`/`DeletionPromptText`) erzeugt
+  `<html>` mit fester Breite (~300 px), escaped `<`, `>`, `&` und lässt kurze Texte unverändert.
+  Dieser Helfer ist der automatisiert testbare Teil (TDD); alles andere ist UI und wird manuell
+  abgenommen.
+- **Fallstricke beim Anbringen** (deshalb ein Helfer `Tooltips.attach(text, components…)`):
+  - `JSpinner`: Der Tooltip am Spinner erscheint nicht über dem Eingabefeld — er muss auch an
+    `((DefaultEditor) spinner.getEditor()).getTextField()` und die Pfeilknöpfe.
+  - `SegmentedControl` ist ein Panel mit Kind-Buttons — Tooltip an jedes Segment.
+  - In Einstellungszeilen kommt der Tooltip an **Beschriftung und Bedienelement**, damit das
+    Verweilen auf dem Text genauso hilft. `fieldColumn`/`switchRow` bekommen dafür einen
+    optionalen Hilfetext-Parameter.
+- **Architektur:** Rein UI-Schicht, kein Kern-Code betroffen, kein Dateiformat-/Settings-Feld.
+
+### Umfang (welche Elemente einen Tooltip bekommen)
+
+1. **Hauptfenster:** Aufnahme, Wiedergabe, Stopp, Pause, Trockenlauf, Screenshots,
+   Geschwindigkeit (Spinner + Presets), Wiederholungen, Endlos, Schritt-Werkzeuge
+   (Bearbeiten, Löschen, ▲/▼, Speichern, Makro-Aufruf einfügen).
+2. **Menüs:** Dunkles Thema, Kompakter Modus, Zeitplan-Übersicht, Autostart, Minimiert starten,
+   Kontextmenü im Makrobaum (Umbenennen, Verschieben, Zeitplan, Löschen).
+3. **Einstellungsdialog:** jede Einstellung (Arbeitsverzeichnis, drei Hotkeys,
+   Koordinatenmodus, Wiederholungspause, Delay-Kappung, Countdowns, Tippintervall, Theme,
+   Kompaktmodus, Screenshots + Größe, Maus-Abtastschwellen).
+4. **Schritt-Bearbeiten-Dialog, Zeitplan-Dialoge:** Felder, deren Bedeutung nicht offensichtlich
+   ist (Verzögerung, Ziel/Koordinaten, Zeitplantyp, Autostart-Schalter).
+5. **Kompaktleiste:** alle Knöpfe.
+
+Nicht: „Abbrechen"/„Speichern"/„OK" in Dialogen (selbsterklärend), Overlays über fremden
+Anwendungen (Aufnahme-Leiste, Countdown — dort stört ein Popup eher), Tabellenzeilen.
+
+### Mit dem Nutzer entschieden (2026-12-15)
+
+- **Hotkey im Tooltip: ja.** Aufnahme, Wiedergabe und Stopp nennen ihr Tastenkürzel in einer
+  zweiten Zeile („Tastenkürzel: Strg+Umschalt+R"), gelesen aus den Einstellungen und nach dem
+  Speichern des Einstellungsdialogs aktualisiert. Ist kein Kürzel belegt, entfällt die Zeile.
+- **Grund für ausgegraute Knöpfe: nicht in S15** (zustandsabhängige Logik, siehe unten).
+- **Kein Ein-/Ausschalter** für Tooltips (YAGNI).
+
+### Bewusst nicht in S15
+
+- Eigenes Hilfefenster, F1-Hilfe, „Was ist das?"-Modus.
+- Tooltips auf Tabellenzeilen/Makrobaum-Einträgen.
+- Mehrsprachigkeit (alle Texte deutsch).
+- Tooltips, die den Grund für einen deaktivierten Knopf nennen.
+- Ein Schalter, um Tooltips abzuschalten.
