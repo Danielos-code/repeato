@@ -19,8 +19,13 @@ import org.repeato.model.action.MoveAction;
 import org.repeato.model.action.ScrollAction;
 import org.repeato.model.action.TypeTextAction;
 import org.repeato.model.action.WaitAction;
+import org.repeato.model.action.RunMacroAction;
 
 import java.awt.event.KeyEvent;
+import java.nio.file.NoSuchFileException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -515,5 +520,165 @@ class PlayerTest {
             }
             Thread.sleep(5);
         }
+    }
+
+    // --- RUN_MACRO (`docs/plan.md` §27) ---------------------------------------------------
+
+    private final Map<String, Macro> library = new HashMap<>();
+    private final List<String> resolved = new ArrayList<>();
+    private final Player callingPlayer = new Player(sink, time, path -> {
+        resolved.add(path);
+        Macro m = library.get(path);
+        if (m == null) {
+            throw new NoSuchFileException(path);
+        }
+        return m;
+    });
+
+    private static ClickAction absoluteClick(int x, int y) {
+        ClickAction click = new ClickAction();
+        click.x = x;
+        click.y = y;
+        click.button = MouseButton.LEFT;
+        click.count = 1;
+        return click;
+    }
+
+    private static RunMacroAction runMacro(String target) {
+        RunMacroAction run = new RunMacroAction();
+        run.macro = target;
+        return run;
+    }
+
+    @Test
+    void spieltUntermakroAnDerAufrufstelleUndMachtDanachWeiter() {
+        library.put("sub.macro.json", macro(CoordinateMode.ABSOLUTE, absoluteClick(5, 5)));
+        Macro main = macro(CoordinateMode.ABSOLUTE, absoluteClick(1, 1), runMacro("sub.macro.json"), absoluteClick(9, 9));
+
+        PlaybackResult result = callingPlayer.play(main, "haupt.macro.json", PlaybackOptions.defaults());
+
+        assertEquals(PlaybackStatus.COMPLETED, result.status());
+        assertEquals(List.of("moveMouse(1,1)", "mouseDown(LEFT)", "mouseUp(LEFT)",
+                "moveMouse(5,5)", "mouseDown(LEFT)", "mouseUp(LEFT)",
+                "moveMouse(9,9)", "mouseDown(LEFT)", "mouseUp(LEFT)"), sink.calls);
+        assertEquals(4, result.actionsExecuted(), "drei Hauptschritte plus ein Untermakro-Schritt");
+    }
+
+    @Test
+    void untermakroNutztSeinenEigenenKoordinatenmodus() {
+        ScreenInfo screen = new ScreenInfo(0, true, 0, 0, 1000, 1000);
+        sink.screens(List.of(screen));
+        library.put("sub.macro.json", macro(CoordinateMode.ABSOLUTE, absoluteClick(100, 200)));
+        Macro main = macro(CoordinateMode.SCREEN_RELATIVE, runMacro("sub.macro.json"));
+        main.recordedScreens = List.of(screen);
+
+        callingPlayer.play(main, "haupt.macro.json", PlaybackOptions.defaults());
+
+        assertEquals("moveMouse(100,200)", sink.calls.get(0));
+    }
+
+    @Test
+    void geschwindigkeitDesAufrufersGiltImUntermakro() {
+        WaitAction wait = new WaitAction();
+        wait.delay = 1000;
+        library.put("sub.macro.json", macro(CoordinateMode.ABSOLUTE, wait));
+        RunMacroAction run = runMacro("sub.macro.json");
+        run.delay = 400;
+
+        callingPlayer.play(macro(CoordinateMode.ABSOLUTE, run), "haupt.macro.json",
+                new PlaybackOptions(false, 15, 2.0, false, 1, 500, 0));
+
+        assertEquals(List.of(200L, 500L), time.sleeps);
+    }
+
+    @Test
+    void notAusImUntermakroRaeumtGedrueckteTastenAuf() {
+        KeyDownAction ctrl = new KeyDownAction();
+        ctrl.key = "CTRL";
+        WaitAction wait = new WaitAction();
+        wait.delay = 1000;
+        library.put("sub.macro.json", macro(CoordinateMode.ABSOLUTE, ctrl, wait, absoluteClick(5, 5)));
+        time.interruptAtCall(1, callingPlayer::requestStop);
+
+        PlaybackResult result = callingPlayer.play(
+                macro(CoordinateMode.ABSOLUTE, runMacro("sub.macro.json"), absoluteClick(9, 9)),
+                "haupt.macro.json", PlaybackOptions.defaults());
+
+        assertEquals(PlaybackStatus.ABORTED, result.status());
+        assertEquals(List.of("keyDown(" + KeyEvent.VK_CONTROL + ")", "keyUp(" + KeyEvent.VK_CONTROL + ")"), sink.calls);
+    }
+
+    @Test
+    void pauseUndNotAusGreifenZwischenZweiUntermakroSchritten() throws InterruptedException {
+        WaitAction firstDelay = new WaitAction();
+        firstDelay.delay = 10;
+        library.put("sub.macro.json", macro(CoordinateMode.ABSOLUTE, firstDelay, absoluteClick(2, 2)));
+        time.runOnCall(1, callingPlayer::requestPause);
+        PlaybackResult[] result = new PlaybackResult[1];
+        Thread playbackThread = new Thread(() -> result[0] = callingPlayer.play(
+                macro(CoordinateMode.ABSOLUTE, runMacro("sub.macro.json"), absoluteClick(9, 9)),
+                "haupt.macro.json", PlaybackOptions.defaults()));
+        playbackThread.start();
+
+        awaitState(playbackThread, Thread.State.WAITING);
+        callingPlayer.requestStop();
+        playbackThread.join(2000);
+
+        assertFalse(playbackThread.isAlive());
+        assertEquals(PlaybackStatus.ABORTED, result[0].status());
+        assertTrue(sink.calls.isEmpty(), sink.calls.toString());
+    }
+
+    @Test
+    void kaputterVerweisVerhindertDenStartOhneEineEingabe() {
+        Macro main = macro(CoordinateMode.ABSOLUTE, absoluteClick(1, 1), runMacro("weg.macro.json"));
+
+        PlaybackResult result = callingPlayer.play(main, "haupt.macro.json", PlaybackOptions.defaults());
+
+        assertEquals(PlaybackStatus.ERROR, result.status());
+        assertEquals(0, result.actionsExecuted());
+        assertTrue(sink.calls.isEmpty());
+        assertTrue(result.errorMessage().contains("weg.macro.json"), result.errorMessage());
+    }
+
+    @Test
+    void selbstaufrufVerhindertDenStart() {
+        Macro main = macro(CoordinateMode.ABSOLUTE, runMacro("haupt.macro.json"));
+
+        PlaybackResult result = callingPlayer.play(main, "haupt.macro.json", PlaybackOptions.defaults());
+
+        assertEquals(PlaybackStatus.ERROR, result.status());
+        assertTrue(sink.calls.isEmpty());
+    }
+
+    @Test
+    void playerOhneAblageLehntMakroAufrufAb() {
+        PlaybackResult result = player.play(macro(CoordinateMode.ABSOLUTE, runMacro("sub.macro.json")),
+                PlaybackOptions.defaults());
+
+        assertEquals(PlaybackStatus.ERROR, result.status());
+        assertTrue(sink.calls.isEmpty());
+    }
+
+    @Test
+    void dryRunProtokolliertDenAufrufUndDieUntermakroSchritte() {
+        library.put("sub.macro.json", macro(CoordinateMode.ABSOLUTE, absoluteClick(5, 5)));
+
+        PlaybackResult result = callingPlayer.play(macro(CoordinateMode.ABSOLUTE, runMacro("sub.macro.json")),
+                "haupt.macro.json", new PlaybackOptions(true, 15, 1.0, false, 1, 500, 0));
+
+        assertEquals(List.of("RUN_MACRO sub.macro.json", "MOVE 5,5", "MOUSE_DOWN LEFT", "MOUSE_UP LEFT"), result.log());
+        assertTrue(sink.calls.isEmpty());
+    }
+
+    @Test
+    void untermakroWirdBeiWiederholungenNurEinmalGeladen() {
+        library.put("sub.macro.json", macro(CoordinateMode.ABSOLUTE, absoluteClick(5, 5)));
+
+        PlaybackResult result = callingPlayer.play(macro(CoordinateMode.ABSOLUTE, runMacro("sub.macro.json")),
+                "haupt.macro.json", new PlaybackOptions(false, 15, 1.0, false, 3, 0, 0));
+
+        assertEquals(3, result.runsCompleted());
+        assertEquals(List.of("sub.macro.json"), resolved);
     }
 }

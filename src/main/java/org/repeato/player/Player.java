@@ -1,5 +1,6 @@
 package org.repeato.player;
 
+import org.repeato.model.MacroReference;
 import org.repeato.coordinates.AbsolutePoint;
 import org.repeato.coordinates.CoordinateConverter;
 import org.repeato.coordinates.ResolvedScreen;
@@ -17,6 +18,7 @@ import org.repeato.model.action.KeyUpAction;
 import org.repeato.model.action.MouseDownAction;
 import org.repeato.model.action.MouseUpAction;
 import org.repeato.model.action.MoveAction;
+import org.repeato.model.action.RunMacroAction;
 import org.repeato.model.action.ScrollAction;
 import org.repeato.model.action.TypeTextAction;
 import org.repeato.model.action.WaitAction;
@@ -27,6 +29,7 @@ import java.awt.event.KeyEvent;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -50,6 +53,7 @@ public final class Player {
 
     private final InputSink sink;
     private final TimeSource timeSource;
+    private final MacroResolver resolver;
 
     private final Set<Integer> pressedKeys = new LinkedHashSet<>();
     private final Set<MouseButton> pressedButtons = new LinkedHashSet<>();
@@ -59,10 +63,18 @@ public final class Player {
     private volatile boolean paused;
     private final Object pauseLock = new Object();
     private List<ScreenInfo> screensCache;
+    private int executed;
 
+    /** Player ohne Makro-Ablage — ein {@code RUN_MACRO} scheitert in der Vorprüfung. */
     public Player(InputSink sink, TimeSource timeSource) {
+        this(sink, timeSource, MacroResolver.NONE);
+    }
+
+    /** @param resolver lädt die Ziele von {@code RUN_MACRO}-Schritten (`docs/plan.md` §27) */
+    public Player(InputSink sink, TimeSource timeSource, MacroResolver resolver) {
         this.sink = sink;
         this.timeSource = timeSource;
+        this.resolver = resolver;
     }
 
     /** Von einem anderen Thread aufrufbar: signalisiert Not-Aus und weckt aus einem laufenden {@code sleep} oder einer Pause. */
@@ -90,18 +102,35 @@ public final class Player {
     }
 
     public PlaybackResult play(Macro macro, PlaybackOptions options) {
+        return play(macro, null, options);
+    }
+
+    /**
+     * @param selfPath Verweis-Schreibweise des abgespielten Makros, damit ein Selbstaufruf
+     *                 per {@code RUN_MACRO} als Zyklus erkannt wird; {@code null}, wenn unbekannt
+     */
+    public PlaybackResult play(Macro macro, String selfPath, PlaybackOptions options) {
         pressedKeys.clear();
         pressedButtons.clear();
         stopRequested = false;
         paused = false;
         screensCache = null;
-        runningThread = Thread.currentThread();
+        executed = 0;
 
         String macroLabel = macro.description != null ? macro.description : "(ohne Beschreibung)";
+        Map<String, Macro> subMacros;
+        try {
+            subMacros = MacroLinker.link(macro, selfPath, resolver);
+        } catch (MacroLinkException e) {
+            // Vorprüfung vor der ersten Eingabe (`docs/plan.md` §27) — nichts gesendet, nichts aufzuräumen
+            log.error("Wiedergabe nicht gestartet: {} — {}", macroLabel, e.getMessage());
+            return new PlaybackResult(PlaybackStatus.ERROR, 0, 0, List.of(), List.of(), e.getMessage());
+        }
+        runningThread = Thread.currentThread();
         log.info("Wiedergabe gestartet: {} ({} Schritte{})", macroLabel, macro.actions.size(),
                 options.dryRun() ? ", Dry-Run" : "");
 
-        PlaybackContext ctx = new PlaybackContext(macro, options, new ArrayList<>(), new ArrayList<>());
+        PlaybackContext ctx = new PlaybackContext(macro, options, new ArrayList<>(), new ArrayList<>(), subMacros);
         Thread shutdownHook = null;
         if (!options.dryRun()) {
             shutdownHook = new Thread(() -> cleanup(ctx));
@@ -112,7 +141,6 @@ public final class Player {
             }
         }
 
-        int executed = 0;
         int runsCompleted = 0;
         PlaybackStatus status = PlaybackStatus.COMPLETED;
         String errorMessage = null;
@@ -128,15 +156,9 @@ public final class Player {
                     break;
                 }
                 jumpToStartPoint(ctx);
-                for (Action action : macro.actions) {
-                    awaitIfPaused();
-                    if (stopRequested) {
-                        status = PlaybackStatus.ABORTED;
-                        break runs;
-                    }
-                    waitDelay(action.delay, ctx);
-                    executeAction(action, ctx);
-                    executed++;
+                if (!runActions(ctx)) {
+                    status = PlaybackStatus.ABORTED;
+                    break runs;
                 }
                 runsCompleted++;
             }
@@ -167,6 +189,43 @@ public final class Player {
                     macroLabel, status, executed, runsCompleted);
         }
         return new PlaybackResult(status, executed, runsCompleted, ctx.warnings(), ctx.log(), errorMessage);
+    }
+
+    /**
+     * Spielt die Aktionen von {@code ctx.macro()} einmal ab — für das Hauptmakro wie für jedes
+     * per {@code RUN_MACRO} aufgerufene Untermakro, damit Pause und Not-Aus zwischen jeder
+     * einzelnen Aktion greifen, egal auf welcher Ebene (`docs/plan.md` §27).
+     *
+     * @return {@code false}, wenn ein Not-Aus den Durchlauf beendet hat
+     */
+    private boolean runActions(PlaybackContext ctx) throws InterruptedException {
+        for (Action action : ctx.macro().actions) {
+            awaitIfPaused();
+            if (stopRequested) {
+                return false;
+            }
+            waitDelay(action.delay, ctx);
+            if (action instanceof RunMacroAction run) {
+                executed++; // der Aufruf selbst zählt, die Untermakro-Schritte kommen einzeln dazu
+                if (!runSubMacro(run, ctx)) {
+                    return false;
+                }
+            } else {
+                executeAction(action, ctx);
+                executed++;
+            }
+        }
+        return true;
+    }
+
+    /** Untermakro mit eigenen Koordinaten-Kopfdaten, aber den Optionen des Aufrufers (`docs/plan.md` §27). */
+    private boolean runSubMacro(RunMacroAction run, PlaybackContext ctx) throws InterruptedException {
+        String target = MacroReference.normalize(run.macro);
+        if (ctx.options().dryRun()) {
+            ctx.log().add("RUN_MACRO " + target);
+        }
+        log.debug("Makro-Aufruf: {}", target);
+        return runActions(ctx.withMacro(ctx.subMacros().get(target)));
     }
 
     private void awaitIfPaused() throws InterruptedException {
@@ -495,6 +554,12 @@ public final class Player {
     }
 
     /** Bündelt den pro-Durchlauf-Kontext, statt ihn durch jede Methode einzeln durchzureichen. */
-    private record PlaybackContext(Macro macro, PlaybackOptions options, List<String> log, List<String> warnings) {
+    private record PlaybackContext(Macro macro, PlaybackOptions options, List<String> log, List<String> warnings,
+                                   Map<String, Macro> subMacros) {
+
+        /** Derselbe Lauf (Optionen, Protokoll, Warnungen), aber für ein aufgerufenes Untermakro. */
+        PlaybackContext withMacro(Macro other) {
+            return new PlaybackContext(other, options, log, warnings, subMacros);
+        }
     }
 }

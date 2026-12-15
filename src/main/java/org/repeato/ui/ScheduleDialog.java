@@ -1,5 +1,6 @@
 package org.repeato.ui;
 
+import org.repeato.model.MacroReference;
 import org.repeato.schedule.ScheduleEntry;
 import org.repeato.schedule.ScheduleStore;
 import org.repeato.schedule.Scheduler;
@@ -59,7 +60,7 @@ final class ScheduleDialog extends JDialog {
         super(owner, "Zeitplan – " + macroEntry.name(), true);
         this.scheduleStore = scheduleStore;
         this.scheduler = scheduler;
-        this.macroPath = macroEntry.relativePath().toString().replace('\\', '/');
+        this.macroPath = MacroReference.of(macroEntry.relativePath());
 
         List<ScheduleEntry> all = loadAll();
         this.otherMacrosEntries = all.stream().filter(e -> !e.macroPath.equals(macroPath)).toList();

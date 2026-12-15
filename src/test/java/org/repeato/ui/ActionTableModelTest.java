@@ -6,6 +6,7 @@ import org.repeato.model.MouseButton;
 import org.repeato.model.action.Action;
 import org.repeato.model.action.ClickAction;
 import org.repeato.model.action.HotkeyAction;
+import org.repeato.model.action.RunMacroAction;
 import org.repeato.model.action.TypeTextAction;
 import org.repeato.model.action.WaitAction;
 
@@ -260,5 +261,53 @@ class ActionTableModelTest {
         model.setThumbsDir(tmp);
 
         assertNotNull(model.thumbnailIcon(0));
+    }
+
+    // --- RUN_MACRO (`docs/plan.md` §27) ---------------------------------------------------
+
+    private static RunMacroAction runMacro(String target) {
+        RunMacroAction run = new RunMacroAction();
+        run.macro = target;
+        return run;
+    }
+
+    @Test
+    void zeigtMakroAufrufMitZielOhneEndung() {
+        model.setActions(List.of(runMacro("Büro/Login.macro.json")));
+
+        assertEquals("RUN_MACRO", model.getValueAt(0, 1));
+        assertEquals("→ Büro/Login", model.getValueAt(0, 3));
+    }
+
+    @Test
+    void makroAufrufOhneZielZeigtLeereDetails() {
+        model.setActions(List.of(runMacro(null)));
+
+        assertEquals("", model.getValueAt(0, 3));
+    }
+
+    @Test
+    void insertAfterFuegtHinterDerZeileEin() {
+        WaitAction a = new WaitAction();
+        WaitAction b = new WaitAction();
+        model.setActions(List.of(a, b));
+        RunMacroAction run = runMacro("x.macro.json");
+
+        int newRow = model.insertAfter(0, run);
+
+        assertEquals(1, newRow);
+        assertEquals(List.of(a, run, b), model.snapshot());
+    }
+
+    @Test
+    void insertAfterOhneAuswahlHaengtAns() {
+        WaitAction a = new WaitAction();
+        model.setActions(List.of(a));
+        RunMacroAction run = runMacro("x.macro.json");
+
+        int newRow = model.insertAfter(-1, run);
+
+        assertEquals(1, newRow);
+        assertEquals(List.of(a, run), model.snapshot());
     }
 }

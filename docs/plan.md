@@ -204,6 +204,7 @@ Releases zu prüfen.
 | `HOTKEY` | `keys[]` | Tastenkombination, z. B. `["CTRL","C"]` |
 | `TYPE_TEXT` | `text`, optional `charInterval` | Textblock, layout-unabhängig |
 | `WAIT` | nur `delay` | Explizite Pause, meist von Hand eingefügt |
+| `RUN_MACRO` | `macro` | Ruft ein anderes Makro als Baustein auf — Nachtrag S12, siehe §27 |
 
 **Bekannte Einschränkung (seit S2):** `java.awt.Robot` kennt kein horizontales Mausrad.
 `SCROLL` mit `horizontal: true` lässt sich im MVP nicht wiedergeben — das `Robot`-Backend
@@ -970,6 +971,8 @@ Grob nach Nähe zum MVP sortiert. Keine Zusagen, nur die Richtung.
 - **Makro-Verkettung** — mehrere Makros als Sequenz, oder ein Makro als Baustein in einem
   anderen (`RUN_MACRO`-Aktion). Erster echter Schritt Richtung Plattform: Bausteine statt
   linearer Skripte.
+  **Teil „Makro als Baustein“ umgesetzt in S12, siehe §27.** Offen bleibt die Sequenz
+  mehrerer Makros ohne Trägermakro.
 - **`WINDOW_RELATIVE`-Koordinaten** — Klicks relativ zur Client-Fläche eines
   identifizierten Fensters. Löst zugleich das Seitenverhältnis-Problem aus Abschnitt 6.
 - **Weitere Trigger** — Datei-Watcher, Systemereignisse.
@@ -1581,3 +1584,67 @@ S-UI5 nur Hell geprüft, siehe dortige Notiz). Beide Lücken aus `docs/PROGRESS.
 per Selbst-Check geschlossen; die **manuelle** Nutzer-Abnahme (`docs/plan.md` §18) bleibt
 unverändert ausstehend. Tray-Icon-Farben direkt am gerenderten `BufferedImage` geprüft
 (`RECORDING`/`PLAYING` liefern jetzt exakt `RepeatoTheme.RECORD_DOT`/`PLAYING`).
+
+---
+
+## 27. Makro-Aufruf `RUN_MACRO` (S12, ab 2026-12-14)
+
+Erstes Feature nach dem abgeschlossenen MVP, aus §21 „Mittelfristig“ (Makro-Verkettung). Ein
+Makro ruft ein anderes als Baustein auf, statt wiederkehrende Abläufe (z. B. „Login“) in jedes
+Makro neu aufzunehmen. Die offene Aktions-Registry (Architekturregel 3) nimmt den neuen Typ
+additiv auf.
+
+### Mit dem Nutzer entschieden (2026-12-14)
+
+- **Anlegen per UI:** „Makro-Aufruf einfügen…“ an der Schrittliste, Ziel aus einer Liste der
+  vorhandenen Makros wählen; im Schritt-Editor ist das Ziel nachträglich änderbar. Bisher gab
+  es in der UI kein „Schritt einfügen“ — dieser Knopf ist der erste.
+- **Umbenennen/Verschieben zieht Verweise nicht mit.** Das Dateisystem ist die einzige Wahrheit
+  (§12), es gibt keinen Index, und ungefragtes Umschreiben fremder Dateien kollidiert mit einem
+  offenen Editor. Stattdessen prüft eine **Vorprüfung** vor dem Abspielen die ganze
+  Aufrufkette; ist ein Verweis kaputt, startet die Wiedergabe gar nicht und nennt ihn.
+- **Keine eigene Wiederholungszahl:** `RUN_MACRO` läuft immer genau einmal. Wer ein Untermakro
+  mehrfach braucht, fügt den Schritt mehrfach ein.
+
+### Dateiformat
+
+```json
+{ "type": "RUN_MACRO", "delay": 300, "macro": "Büro/Login.macro.json" }
+```
+
+`macro` ist der Pfad relativ zum Makroverzeichnis, immer mit `/` als Trenner und **mit**
+Endung — exakt dieselbe Schreibweise wie `macroPath` in Zeitplänen, damit es im Projekt nur
+eine Verweis-Form gibt. Kein `formatVersion`-Sprung (additiver Typ). Ältere Repeato-Versionen
+kennen den Typ nicht und lehnen eine solche Datei beim Laden ab — hingenommen.
+
+### Semantik
+
+- Das Untermakro läuft mit **seinem eigenen** `coordinateMode` und `recordedScreens` (es wurde
+  in seiner eigenen Umgebung aufgenommen), aber mit den **Wiedergabe-Optionen des Aufrufers**:
+  Geschwindigkeit, Delay-Kappung, Dry-Run, Tippintervall. Wiederholungen und
+  Wiederholungspause gelten nur für das Hauptmakro.
+- Pause und Not-Aus greifen zwischen jeder einzelnen Aktion, auch im Untermakro. Das
+  Modifier-Cleanup (§9) ist Player-weit und deckt Untermakros mit ab.
+- Der Sprung zum Startpunkt vor einem Durchlauf (§9) gilt nur fürs Hauptmakro.
+- Die Schrittzählung im Ergebnis zählt die Aktionen der Untermakros mit, zuzüglich des
+  `RUN_MACRO`-Schritts selbst. Der Dry-Run protokolliert `RUN_MACRO <pfad>` und danach die
+  Einträge des Untermakros.
+- Das Hauptmakro wird wie bisher im Bearbeitungsstand gespielt (inklusive ungespeicherter
+  Änderungen), Untermakros dagegen **von der Platte** — eine ungespeicherte Änderung an einem
+  anderen Makro gibt es in der UI ohnehin nicht, weil immer nur eines geöffnet ist.
+
+### Vorprüfung
+
+Vor der ersten Eingabe löst der Kern die Aufrufkette rekursiv auf und bricht mit einer klaren
+Meldung ab bei: fehlendem oder unlesbarem Ziel, **Zyklus** (inklusive Selbstaufruf, Meldung mit
+Kette „A → B → A“), Verschachtelungstiefe über 10, ungültigem Pfad (absolut, `..`, außerhalb des
+Makroverzeichnisses, falsche Endung). Jedes Ziel wird pro Wiedergabe einmal geladen, auch bei
+Wiederholungen. Scheitert die Vorprüfung, endet die Wiedergabe mit Status `ERROR` und null
+Schritten, ohne dass eine einzige Eingabe gesendet wurde.
+
+### Architektur
+
+Der Player kennt den Store nicht (Regel 1/4): Er bekommt eine Schnittstelle `MacroResolver`
+(Pfad → `Macro`), die der Store bedient. Die Vorprüfung (`MacroLinker`) ist reiner Kern und
+vollständig ohne Bildschirm testbar. Die Pfadprüfung gegen Ausbruch aus dem Makroverzeichnis
+sitzt im Store.

@@ -2,6 +2,7 @@ package org.repeato.ui;
 
 import com.formdev.flatlaf.FlatDarkLaf;
 import com.formdev.flatlaf.FlatLightLaf;
+import org.repeato.model.MacroReference;
 import org.repeato.backend.AwtScreens;
 import org.repeato.backend.jnativehook.JNativeHookInputSource;
 import org.repeato.backend.robot.RobotInputSink;
@@ -15,6 +16,7 @@ import org.repeato.io.MacroCodec;
 import org.repeato.model.Macro;
 import org.repeato.model.ScreenInfo;
 import org.repeato.model.action.Action;
+import org.repeato.model.action.RunMacroAction;
 import org.repeato.autostart.AutostartInstaller;
 import org.repeato.player.PlaybackOptions;
 import org.repeato.player.PlaybackResult;
@@ -138,6 +140,7 @@ public class MainFrame extends JFrame {
     private final JButton moveStepUpButton = new JButton("▲");
     private final JButton moveStepDownButton = new JButton("▼");
     private final JButton saveStepsButton = new JButton("Speichern");
+    private final JButton insertMacroCallButton = new JButton("Makro-Aufruf einfügen…");
 
     private JSplitPane splitPane;
     private JPanel extraControlsPanel;
@@ -499,10 +502,13 @@ public class MainFrame extends JFrame {
         moveStepUpButton.addActionListener(e -> moveSelectedStep(-1));
         moveStepDownButton.addActionListener(e -> moveSelectedStep(1));
         saveStepsButton.addActionListener(e -> saveSteps());
+        insertMacroCallButton.addActionListener(e -> insertMacroCall());
         toolBar.add(editStepButton);
         toolBar.add(deleteStepButton);
         toolBar.add(moveStepUpButton);
         toolBar.add(moveStepDownButton);
+        toolBar.addSeparator();
+        toolBar.add(insertMacroCallButton);
         toolBar.addSeparator();
         toolBar.add(saveStepsButton);
         updateStepButtons();
@@ -535,6 +541,7 @@ public class MainFrame extends JFrame {
         deleteStepButton.setEnabled(hasSelection);
         moveStepUpButton.setEnabled(hasSelection && row > 0);
         moveStepDownButton.setEnabled(hasSelection && row < actionTableModel.getRowCount() - 1);
+        insertMacroCallButton.setEnabled(currentLoaded != null);
     }
 
     /**
@@ -720,6 +727,7 @@ public class MainFrame extends JFrame {
             actionTableModel.setActions(macro.actions);
             playButton.setEnabled(true);
             setDirty(false);
+            updateStepButtons();
             setStatus("Geladen: " + entry.name());
         } catch (IOException e) {
             setStatus("Makro konnte nicht geladen werden: " + e.getMessage());
@@ -755,8 +763,9 @@ public class MainFrame extends JFrame {
             return;
         }
         Action action = actionTableModel.getAction(row);
+        List<String> macroRefs = action instanceof RunMacroAction ? callableMacroRefs() : List.of();
         ActionEditDialog.Result result = ActionEditDialog.edit(this, action, row, actionTableModel.getRowCount(),
-                actionTableModel.thumbnailIcon(row));
+                actionTableModel.thumbnailIcon(row), macroRefs);
         switch (result) {
             case SAVED -> {
                 actionTableModel.fireRowChanged(row);
@@ -771,6 +780,44 @@ public class MainFrame extends JFrame {
             case MOVE_DOWN -> moveSelectedStep(1);
             case DELETE -> deleteSelectedStep();
             case CANCELLED -> { }
+        }
+    }
+
+    /**
+     * Fügt hinter dem gewählten Schritt (ohne Auswahl: am Ende) einen {@code RUN_MACRO}-Schritt
+     * ein (`docs/plan.md` §27). Wie jede Änderung im Schritt-Editor erst mit „Speichern“ auf
+     * der Platte.
+     */
+    private void insertMacroCall() {
+        if (currentLoaded == null) {
+            return;
+        }
+        List<String> macroRefs = callableMacroRefs();
+        if (macroRefs.isEmpty()) {
+            setStatus("Kein anderes Makro vorhanden, das aufgerufen werden könnte");
+            return;
+        }
+        MacroPickerDialog.pick(this, macroRefs).ifPresent(target -> {
+            RunMacroAction call = new RunMacroAction();
+            call.macro = target;
+            int newRow = actionTableModel.insertAfter(actionTable.getSelectedRow(), call);
+            actionTable.getSelectionModel().setSelectionInterval(newRow, newRow);
+            setDirty(true);
+            updateStepButtons();
+        });
+    }
+
+    /** Alle Makros als Verweis (`docs/plan.md` §27) außer dem gerade geöffneten — ein Selbstaufruf wäre ein Zyklus. */
+    private List<String> callableMacroRefs() {
+        try {
+            String self = currentLoaded != null ? MacroReference.of(currentLoaded.relativePath()) : null;
+            return TreeEntry.flattenMacros(store.listTree()).stream()
+                    .map(entry -> MacroReference.of(entry.relativePath()))
+                    .filter(ref -> !ref.equals(self))
+                    .toList();
+        } catch (IOException e) {
+            setStatus("Makroliste konnte nicht gelesen werden: " + e.getMessage());
+            return List.of();
         }
     }
 
@@ -1062,7 +1109,7 @@ public class MainFrame extends JFrame {
         int repeatCount = (int) repeatSpinner.getValue();
         PlaybackOptions options = new PlaybackOptions(dryRunCheckBox.isSelected(), settings.typeTextIntervalMs,
                 speedFactor, infiniteRepeat, repeatCount, settings.repeatPauseMs, effectiveDelayCapMs());
-        playMacro(macro, options);
+        playMacro(macro, MacroReference.of(currentLoaded.relativePath()), options);
     }
 
     private boolean ensurePlayer() {
@@ -1070,7 +1117,8 @@ public class MainFrame extends JFrame {
             return true;
         }
         try {
-            player = new Player(new EchoSuppressingInputSink(new RobotInputSink(), echo), new SystemTimeSource());
+            player = new Player(new EchoSuppressingInputSink(new RobotInputSink(), echo), new SystemTimeSource(),
+                    store::loadReference);
             return true;
         } catch (AWTException e) {
             setStatus("Wiedergabe nicht möglich (keine grafische Sitzung?): " + e.getMessage());
@@ -1085,7 +1133,7 @@ public class MainFrame extends JFrame {
      * Play-Knopf ({@link #startPlaybackNow()}) ebenso genutzt wie von einem fälligen
      * Zeitplan-Lauf ({@link #triggerScheduledRun}), der ohne Baumauswahl startet.
      */
-    void playMacro(Macro macro, PlaybackOptions options) {
+    void playMacro(Macro macro, String macroPath, PlaybackOptions options) {
         if (!ensurePlayer()) {
             return;
         }
@@ -1100,7 +1148,7 @@ public class MainFrame extends JFrame {
         new SwingWorker<PlaybackResult, Void>() {
             @Override
             protected PlaybackResult doInBackground() {
-                return player.play(macro, options);
+                return player.play(macro, macroPath, options);
             }
 
             @Override
@@ -1201,7 +1249,7 @@ public class MainFrame extends JFrame {
                     settings.countdownSecondsScheduled,
                     () -> {
                         activeScheduledStartWindow = null;
-                        playMacro(macro, scheduledPlaybackOptions());
+                        playMacro(macro, entry.macroPath, scheduledPlaybackOptions());
                     },
                     () -> activeScheduledStartWindow = null);
         });

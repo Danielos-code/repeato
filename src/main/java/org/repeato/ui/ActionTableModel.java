@@ -1,5 +1,6 @@
 package org.repeato.ui;
 
+import org.repeato.model.MacroReference;
 import org.repeato.model.action.Action;
 import org.repeato.model.action.ClickAction;
 import org.repeato.model.action.DragAction;
@@ -8,6 +9,7 @@ import org.repeato.model.action.KeyAction;
 import org.repeato.model.action.MouseDownAction;
 import org.repeato.model.action.MouseUpAction;
 import org.repeato.model.action.MoveAction;
+import org.repeato.model.action.RunMacroAction;
 import org.repeato.model.action.ScrollAction;
 import org.repeato.model.action.TypeTextAction;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -111,6 +113,18 @@ public class ActionTableModel extends AbstractTableModel {
         return newRow;
     }
 
+    /**
+     * Fügt {@code action} hinter {@code row} ein — bei {@code row < 0} (keine Auswahl) ans Ende —
+     * und liefert den neuen Zeilenindex. Erster Weg, einen Schritt ohne Aufnahme anzulegen
+     * („Makro-Aufruf einfügen…“, `docs/plan.md` §27).
+     */
+    public int insertAfter(int row, Action action) {
+        int newRow = row < 0 ? actions.size() : row + 1;
+        actions.add(newRow, action);
+        fireTableRowsInserted(newRow, newRow);
+        return newRow;
+    }
+
     /** Unabhängige Kopie der aktuellen Liste, zum Bau des zu speichernden {@code Macro}. */
     public List<Action> snapshot() {
         return new ArrayList<>(actions);
@@ -199,6 +213,7 @@ public class ActionTableModel extends AbstractTableModel {
             case HotkeyAction a -> String.join("+", a.keys);
             case KeyAction a -> a.location != null ? a.key + " (" + a.location + ")" : a.key;
             case TypeTextAction a -> truncate(a.text);
+            case RunMacroAction a -> a.macro == null ? "" : "→ " + MacroReference.displayName(a.macro);
             // Action ist eine offene Registry (Invariante 3) — WaitAction hat keine Details,
             // und künftige Typen landen hier ohne Fehler, nur ohne Detailtext.
             default -> "";

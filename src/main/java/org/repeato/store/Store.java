@@ -2,6 +2,7 @@ package org.repeato.store;
 
 import org.repeato.io.MacroCodec;
 import org.repeato.model.Macro;
+import org.repeato.model.MacroReference;
 import org.repeato.model.action.Action;
 
 import javax.imageio.ImageIO;
@@ -12,6 +13,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * Verwaltet Makrodateien unter einem Wurzelverzeichnis (`docs/plan.md` §12). Das
@@ -20,7 +22,8 @@ import java.util.List;
  */
 public class Store {
 
-    public static final String MACRO_EXTENSION = ".macro.json";
+    public static final String MACRO_EXTENSION = MacroReference.EXTENSION;
+    private static final Pattern WINDOWS_DRIVE = Pattern.compile("[A-Za-z]:.*");
     private static final String THUMBS_SUFFIX = ".thumbs";
 
     private final Path root;
@@ -101,6 +104,41 @@ public class Store {
         return new LoadedMacro(relativePath, macro, Files.getLastModifiedTime(absolute));
     }
 
+    /**
+     * Lädt das Ziel eines Makro-Verweises (`docs/plan.md` §27) — Gegenstück zum
+     * {@code MacroResolver} des Players. Ein ungültiger Verweis wirft
+     * {@link IllegalArgumentException}, ein fehlendes Ziel {@link IOException}.
+     */
+    public Macro loadReference(String reference) throws IOException {
+        return load(resolveReference(reference)).macro();
+    }
+
+    /**
+     * Wandelt einen Makro-Verweis in einen relativen Pfad um und weist alles ab, was aus dem
+     * Makroverzeichnis herausführt oder kein Makro bezeichnet — ein von Hand editierter
+     * Verweis darf keine beliebige Datei laden. Von Hand geschriebene {@code \}-Trenner
+     * werden toleriert.
+     */
+    public Path resolveReference(String reference) {
+        if (reference == null || reference.isBlank()) {
+            throw new IllegalArgumentException("Leerer Makro-Verweis");
+        }
+        String normalized = MacroReference.normalize(reference);
+        if (normalized.startsWith("/") || WINDOWS_DRIVE.matcher(normalized).matches()) {
+            throw new IllegalArgumentException("Makro-Verweis muss relativ sein: " + reference);
+        }
+        if (!normalized.endsWith(MACRO_EXTENSION)) {
+            throw new IllegalArgumentException("Makro-Verweis ohne Endung " + MACRO_EXTENSION + ": " + reference);
+        }
+        // nach den Prüfungen oben ist der Pfad relativ — normalisiert führt er nur über ein
+        // führendes ".." aus dem Makroverzeichnis heraus
+        Path relative = Path.of("", normalized.split("/")).normalize();
+        if (relative.startsWith("..")) {
+            throw new IllegalArgumentException("Makro-Verweis zeigt aus dem Makroverzeichnis heraus: " + reference);
+        }
+        return relative;
+    }
+
     public LoadedMacro createNew(Path relativePath, Macro macro) throws IOException {
         Path absolute = macrosRoot.resolve(relativePath);
         Files.createDirectories(absolute.getParent());
@@ -139,10 +177,7 @@ public class Store {
      * Makro-Endung endet, bleibt unverändert.
      */
     public static String baseName(Path path) {
-        String fileName = path.getFileName().toString();
-        return fileName.endsWith(MACRO_EXTENSION)
-                ? fileName.substring(0, fileName.length() - MACRO_EXTENSION.length())
-                : fileName;
+        return MacroReference.displayName(path.getFileName().toString());
     }
 
     /**

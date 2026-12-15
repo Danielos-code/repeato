@@ -2,6 +2,7 @@ package org.repeato.store;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.repeato.model.MacroReference;
 import org.repeato.model.CoordinateMode;
 import org.repeato.model.Macro;
 import org.repeato.model.MouseButton;
@@ -296,5 +297,57 @@ class StoreTest {
     private static void assumeSupportsPosixPermissions() {
         org.junit.jupiter.api.Assumptions.assumeTrue(
                 java.nio.file.FileSystems.getDefault().supportedFileAttributeViews().contains("posix"));
+    }
+
+    // --- Makro-Verweise für RUN_MACRO (`docs/plan.md` §27) ---------------------------------
+
+    @Test
+    void loestGueltigenVerweisZumRelativenPfadAuf(@TempDir Path tmp) {
+        Store store = new Store(tmp);
+
+        assertEquals(Path.of("Büro", "Login.macro.json"), store.resolveReference("Büro/Login.macro.json"));
+    }
+
+    @Test
+    void akzeptiertVonHandGeschriebenenBackslashAlsTrenner(@TempDir Path tmp) {
+        Store store = new Store(tmp);
+
+        assertEquals(Path.of("Büro", "Login.macro.json"), store.resolveReference("Büro\\Login.macro.json"));
+    }
+
+    @Test
+    void verweisUndAufloesungSindZueinanderUmkehrbar(@TempDir Path tmp) {
+        Store store = new Store(tmp);
+        Path relative = Path.of("a", "b", "c.macro.json");
+
+        assertEquals(relative, store.resolveReference(MacroReference.of(relative)));
+    }
+
+    @Test
+    void verweigertVerweiseAusDemMakroverzeichnisHeraus(@TempDir Path tmp) {
+        Store store = new Store(tmp);
+
+        for (String bad : List.of("../x.macro.json", "a/../../x.macro.json", "/etc/x.macro.json",
+                "C:/x.macro.json", "\\\\server\\x.macro.json")) {
+            assertThrows(IllegalArgumentException.class, () -> store.resolveReference(bad), bad);
+        }
+    }
+
+    @Test
+    void verweigertLeereVerweiseUndFalscheEndung(@TempDir Path tmp) {
+        Store store = new Store(tmp);
+
+        for (String bad : java.util.Arrays.asList(null, "", "  ", "Login", "Login.json", "Büro/")) {
+            assertThrows(IllegalArgumentException.class, () -> store.resolveReference(bad), String.valueOf(bad));
+        }
+    }
+
+    @Test
+    void laedtMakroUeberSeinenVerweis(@TempDir Path tmp) throws IOException {
+        Store store = new Store(tmp);
+        store.ensureInitialized();
+        store.createNew(Path.of("Büro", "Login.macro.json"), macro("Login"));
+
+        assertEquals("Login", store.loadReference("Büro/Login.macro.json").description);
     }
 }

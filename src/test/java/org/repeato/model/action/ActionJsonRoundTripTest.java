@@ -161,4 +161,25 @@ class ActionJsonRoundTripTest {
         a.delay = 2000;
         return a;
     }
+
+    @Test
+    void runMacroUeberlebtDenRundlaufMitTypUndZiel() throws Exception {
+        String json = """
+                {
+                  "formatVersion": 1,
+                  "coordinateMode": "ABSOLUTE",
+                  "recordedScreens": [],
+                  "actions": [ { "type": "RUN_MACRO", "delay": 300, "macro": "Büro/Login.macro.json" } ]
+                }
+                """;
+
+        Macro macro = codec.readFromString(json);
+
+        RunMacroAction run = (RunMacroAction) macro.actions.get(0);
+        assertEquals(300, run.delay);
+        assertEquals("Büro/Login.macro.json", run.macro);
+        JsonNode written = mapper.readTree(codec.writeToString(macro)).get("actions").get(0);
+        assertEquals("RUN_MACRO", written.get("type").asText());
+        assertEquals("Büro/Login.macro.json", written.get("macro").asText());
+    }
 }

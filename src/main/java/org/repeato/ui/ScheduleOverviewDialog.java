@@ -1,5 +1,6 @@
 package org.repeato.ui;
 
+import org.repeato.model.MacroReference;
 import org.repeato.autostart.AutostartInstaller;
 import org.repeato.schedule.DailySchedule;
 import org.repeato.schedule.OnceSchedule;
@@ -291,7 +292,7 @@ final class ScheduleOverviewDialog extends JDialog {
         if (selectedMacro == null) {
             return;
         }
-        String macroPath = selectedMacro.relativePath().toString().replace('\\', '/');
+        String macroPath = MacroReference.of(selectedMacro.relativePath());
         int type = typeControl.getSelectedIndex();
 
         if (type == 2) {

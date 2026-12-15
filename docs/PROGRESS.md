@@ -15,9 +15,9 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 
 | | |
 |---|---|
-| **Aktiver Slice** | keiner — S-UI8 · Feinschliff UI-Redesign ist abgeschlossen, letzter Fund war ein `/coderefactor`-Durchgang (LinkButton-Dedup, reine Codeverschiebung) |
+| **Aktiver Slice** | S12 · Makro-Aufruf `RUN_MACRO` (`docs/plan.md` §27) |
 | **Zuletzt abgeschlossen** | S-UI1–S-UI8 (alle vom Nutzer manuell abgenommen, 2026-09-17); davor S9 · Einstellungen, Logging, Abnahme (2026-09-08) |
-| **Nächster Schritt** | nächstes Feature/Slice planen (§21/§22) |
+| **Nächster Schritt** | S12: manuelle Abnahme der Wiedergabe (Punkte 63–66, 68) |
 | **Blockiert durch** | nichts |
 | **CI** | `.github/workflows/test.yml` führt seit 2026-09-13 `mvn test` bei jedem Push/PR aus (`docs/plan.md` §25) — deckt nur die automatisiert testbare Kern-Logik ab, ersetzt nicht die manuelle Abnahme unten |
 
@@ -58,6 +58,7 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 | S-UI6 | Kompakt-Modus + Tray (Mockup 1g) | ✅ | Kompakt-Karte als eigenes schwebendes Fenster (beide Themes) statt geschrumpftem Hauptfenster; Tray-„Öffnen" respektiert Kompakt-Modus — implementiert, `mvn test` grün (261 Tests), vom Nutzer manuell abgenommen (2026-09-17) |
 | S-UI7 | Zeitplan-Übersicht (Mockup 1e) | ✅ | `ScheduleOverviewDialog` über alle Makros, `active`/`lastRunAt` runden — implementiert, `mvn test` grün (277 Tests), vom Nutzer manuell abgenommen (2026-09-17) |
 | S-UI8 | Feinschliff UI-Redesign | ✅ | Gemeinsames Abstands-/Typografie-Raster, zwei Dunkel-Theme-Bugfixes, Radius-Korrektur, Zustandsfarben-Konsolidierung, `ScheduleDialog`/`ScheduleEntryEditDialog` neu gebaut — implementiert, `mvn test` grün (280 Tests), vom Nutzer manuell abgenommen (2026-09-17) |
+| S12 | Makro-Aufruf `RUN_MACRO` (`docs/plan.md` §27) | 🟡 | Ein Makro ruft ein anderes als Baustein auf; kaputte Verweise und Zyklen verhindern den Start |
 
 Plan-Details: `~/.claude/plans/cryptic-juggling-lampson.md` sowie `docs/plan.md` §26.
 
@@ -684,6 +685,49 @@ der Leiste anzulegen (kein Platz für eine Wochentage-Auswahl dort).
 
 ---
 
+## S12 · Makro-Aufruf `RUN_MACRO` 🟡
+
+`docs/plan.md` §27. Erstes Feature nach dem MVP, Entscheidungen mit dem Nutzer am 2026-12-14.
+Implementiert, `mvn test` grün (318 Tests, vorher 280); wartet auf manuelle Abnahme.
+
+**Automatisiert getestet (TDD)**
+- [x] `RunMacroAction` in der Registry, JSON-Rundlauf (`ActionJsonRoundTripTest`)
+- [x] `Store.resolveReference`/`loadReference`: gültig, `..`,
+  absolut, Laufwerksbuchstabe, UNC, `\`-Trenner, fehlende Endung, Rundlauf (`StoreTest`)
+- [x] `MacroReference` (Verweis-Schreibweise `of`/`normalize`/`displayName`, `MacroReferenceTest`)
+- [x] `MacroLinker` (neu): flach, verschachtelt, fehlend, unlesbar, ungültig, ohne Ziel,
+  Selbstaufruf, Zyklus A→B→A, 10 Ebenen erlaubt / 11 nicht, Ziel nur einmal geladen
+  (`MacroLinkerTest`)
+- [x] `Player`: Untermakro in Reihenfolge, eigener Koordinatenmodus, Geschwindigkeit des
+  Aufrufers, Not-Aus im Untermakro mit Modifier-Cleanup, Pause + Not-Aus zwischen
+  Untermakro-Schritten, Vorprüfungsfehler ohne eine einzige Eingabe, Player ohne Ablage,
+  Dry-Run-Log, Laden nur einmal über Wiederholungen hinweg, Schrittzählung (`PlayerTest`)
+- [x] `ActionTableModel`: Details-Text `→ Büro/Login`, `insertAfter` (`ActionTableModelTest`)
+- [x] Branch-Coverage (JaCoCo): alle neuen Zweige in `MacroLinker`, `Store`, `Player`,
+  `ActionTableModel` abgedeckt; zwei nach den vorherigen Prüfungen unerreichbare Bedingungen
+  in `Store.resolveReference` dabei entfernt. Verbleibende Lücken in diesen Klassen sind älter.
+
+**Nur manuell abnehmbar**
+- [x] Knopf „Makro-Aufruf einfügen…“ in der Schritt-Werkzeugleiste, neuer `MacroPickerDialog`,
+  Ziel-Auswahl im `ActionEditDialog` (kaputter Verweis bleibt sichtbar), Store-Resolver im
+  Player, eigener Makropfad bei Play-Knopf und Zeitplan-Lauf
+- [x] `mvn package` erfolgreich
+- [x] Selbst-Check per Wegwerf-Harness (Xorg, Robot-Screenshot, nicht committet):
+  `MacroPickerDialog` und `ActionEditDialog` mit `RUN_MACRO`, je Hell und Dunkel
+- [x] Manuelle Abnahme UI durch den Nutzer (Punkte 62, 67 — 2026-12-15)
+- [ ] Manuelle Abnahme Wiedergabe (Punkte 63–66, 68)
+
+**Refactoring nach `/coderefactor`:** Verweis-Schreibweise (`\`→`/`, Endung abschneiden) aus
+`Store`, `MacroLinker` und den beiden Zeitplan-Dialogen in `org.repeato.model.MacroReference`
+zusammengezogen — damit hängt der Player-Kern nicht mehr vom Store ab (wie `MacroResolver`
+es dokumentiert). `ActionEditDialog.fieldAboveDelay` ersetzt doppelten Layout-Code,
+Laufwerksbuchstaben-Regex in `Store` als Konstante. Verhalten unverändert, `mvn test` grün.
+
+**Bekannt, bewusst so gelassen:** Ein kaputter Verweis fällt erst nach dem Countdown auf (die
+Vorprüfung sitzt im Player, nicht in der UI) — die Wiedergabe startet trotzdem nicht.
+
+---
+
 ## S-UI8 · Feinschliff UI-Redesign ✅
 
 `docs/plan.md` §26 (Abschnitt „S-UI8"), letzter Punkt der S-UI-Reihe: Abstände/Typografie/
@@ -799,6 +843,13 @@ Auf der Entwicklungsmaschine (Wayland) nicht prüfbar. Quelle: `docs/plan.md` §
 | 59 | Zeitplan-Dialog eines Makros (Baum-Kontextmenü „Zeitplan…“): Liste zeigt die Einträge, „Neu…“/„Bearbeiten…“ öffnen den Zeitplan-Eintrag-Dialog im neuen Look, „Löschen“ entfernt den ausgewählten Eintrag sofort | S-UI8 | ✅ |
 | 60 | Zeitplan-Eintrag-Dialog: Typ-Umschalter (Einmalig/Täglich/Wöchentlich), Uhrzeit-, Datums- und Wochentage-Felder übernehmen bestehende Werte beim Bearbeiten korrekt; „Wöchentlich“ ohne gewählten Wochentag zeigt die Warnung und speichert nicht; `Esc` schließt wie „Abbrechen“ | S-UI8 | ✅ |
 | 61 | Dunkel-Theme: Segmentierte Auswahl (z. B. Zeitplan-Typ, Einstellungen-Theme) hat einen sichtbaren Rahmen und eine sichtbare Auswahl-Füllung; Kategorie-Zähler-Badges im Baum sind lesbar | S-UI8 | ✅ |
+| 62 | „Makro-Aufruf einfügen…“ fügt hinter dem gewählten Schritt einen `RUN_MACRO`-Schritt mit dem gewählten Ziel ein; Sternchen im Titel, nach „Speichern“ steht der Schritt in der JSON-Datei | S12 | ✅ |
+| 63 | Wiedergabe: das Untermakro läuft an der richtigen Stelle, danach geht das Hauptmakro weiter | S12 | ⬜ |
+| 64 | Not-Aus während des Untermakros → keine hängenden Tasten/Maustasten | S12 | ⬜ |
+| 65 | Ziel umbenennen oder löschen → Wiedergabe startet nicht, Statuszeile nennt den kaputten Verweis | S12 | ⬜ |
+| 66 | Zyklus (von Hand im JSON, A ruft B, B ruft A) → Wiedergabe startet nicht, Meldung zeigt die Kette | S12 | ⬜ |
+| 67 | Schritt-Editor: Ziel eines `RUN_MACRO`-Schritts lässt sich ändern | S12 | ✅ |
+| 68 | Zeitplan-Lauf eines Makros mit Makro-Aufruf funktioniert | S12 | ⬜ |
 
 Hinweis zu #9/#10: Die dortige Abnahme fand vermutlich bei 100 % Skalierung statt — der
 DPI-Bug (#23) trat erst bei 150 % zutage. Kein Widerspruch, aber #23/#24 sind die genauere
@@ -840,7 +891,7 @@ Keine Aufgaben, nur die Richtung. Vollständig mit Begründung in `docs/plan.md`
 ist seit S11 umgesetzt · CLI-Modus · Tags · Lauf-Historie in der UI · Zwischenablage als
 eigener Aktionstyp · Hotkeys pro Makro · Undo/Redo im Editor
 
-**Mittelfristig:** Makro-Verkettung (`RUN_MACRO`) · `WINDOW_RELATIVE`-Koordinaten ·
+**Mittelfristig:** Makro-Verkettung (`RUN_MACRO` in Arbeit, S12) · `WINDOW_RELATIVE`-Koordinaten ·
 weitere Trigger (Datei-Watcher) · natives Linux-Backend über `/dev/input` + `/dev/uinput`
 (erschließt Wayland)
 

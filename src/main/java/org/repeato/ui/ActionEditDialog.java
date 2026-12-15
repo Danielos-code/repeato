@@ -4,6 +4,7 @@ import org.repeato.model.action.Action;
 import org.repeato.model.action.ClickAction;
 import org.repeato.model.action.DragAction;
 import org.repeato.model.action.PointerAction;
+import org.repeato.model.action.RunMacroAction;
 import org.repeato.model.action.TypeTextAction;
 import org.repeato.ui.theme.RepeatoTheme;
 import org.repeato.ui.widgets.LinkButton;
@@ -13,6 +14,7 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.Icon;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
@@ -32,6 +34,8 @@ import java.awt.Font;
 import java.awt.Frame;
 import java.awt.GridLayout;
 import java.awt.event.KeyEvent;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Bearbeiten-Dialog für einen einzelnen Schritt (`docs/plan.md` §14), optisch an Mockup 1h
@@ -51,6 +55,10 @@ import java.awt.event.KeyEvent;
  * für eine neue Koordinate voraussetzen (neue Funktionalität, nicht in `docs/plan.md` §26
  * S-UI4 aufgeführt) und ist deshalb bewusst weggelassen; die Koordinaten bleiben über die
  * X/Y-Felder von Hand änderbar.
+ *
+ * <p>Bei {@link RunMacroAction} ist das Ziel-Makro per Auswahlliste änderbar (`docs/plan.md`
+ * §27); ein kaputter Verweis bleibt in der Liste sichtbar, damit er nicht stillschweigend
+ * auf ein anderes Ziel springt.
  */
 final class ActionEditDialog extends JDialog {
 
@@ -67,10 +75,14 @@ final class ActionEditDialog extends JDialog {
     private JTextArea textArea;
     private JSpinner xSpinner;
     private JSpinner ySpinner;
+    private JComboBox<String> targetCombo;
+    private final List<String> macroRefs;
 
-    private ActionEditDialog(Frame owner, Action action, int index, int stepCount, Icon thumbnail) {
+    private ActionEditDialog(Frame owner, Action action, int index, int stepCount, Icon thumbnail,
+                             List<String> macroRefs) {
         super(owner, "Schritt bearbeiten", true);
         this.action = action;
+        this.macroRefs = macroRefs;
 
         JPanel body = new JPanel();
         body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
@@ -120,16 +132,20 @@ final class ActionEditDialog extends JDialog {
         delaySpinner = new JSpinner(new SpinnerNumberModel(action.delay, 0, Integer.MAX_VALUE, 50));
 
         if (action instanceof TypeTextAction typeText) {
-            JPanel column = new JPanel();
-            column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
-            column.setAlignmentX(Component.LEFT_ALIGNMENT);
             textArea = new JTextArea(typeText.text != null ? typeText.text : "", 5, 30);
             textArea.setLineWrap(true);
             textArea.setWrapStyleWord(true);
-            column.add(fieldColumn("Text", new JScrollPane(textArea)));
-            column.add(Box.createVerticalStrut(12));
-            column.add(fieldColumn("Pause (ms)", delaySpinner));
-            return column;
+            return fieldAboveDelay("Text", new JScrollPane(textArea));
+        }
+        if (action instanceof RunMacroAction run) {
+            List<String> choices = new ArrayList<>(macroRefs);
+            if (run.macro != null && !choices.contains(run.macro)) {
+                choices.add(0, run.macro);
+            }
+            targetCombo = new JComboBox<>(choices.toArray(String[]::new));
+            targetCombo.setRenderer(new MacroPickerDialog.ReferenceRenderer());
+            targetCombo.setSelectedItem(run.macro);
+            return fieldAboveDelay("Ziel-Makro", targetCombo);
         }
         if (action instanceof PointerAction pointer) {
             xSpinner = new JSpinner(new SpinnerNumberModel(pointer.x, -1e6, 1e6, 1));
@@ -142,6 +158,17 @@ final class ActionEditDialog extends JDialog {
             return row;
         }
         return fieldColumn("Pause (ms)", delaySpinner);
+    }
+
+    /** Typspezifisches Hauptfeld, darunter die Pause — für Schritte mit genau einem großen Feld. */
+    private Component fieldAboveDelay(String label, JComponent field) {
+        JPanel column = new JPanel();
+        column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
+        column.setAlignmentX(Component.LEFT_ALIGNMENT);
+        column.add(fieldColumn(label, field));
+        column.add(Box.createVerticalStrut(12));
+        column.add(fieldColumn("Pause (ms)", delaySpinner));
+        return column;
     }
 
     private Component screenshotBox(Icon thumbnail) {
@@ -233,6 +260,8 @@ final class ActionEditDialog extends JDialog {
         action.delay = (int) delaySpinner.getValue();
         if (action instanceof TypeTextAction typeText) {
             typeText.text = textArea.getText();
+        } else if (action instanceof RunMacroAction run && targetCombo.getSelectedItem() != null) {
+            run.macro = (String) targetCombo.getSelectedItem();
         } else if (action instanceof PointerAction pointer) {
             pointer.x = (double) xSpinner.getValue();
             pointer.y = (double) ySpinner.getValue();
@@ -250,9 +279,12 @@ final class ActionEditDialog extends JDialog {
      * ist {@code action} bereits in-place aktualisiert; bei den übrigen Ergebnissen außer
      * {@link Result#CANCELLED} obliegt die eigentliche Aktion (Duplizieren/Verschieben/Löschen)
      * dem Aufrufer, der dafür bereits über {@link ActionTableModel} verfügt.
+     *
+     * @param macroRefs mögliche Ziele für einen {@link RunMacroAction}-Schritt, sonst ungenutzt
      */
-    static Result edit(Frame owner, Action action, int index, int stepCount, Icon thumbnail) {
-        ActionEditDialog dialog = new ActionEditDialog(owner, action, index, stepCount, thumbnail);
+    static Result edit(Frame owner, Action action, int index, int stepCount, Icon thumbnail,
+                       List<String> macroRefs) {
+        ActionEditDialog dialog = new ActionEditDialog(owner, action, index, stepCount, thumbnail, macroRefs);
         dialog.setVisible(true);
         return dialog.result;
     }
