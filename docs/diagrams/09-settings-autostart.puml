@@ -37,6 +37,7 @@ package settings {
         +theme: String
         +compactMode: boolean
         +firstRunHintShown: boolean
+        +waylandHintDismissed: boolean
         +hotkeyBindings(): Map<ControlAction, Set<String>>
         +isDarkTheme(): boolean
     }
@@ -82,17 +83,33 @@ package autostart {
     }
     class LinuxAutostartInstaller implements AutostartInstaller {
         -desktopFile: Path
-        -jarPath: String
+        -command: AutostartCommand
     }
     class WindowsAutostartInstaller implements AutostartInstaller {
         -batFile: Path
-        -jarPath: String
+        -command: AutostartCommand
+    }
+    class AutostartCommand <<record>> {
+        +launcherPath: String
+        +jarPath: String
+        +linuxExec(): String
+        +windowsBatLine(): String
     }
     class AutostartInstallers <<utility>> {
         +{static} forCurrentPlatform(): Optional<AutostartInstaller>
     }
     AutostartInstallers ..> LinuxAutostartInstaller : erzeugt
     AutostartInstallers ..> WindowsAutostartInstaller : erzeugt
+    AutostartInstallers ..> AutostartCommand : erzeugt
+    LinuxAutostartInstaller --> AutostartCommand
+    WindowsAutostartInstaller --> AutostartCommand
+    note bottom of AutostartCommand
+      plan.md §34: Ist jpackage.app-path gesetzt
+      (installierte App), startet der Eintrag den
+      nativen Starter — dort gibt es kein java im
+      PATH. Sonst java -jar / javaw -jar. Leerer
+      Starter-Pfad zählt als nicht vorhanden.
+    end note
 }
 
 package control <<extern>> {

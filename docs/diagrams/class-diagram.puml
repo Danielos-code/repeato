@@ -611,6 +611,7 @@ package settings {
         +theme: String
         +compactMode: boolean
         +firstRunHintShown: boolean
+        +waylandHintDismissed: boolean
         +hotkeyBindings(): Map<ControlAction, Set<String>>
         +isDarkTheme(): boolean
     }
@@ -641,17 +642,39 @@ package autostart {
     }
     class LinuxAutostartInstaller implements AutostartInstaller {
         -desktopFile: Path
-        -jarPath: String
+        -command: AutostartCommand
     }
     class WindowsAutostartInstaller implements AutostartInstaller {
         -batFile: Path
-        -jarPath: String
+        -command: AutostartCommand
+    }
+    class AutostartCommand <<record>> {
+        +launcherPath: String
+        +jarPath: String
+        +linuxExec(): String
+        +windowsBatLine(): String
     }
     class AutostartInstallers <<utility>> {
         +{static} forCurrentPlatform(): Optional<AutostartInstaller>
     }
     AutostartInstallers ..> LinuxAutostartInstaller : erzeugt
     AutostartInstallers ..> WindowsAutostartInstaller : erzeugt
+    AutostartInstallers ..> AutostartCommand : erzeugt
+    LinuxAutostartInstaller --> AutostartCommand
+    WindowsAutostartInstaller --> AutostartCommand
+}
+
+' ============================================================ platform (S18, plan.md §34)
+package platform {
+
+    class WaylandHint <<utility>> {
+        +{static} shouldShow(osName: String, env: Map<String, String>, dismissed: boolean): boolean
+        -{static} isWaylandSession(env: Map<String, String>): boolean
+    }
+    class NativeLibraryDir <<utility>> {
+        +{static} PROPERTY: String = "jnativehook.lib.path"
+        +{static} resolve(appVersion: String, repeatoHome: Path, existing: String): Optional<Path>
+    }
 }
 
 ' ============================================================ ui.theme + ui.widgets (UI-Redesign, S-UI0-8)
@@ -913,6 +936,9 @@ note right of Main
   initialisiert Store/HotkeyDispatcher/ControlCenter/
   Scheduler, baut MainFrame auf dem EDT und ruft
   frame.openPrimaryWindow() statt direkt setVisible().
+  Seit S18 (§34): setzt vor allem anderen den
+  Entpackordner der nativen JNativeHook-Bibliothek
+  und zeigt unter Wayland den Xorg-Hinweis.
 end note
 
 Main ..> SettingsStore : lädt
@@ -924,6 +950,8 @@ Main ..> JNativeHookInputSource : erzeugt
 Main ..> ScheduleStore : erzeugt
 Main ..> Scheduler : erzeugt
 Main ..> AutostartInstallers : fragt
+Main ..> WaylandHint : fragt
+Main ..> NativeLibraryDir : fragt
 Main ..> MainFrame : erzeugt
 
 @enduml
