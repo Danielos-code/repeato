@@ -17,18 +17,19 @@ public final class AutostartInstallers {
 
     public static Optional<AutostartInstaller> forCurrentPlatform() {
         String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
-        String jarPath = runningJarPath();
+        // jpackage-Starter setzen diese Property auf ihren eigenen Pfad (`docs/plan.md` §34).
+        AutostartCommand command = new AutostartCommand(System.getProperty("jpackage.app-path"), runningJarPath());
         if (os.contains("win")) {
             String appData = System.getenv("APPDATA");
             if (appData == null) {
                 return Optional.empty();
             }
             Path startupFolder = Path.of(appData, "Microsoft", "Windows", "Start Menu", "Programs", "Startup");
-            return Optional.of(new WindowsAutostartInstaller(startupFolder, jarPath));
+            return Optional.of(new WindowsAutostartInstaller(startupFolder, command));
         }
         if (os.contains("nux") || os.contains("nix")) {
             Path home = Path.of(System.getProperty("user.home"));
-            return Optional.of(new LinuxAutostartInstaller(home, jarPath));
+            return Optional.of(new LinuxAutostartInstaller(home, command));
         }
         return Optional.empty();
     }

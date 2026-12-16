@@ -16,5 +16,7 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
-      - name: Run tests
-        run: mvn -B test
+      - name: Run tests and build JAR
+        run: mvn -B package
+      - name: Check runtime module list (docs/plan.md §34)
+        run: packaging/check-modules.sh target/repeato-*.jar

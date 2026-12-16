@@ -9,6 +9,8 @@ import org.repeato.control.ControlCenter;
 import org.repeato.control.EchoSuppressor;
 import org.repeato.control.HotkeyDispatcher;
 import org.repeato.model.Macro;
+import org.repeato.platform.NativeLibraryDir;
+import org.repeato.platform.WaylandHint;
 import org.repeato.schedule.ScheduleEntry;
 import org.repeato.schedule.ScheduleStore;
 import org.repeato.schedule.Scheduler;
@@ -27,6 +29,7 @@ import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.ZonedDateTime;
@@ -45,6 +48,8 @@ public final class Main {
     }
 
     public static void main(String[] args) {
+        configureNativeLibraryDir();
+
         // Einstellungen zuerst laden (S9, `docs/plan.md` §15) — Arbeitsverzeichnis und
         // Hotkey-Belegung müssen feststehen, bevor Store bzw. HotkeyDispatcher gebaut werden.
         SettingsStore settingsStore = new SettingsStore(Store.defaultRoot());
@@ -92,6 +97,7 @@ public final class Main {
             frame.installGlobalHook();
             frame.installTray();
             showFirstRunHintIfNeeded(frame, settingsStore, settings);
+            showWaylandHintIfNeeded(frame, settingsStore, settings);
             if (!settings.startMinimizedToTray) {
                 frame.openPrimaryWindow();
             }
@@ -121,11 +127,56 @@ public final class Main {
                         + "Klick-Screenshots (abschaltbar) legen Bildschirminhalt als Bilddatei ab.",
                 "Hinweis zu Repeato", JOptionPane.INFORMATION_MESSAGE);
         settings.firstRunHintShown = true;
+        saveSettings(settingsStore, settings);
+    }
+
+    /**
+     * Hinweis unter Wayland (`docs/plan.md` §34): Fenster geht auf, Aufnahme und Wiedergabe
+     * aber nicht. Erscheint bei jedem Start, bis der Nutzer „Nicht mehr anzeigen" wählt.
+     */
+    private static void showWaylandHintIfNeeded(MainFrame frame, SettingsStore settingsStore, Settings settings) {
+        if (!WaylandHint.shouldShow(System.getProperty("os.name", ""), System.getenv(), settings.waylandHintDismissed)) {
+            return;
+        }
+        final int dismissOption = 1;
+        Object[] options = {"OK", "Nicht mehr anzeigen"};
+        int choice = JOptionPane.showOptionDialog(frame,
+                "Diese Sitzung läuft unter Wayland. Dort kann Repeato weder aufnehmen noch abspielen,\n"
+                        + "weil Wayland globale Eingaben für andere Programme sperrt.\n\n"
+                        + "Abhilfe: abmelden und am Anmeldebildschirm über das Zahnrad\n"
+                        + "„Ubuntu unter Xorg“ (englisch: „Ubuntu on Xorg“) wählen.",
+                "Xorg-Sitzung benötigt", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
+                null, options, options[0]);
+        if (choice != dismissOption) {
+            return;
+        }
+        settings.waylandHintDismissed = true;
+        saveSettings(settingsStore, settings);
+    }
+
+    /** Ein nicht gespeicherter Hinweis-Status ist keinen Startabbruch wert — er erscheint dann erneut. */
+    private static void saveSettings(SettingsStore settingsStore, Settings settings) {
         try {
             settingsStore.save(settings);
         } catch (IOException e) {
             log.warn("Einstellungen konnten nicht gespeichert werden", e);
         }
+    }
+
+    /**
+     * Muss vor dem ersten Zugriff auf JNativeHooks {@code GlobalScreen} laufen (`docs/plan.md`
+     * §34): in einer installierten App ist der Ordner neben dem JAR nicht beschreibbar.
+     */
+    private static void configureNativeLibraryDir() {
+        NativeLibraryDir.resolve(System.getProperty("jpackage.app-version"), Store.defaultRoot(),
+                System.getProperty(NativeLibraryDir.PROPERTY)).ifPresent(dir -> {
+            try {
+                Files.createDirectories(dir);
+                System.setProperty(NativeLibraryDir.PROPERTY, dir.toString());
+            } catch (IOException e) {
+                log.warn("Ordner für native Bibliothek konnte nicht angelegt werden: {}", dir, e);
+            }
+        });
     }
 
     /** Alle 20s ein Tick — genügend Auflösung fürs 10s-Vorwarnfenster, ohne unnötig oft zu prüfen. */

@@ -58,6 +58,24 @@ the installer. It bundles its own Java runtime, so no separate Java installation
 > Windows SmartScreen may warn about the installer because it isn't code-signed. Click
 > "More info" → "Run anyway" to proceed.
 
+### Linux (Ubuntu/Debian)
+
+Download `repeato_<version>_amd64.deb` from the
+[Releases page](https://github.com/Danielos-code/repeato/releases) and install it:
+
+```bash
+sudo apt install ./repeato_<version>_amd64.deb
+```
+
+Repeato then appears in the application menu. Like the Windows installer, the package
+bundles its own Java runtime. Uninstall with `sudo apt remove repeato`; your macros in
+`~/.repeato/` are kept.
+
+> Recording and playback need an **Xorg session**. Wayland blocks global input for other
+> programs, so under Wayland the window opens but cannot record or play back (Repeato shows a
+> warning on startup). On Ubuntu, log out and pick "Ubuntu on Xorg" via the gear icon on the
+> login screen.
+
 ### From source
 
 Requires JDK 21+ and Maven.
@@ -75,7 +93,11 @@ mvn -DskipTests package
 # only the fat JAR goes into the package, not the rest of target/
 New-Item -ItemType Directory -Force target\jpackage-input | Out-Null
 Copy-Item target\repeato-0.3.0.jar target\jpackage-input\
+# slim runtime: only the JDK modules listed in packaging/runtime-modules.txt
+$modules = ((Get-Content packaging\runtime-modules.txt) -notmatch '^\s*(#|$)') -join ','
 jpackage --type exe --input target\jpackage-input --main-jar repeato-0.3.0.jar `
+  --add-modules $modules `
+  --jlink-options "--strip-native-commands --strip-debug --no-man-pages --no-header-files --include-locales=de,en" `
   --main-class org.repeato.Main --name Repeato --app-version 0.3.0 `
   --vendor "Repeato" --description "Macro recorder and player" `
   --dest target\installer --win-shortcut --win-menu --win-menu-group "Repeato" `
@@ -83,8 +105,19 @@ jpackage --type exe --input target\jpackage-input --main-jar repeato-0.3.0.jar `
   --icon packaging\repeato.ico
 ```
 
+To build the Linux `.deb` yourself (needs `dpkg-deb` and `fakeroot`, both part of a
+standard Ubuntu install):
+
+```bash
+packaging/build-deb.sh    # → target/installer/repeato_<version>_amd64.deb
+```
+
 `jpackage` always builds for the OS it runs on, so the Windows installer must be built on
-Windows.
+Windows and the `.deb` on Linux.
+
+Both packages bundle a trimmed Java runtime with only the modules listed in
+`packaging/runtime-modules.txt`. CI and `build-deb.sh` run `packaging/check-modules.sh`, which
+fails if the code starts using a JDK module that is missing from that list.
 
 ## Architecture
 
@@ -120,7 +153,7 @@ A few decisions that keep the core correct and testable:
 | Serialization | Jackson (`jackson-databind`, `jackson-datatype-jsr310`) |
 | Logging | SLF4J + Logback |
 | Testing | JUnit 5, JaCoCo (branch coverage) |
-| Packaging | Maven Shade (fat JAR), `jpackage` + WiX (Windows installer) |
+| Packaging | Maven Shade (fat JAR), `jpackage` + WiX (Windows installer), `jpackage` (Linux `.deb`) |
 
 ## Development
 

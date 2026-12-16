@@ -12,9 +12,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LinuxAutostartInstallerTest {
 
+    /** Entwickler-Start ohne {@code jpackage}-Starter. */
+    private static final AutostartCommand JAR_START = new AutostartCommand(null, "/opt/repeato/repeato.jar");
+
     @Test
     void enableLegtDesktopDateiMitAusfuehrbaremBefehlAn(@TempDir Path fakeHome) throws IOException {
-        LinuxAutostartInstaller installer = new LinuxAutostartInstaller(fakeHome, "/opt/repeato/repeato.jar");
+        LinuxAutostartInstaller installer = new LinuxAutostartInstaller(fakeHome, JAR_START);
 
         installer.enable();
 
@@ -27,8 +30,19 @@ class LinuxAutostartInstallerTest {
     }
 
     @Test
+    void enableSchreibtDenStarterAlsExecZeileWennInstalliert(@TempDir Path fakeHome) throws IOException {
+        LinuxAutostartInstaller installer = new LinuxAutostartInstaller(fakeHome,
+                new AutostartCommand("/opt/repeato/bin/Repeato", "/opt/repeato/lib/app/repeato.jar"));
+
+        installer.enable();
+
+        String content = Files.readString(fakeHome.resolve(".config/autostart/repeato.desktop"));
+        assertTrue(content.contains("Exec=\"/opt/repeato/bin/Repeato\"\n"));
+    }
+
+    @Test
     void disableEntferntDieDesktopDateiWieder(@TempDir Path fakeHome) throws IOException {
-        LinuxAutostartInstaller installer = new LinuxAutostartInstaller(fakeHome, "/opt/repeato/repeato.jar");
+        LinuxAutostartInstaller installer = new LinuxAutostartInstaller(fakeHome, JAR_START);
         installer.enable();
 
         installer.disable();
@@ -39,7 +53,7 @@ class LinuxAutostartInstallerTest {
 
     @Test
     void isEnabledIstFalschWennNochNieAktiviert(@TempDir Path fakeHome) {
-        LinuxAutostartInstaller installer = new LinuxAutostartInstaller(fakeHome, "/opt/repeato/repeato.jar");
+        LinuxAutostartInstaller installer = new LinuxAutostartInstaller(fakeHome, JAR_START);
 
         assertFalse(installer.isEnabled());
     }

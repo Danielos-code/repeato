@@ -30,8 +30,8 @@ regeln in Abschnitt 4 und das erweiterbare Dateiformat in Abschnitt 5 ab.
 | | |
 |---|---|
 | Windows | Primäres Zielsystem. Voll unterstützt. |
-| Linux (X11/Xorg) | Unterstützt. |
-| Linux (Wayland) | **Nicht unterstützt.** Siehe unten. |
+| Linux (X11/Xorg) | Unterstützt, als `.deb` installierbar (§34). |
+| Linux (Wayland) | **Nicht unterstützt.** Siehe unten. Repeato warnt beim Start (§34). |
 | macOS | Nicht im Umfang. |
 
 ### Befunde auf der Entwicklungsmaschine
@@ -925,7 +925,7 @@ Vom Nutzer auf Windows bzw. in einer Linux-Xorg-Sitzung durchzuführen:
 | **Tags** | Bräuchten Index oder Volldatei-Scan. Ordner reichen für einige Dutzend Makros. |
 | **Undo/Redo, Drag-and-drop im Editor** | Umfangsdisziplin. |
 | **Dateisystem-Watcher** | Änderungszeitpunkt-Prüfung beim Speichern reicht für einen seltenen Fall. |
-| **Native Pakete (`jpackage`)** | Für Windows umgesetzt, siehe §24. Linux-/macOS-Pakete bleiben unter „Nahe dran" in §21. |
+| **Native Pakete (`jpackage`)** | Für Windows umgesetzt (§24), für Linux als `.deb` (§34). macOS bleibt außen vor. |
 | **Wayland-Unterstützung** | Siehe Abschnitt 2. |
 | **Sichern/Wiederherstellen der Zwischenablage als Garantie** | Wird versucht, aber nicht zugesichert. |
 
@@ -958,8 +958,8 @@ Grob nach Nähe zum MVP sortiert. Keine Zusagen, nur die Richtung.
 
 ### Nahe dran
 
-- **Native Pakete für Linux (`.deb`/AppImage)** via `jpackage` — der Windows-Installer ist
-  umgesetzt, siehe §24; Linux/macOS bleibt hier offen.
+- ~~**Native Pakete für Linux (`.deb`/AppImage)** via `jpackage`~~ — **umgesetzt als `.deb`
+  in S18, siehe §34** (Windows: §24). AppImage und `.rpm` bewusst nicht.
 - **CLI-Modus** — `--play <pfad> --repeat N --speed X --dry-run`, `--list`. Macht das
   Werkzeug skriptfähig (Windows-Aufgabenplaner, cron). *Nicht headless-fähig:* `Robot`
   braucht eine grafische Sitzung.
@@ -1182,6 +1182,8 @@ Bildschirm läuft.
 
 - `.github/workflows/test.yml`: bei jedem Push/PR auf `master` `mvn -B test` auf
   `ubuntu-latest` mit Temurin 21 (`actions/setup-java@v4`, Maven-Dependency-Cache eingebaut).
+  **Seit 2026-12-16 (§34):** `mvn -B package` statt `test`, danach
+  `packaging/check-modules.sh` gegen das Fat-JAR. Ein Installer wird weiterhin nicht gebaut.
 - Kein Installer-Build, kein Release-Automatismus — das bleibt bewusst Handarbeit
   (Begründung siehe §24, „Bewusst nicht enthalten").
 - README trägt seither den Live-Badge
@@ -2033,3 +2035,206 @@ auf den neuen Pfad umhängen (Zeitstempel bleibt — `Files.move` erhält ihn), 
 im `ActionTableModel` nachziehen und den neuen Pfad **ohne** Auswahl-Listener markieren
 (`selectMacroSilently`). Ungespeicherte Änderungen bleiben dann einfach erhalten, die Rückfrage
 entfällt. Vor Umsetzung mit dem Nutzer abstimmen.
+
+---
+
+## 34. Native Linux-Paketierung als `.deb` (S18, umgesetzt 2026-12-16)
+
+Nutzerwunsch vom 2026-12-16: der erste Punkt aus §21 „Nahe dran". Ziel: Repeato unter
+Ubuntu/Debian über ein `.deb` installieren, mit gebündelter Java-Runtime, Eintrag im
+Anwendungsmenü und Deinstallation über `apt remove` – das Gegenstück zum Windows-Installer
+aus §24.
+
+### Format: nur `.deb`, kein AppImage, kein `.rpm`
+
+| Format | Entscheidung | Grund |
+|---|---|---|
+| **`.deb`** | **ja** | `jpackage --type deb` kann das direkt. Gebraucht werden `dpkg-deb` und `fakeroot`, beide sind auf der Entwicklungsmaschine vorhanden (geprüft 2026-12-16). Zielsystem ist Ubuntu. |
+| AppImage | nein | `jpackage` kann es nicht. Dafür bräuchte es `appimagetool` als zusätzliche Werkzeugkette, ein selbst gebautes AppDir und auf dem Zielsystem FUSE. Das ist mehr Aufwand, als ein portables Format für ein Ein-Personen-Tool bringt. |
+| `.rpm` | nein | Es gibt kein Fedora- oder openSUSE-Ziel, und `rpmbuild` ist nicht installiert. Mit `--type rpm` wäre es später additiv möglich. |
+
+**Vorteil gegenüber Windows:** Das Paket lässt sich **auf der Entwicklungsmaschine selbst
+bauen** und dort statisch prüfen (Inhalt, Abhängigkeiten, `.desktop`-Datei). Installation
+und Start bleiben trotzdem manuell abzunehmen, Aufnahme und Wiedergabe nur in einer
+Xorg-Sitzung (§2).
+
+### Build
+
+Ein Skript `packaging/build-deb.sh` statt eines Befehls in der README. Anders als bei
+Windows (§24) läuft der Build hier auf derselben Maschine, auf der entwickelt wird. Ein
+Skript ist dann reproduzierbar und liest die Version aus der `pom.xml`, statt sie wie im
+Windows-Befehl an drei Stellen von Hand nachzuziehen. Ablauf:
+
+1. `mvn -DskipTests package`, Version per `mvn help:evaluate` aus der `pom.xml`
+2. Fat-JAR allein nach `target/jpackage-input/` kopieren (wie beim Windows-Weg, damit
+   nicht `original-*.jar` und Co. mit ins Paket wandern)
+3. `jpackage --type deb --name Repeato --linux-package-name repeato
+   --main-class org.repeato.Main --app-version <version>
+   --icon packaging/repeato.png --linux-shortcut --linux-menu-group Utility
+   --linux-app-category utils --linux-package-deps "<siehe unten>"
+   --license-file LICENSE --dest target/installer`
+
+Ergebnis: `target/installer/repeato_<version>_amd64.deb`. Installiert wird nach
+`/opt/repeato/`, Starter ist `/opt/repeato/bin/Repeato`. Kein Maven-Profil, kein Plugin:
+`mvn test`/`mvn package` bleiben unberührt (gleiche Begründung wie §24).
+
+**Icon:** `packaging/repeato.png` (256 px) als Kopie von `docs/brand/repeato-logo-256.png`.
+`jpackage` erwartet unter Linux ein PNG, das `.ico` aus §31 taugt dafür nicht.
+
+**Abhängigkeiten:** `jpackage` ermittelt die Paketabhängigkeiten nur aus der gebündelten
+Java-Runtime. Die native Bibliothek von JNativeHook packt es erst zur Laufzeit aus und
+übersieht sie daher. Laut `ldd` (geprüft 2026-12-16) braucht `libJNativeHook.so` unter
+anderem `libX11`, `libXtst`, `libXt`, `libXinerama`, `libxkbcommon-x11` und `libX11-xcb`.
+Die fehlenden Pakete werden über `--linux-package-deps` ausdrücklich angegeben
+(`libxtst6, libxt6, libxinerama1, libxkbcommon-x11-0, libx11-xcb1`). Sonst startet die App auf
+einem schlanken System, und erst die Aufnahme scheitert.
+**Bei der Umsetzung:** `libx11-6` und `libxtst6` ermittelt `jpackage` schon selbst aus der
+Runtime. Ergänzt werden nur `libx11-xcb1, libxt6t64 | libxt6, libxinerama1, libxkbcommon-x11-0`.
+Unter Ubuntu 24.04 heißt das Paket wegen der t64-Umstellung `libxt6t64`, die Alternative
+`libxt6` deckt ältere Systeme und Debian ab.
+
+**Dock-Icon:** GNOME ordnet ein Fenster über `StartupWMClass` seiner `.desktop`-Datei zu.
+Swing meldet als WM-Klasse den Klassennamen (`org-repeato-Main`). Fehlt der Eintrag, zeigt
+das Dock ein generisches Icon. Lösung: eine eigene `.desktop`-Vorlage über
+`--resource-dir packaging/linux/`. **Umgesetzt:** `packaging/linux/Repeato.desktop` ist eine Kopie
+der `jpackage`-Vorlage plus `StartupWMClass=org-repeato-Main`. Der Dateiname muss
+`<Starter-Name>.desktop` lauten, das hat `jpackage --verbose` gezeigt. Die WM-Klasse wurde per
+`xprop` am laufenden Fenster bestätigt.
+
+**Vertrieb:** Wie bei Windows als Anhang an ein GitHub-Release (`gh release upload`), nicht
+ins Repo committet.
+
+### Fehler gefunden: Autostart im installierten Paket (betrifft auch Windows)
+
+Bei der Recherche aufgefallen: `AutostartInstallers.runningJarPath()` schreibt
+`java -jar <jar>` (Linux) bzw. `javaw -jar <jar>` (Windows) in den Autostart-Eintrag. In
+einer `jpackage`-Installation gibt es aber **kein `java` im `PATH`**, denn die Runtime liegt
+gebündelt im Installationsordner. Damit startet der Autostart nichts. Unter Windows ist das
+vermutlich nur deshalb nicht aufgefallen, weil auf dem Testrechner ein JDK systemweit
+installiert ist. Das ist dieselbe offene Lücke wie bei Abnahmepunkt #32 aus §24.
+
+**Fix (Kernlogik, per TDD):** `jpackage`-Starter setzen die System-Property
+`jpackage.app-path` auf den Pfad des nativen Starters. Ist sie gesetzt, startet der
+Autostart-Eintrag direkt diesen Starter (`Exec=/opt/repeato/bin/Repeato` bzw.
+`start "" "C:\…\Repeato.exe"`). Ohne die Property bleibt es beim bisherigen
+`java -jar`/`javaw -jar`, also für Entwickler und für `java -jar`-Starts. Die Auswahl des
+Befehls wandert in eine reine, testbare Funktion. `AutostartInstallers` liest nur noch die
+Property, das bleibt Adapter-Code ohne Logik (Invariante 4).
+**Umgesetzt** als Record `org.repeato.autostart.AutostartCommand`, den beide Installer
+übergeben bekommen. Pfade stehen jetzt immer in Anführungszeichen, auch im `java -jar`-Fall,
+der bisher an Leerzeichen im Pfad scheiterte. Am gebauten Paket geprüft: Der mitgelieferte Starter
+setzt `jpackage.app-path` auf `/opt/repeato/bin/Repeato` und nutzt die gebündelte Runtime.
+
+### Offene Entscheidung: Hinweis unter Wayland
+
+Ein `.deb` lädt geradezu ein, Repeato auf einem Standard-Ubuntu zu installieren, und das
+läuft heute mit Wayland. Dort öffnet sich das Fenster zwar, aber Aufnahme und Wiedergabe tun
+stillschweigend nichts (§2).
+**Vorschlag:** Beim Start einmalig ein Hinweisdialog, wenn `XDG_SESSION_TYPE=wayland` ist
+(„Repeato braucht eine Xorg-Sitzung: am Anmeldebildschirm ‚Ubuntu on Xorg' wählen"), mit
+„nicht mehr anzeigen". Die Erkennung (Umgebungsvariable → ja/nein) gehört in den Kern und
+wird getestet, der Dialog ist UI.
+**Entschieden (2026-12-16): kommt mit in S18.** Umgesetzt in `org.repeato.platform.WaylandHint`
+(Kern, getestet) und `Main.showWaylandHintIfNeeded` (Dialog mit „OK" / „Nicht mehr anzeigen",
+gespeichert als `Settings.waylandHintDismissed`). Der Hinweis nennt die Sitzung mit ihrem
+deutschen Namen „Ubuntu unter Xorg" und zusätzlich mit dem englischen.
+
+### Bewusst nicht enthalten
+
+| Weggelassen | Grund |
+|---|---|
+| AppImage, `.rpm`, Snap, Flatpak | Siehe Formatentscheidung oben. Flatpak und Snap sandboxen zusätzlich die Eingabe, das verträgt sich nicht mit globalen Hooks. |
+| Eigenes APT-Repository | Ein einzelnes `.deb` aus dem GitHub-Release reicht für den Eigenbedarf. Updates bedeuten: neues `.deb` herunterladen und installieren. |
+| Paket-Signatur | Wie Code-Signing in §24: kein Vertriebsprodukt. |
+| `.deb`-Build in CI | Wäre auf `ubuntu-latest` anders als bei Windows günstig möglich. Releases sind aber selten, und der Build ist ein einziger Skriptaufruf. Kann später additiv kommen. |
+| arm64-Paket | `jpackage` baut nur für die eigene Architektur. Es gibt kein arm64-Zielgerät. |
+
+### Umsetzungsschritte (S18)
+
+1. **Autostart-Fix per TDD:** Tests für die Befehlsauswahl (mit und ohne `jpackage.app-path`,
+   Linux und Windows, Pfade mit Leerzeichen), failing bestätigen, implementieren,
+   Branch-Coverage prüfen.
+2. *(falls freigegeben)* Wayland-Erkennung per TDD, danach der Hinweisdialog.
+3. `packaging/repeato.png`, `packaging/build-deb.sh`, ggf. `packaging/linux/`-Vorlagen.
+4. `.deb` hier bauen und statisch prüfen: `dpkg-deb -I` (Abhängigkeiten, Metadaten),
+   `dpkg-deb -c` (Inhalt, `.desktop`, Icon).
+5. README (Installation unter Linux, eigener Build) sowie §2, §19 und §21 nachziehen,
+   `PROGRESS.md` um Slice S18 und Abnahmepunkte ergänzen.
+
+### Bei der Umsetzung festgestellt
+
+- Paketgröße: zunächst `.deb` ~47 MB, installiert ~176 MB, weil `jpackage` ohne
+  `--add-modules` die komplette Runtime bündelt (inkl. Compiler, JShell). **Auf Wunsch des
+  Nutzers (2026-12-16) noch in S18 behoben**, siehe „Schlanke Runtime" unten.
+- `Maintainer: Repeato <Unknown>` im Paket: Ohne `--linux-deb-maintainer` setzt `jpackage`
+  das so. Für ein Paket aus dem GitHub-Release unschädlich, und es steht keine
+  E-Mail-Adresse im Paket.
+
+### Fehler aus der ersten Abnahme: native Bibliothek in `/opt` (2026-12-16)
+
+Beim ersten Start aus dem installierten Paket kam ein `UnsatisfiedLinkError … (Keine Berechtigung)`.
+Aus dem Menü gestartet passierte gar nichts. Zwei Ursachen:
+
+1. **JNativeHook entpackt `libJNativeHook.so` neben das JAR** (`DefaultLibraryLocator`: Property
+   `jnativehook.lib.path`, Standard ist der Ordner des JARs). `/opt/repeato/lib/app` gehört
+   root. Bei der statischen Prüfung lag das entpackte Paket in einem beschreibbaren Ordner,
+   deshalb ist es dort nicht aufgefallen. Unter Windows tritt es wegen
+   `--win-per-user-install` nicht auf.
+   **Fix:** `org.repeato.platform.NativeLibraryDir` (Kern, getestet) wählt in installierten
+   Apps (`jpackage.app-version` gesetzt) `~/.repeato/native/<version>`. `Main` setzt die
+   Property vor dem ersten Zugriff auf `GlobalScreen`. Ein schon gesetzter Wert hat Vorrang,
+   im Entwicklerbetrieb bleibt alles beim Alten. Der Versionsordner ist nötig, weil JNativeHook
+   eine vorhandene Datei nie überschreibt: Nach einem Update würde sonst die alte Bibliothek
+   geladen.
+2. **Ein `LinkageError` hat das Öffnen des Fensters verhindert.** `installGlobalHook` fängt nur
+   `IllegalStateException`, der `Error` brach den EDT-Auftrag vor `openPrimaryWindow` ab.
+   **Fix:** `JNativeHookInputSource.start` übersetzt `LinkageError` in `IllegalStateException`.
+   Damit geht das Fenster auf, und die Statuszeile meldet „Globale Hotkeys/Aufnahme nicht
+   verfügbar".
+
+Nachgestellt mit schreibgeschütztem `lib/app`: Die Bibliothek landet unter
+`~/.repeato/native/0.3.0/`, das Fenster geht auf. Dann mit schreibgeschütztem Zielordner:
+Das Fenster geht trotzdem auf, die Warnung steht im Log.
+
+### Schlanke Runtime (Nachtrag 2026-12-16, noch in S18)
+
+Der Nutzer wollte das vor dem ersten Commit von S18 umgesetzt haben. Es gilt für **beide**
+Pakete, `.deb` und Windows-`.exe`.
+
+- **`packaging/runtime-modules.txt`** ist die einzige Quelle der Modulliste: ein Modul je
+  Zeile, `#`-Kommentare mit Begründung. `build-deb.sh` und der Windows-Befehl in der README
+  lesen sie beide.
+- Statisch per `jdeps` auf das Fat-JAR ermittelt: `java.base, java.desktop, java.naming,
+  java.sql`. `java.naming` braucht Logback (JNDI); die rekursive Analyse über die Klassen
+  übersieht es, die Analyse des Fat-JARs nicht, deshalb läuft die Prüfung gegen das JAR.
+- **Von `jdeps` nicht erkennbar: `jdk.localedata`.** Die Zeitplan-UI formatiert Wochentage mit
+  `Locale.GERMAN`. `java.base` enthält nur englische Locale-Daten, ohne das Modul stünde dort
+  „Mon" statt „Mo.". Per Probe gegen eine `jlink`-Runtime mit und ohne das Modul bestätigt.
+  `--include-locales=de,en` beschränkt es auf die zwei Sprachen.
+- `--jlink-options` ersetzt die `jpackage`-Vorgaben, deshalb stehen `--strip-native-commands
+  --strip-debug --no-man-pages --no-header-files` noch einmal mit drin.
+- **Schutz gegen Drift:** `packaging/check-modules.sh <jar>` vergleicht `jdeps` mit der Liste
+  und bricht ab, wenn ein Modul fehlt. Es läuft in `build-deb.sh` vor `jpackage` und in der CI
+  nach `mvn package` (§25). Ein Unit-Test wäre der falsche Ort: Das Fat-JAR entsteht erst nach
+  der Testphase, und auf dem Test-Classpath liegen JUnit und Co. Laufzeit-Module wie
+  `jdk.localedata` fängt die Prüfung prinzipbedingt nicht ab; sie stehen kommentiert in der
+  Liste.
+- Ergebnis: `.deb` 47 → 30 MB, installiert 176 → 100 MB. Der Rest ist vor allem
+  `java.desktop` (Swing/AWT). Die App startet aus dem schlanken Paket ohne Fehler im Log, und
+  das Fenster geht auf (per `xprop` geprüft).
+
+### Manuelle Abnahme (vom Nutzer)
+
+- `sudo apt install ./repeato_<version>_amd64.deb` installiert ohne Fehler. Repeato steht im
+  Anwendungsmenü mit Logo, startet und zeigt das Logo im Dock.
+- Ohne systemweites Java (z. B. `PATH` ohne SDKMAN, oder ein frischer Rechner bzw. eine VM)
+  startet Repeato trotzdem.
+- In der Xorg-Sitzung funktionieren Aufnahme, Wiedergabe und Klick-Screenshots aus dem
+  installierten Paket.
+- Autostart aktivieren, ab- und wieder anmelden: Repeato startet. `~/.config/autostart/repeato.desktop`
+  zeigt auf `/opt/repeato/bin/Repeato`.
+- Windows: Autostart aus dem installierten `.exe` heraus startet Repeato (Fix gilt auch dort).
+- `sudo apt remove repeato` entfernt Programm und Menüeintrag. `~/.repeato/` mit den Makros
+  bleibt erhalten.
+- Schlanke Runtime: Zeitplan-Dialoge zeigen deutsche Wochentage („Mo.", „Di."). Der mit der
+  Modulliste neu gebaute Windows-Installer startet und funktioniert wie bisher.

@@ -6,18 +6,18 @@ import java.nio.file.Path;
 
 /**
  * Autostart über ein {@code .bat} im Autostart-Ordner des Benutzers (`docs/plan.md` §13) —
- * kein {@code .lnk} nötig, Windows führt jede Datei im Ordner aus. {@code javaw} statt {@code
- * java}, damit kein Konsolenfenster aufblitzt. Nur manuell auf Windows prüfbar
- * (Abnahmepunkt 19), analog zum Robot-/JNativeHook-Adapter.
+ * kein {@code .lnk} nötig, Windows führt jede Datei im Ordner aus. Den Befehl liefert
+ * {@link AutostartCommand}; ob Windows ihn beim Anmelden ausführt, ist nur manuell prüfbar
+ * (Abnahmepunkt 19).
  */
 public class WindowsAutostartInstaller implements AutostartInstaller {
 
     private final Path batFile;
-    private final String jarPath;
+    private final AutostartCommand command;
 
-    public WindowsAutostartInstaller(Path startupFolder, String jarPath) {
+    public WindowsAutostartInstaller(Path startupFolder, AutostartCommand command) {
         this.batFile = startupFolder.resolve("Repeato.bat");
-        this.jarPath = jarPath;
+        this.command = command;
     }
 
     @Override
@@ -28,7 +28,7 @@ public class WindowsAutostartInstaller implements AutostartInstaller {
     @Override
     public void enable() throws IOException {
         Files.createDirectories(batFile.getParent());
-        Files.writeString(batFile, "start \"\" javaw -jar \"" + jarPath + "\"\r\n");
+        Files.writeString(batFile, command.windowsBatLine());
     }
 
     @Override

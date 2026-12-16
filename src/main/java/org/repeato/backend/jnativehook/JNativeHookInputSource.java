@@ -41,6 +41,10 @@ public final class JNativeHookInputSource implements InputSource,
             GlobalScreen.registerNativeHook();
         } catch (NativeHookException e) {
             throw new IllegalStateException("Globaler Eingabe-Hook ließ sich nicht registrieren", e);
+        } catch (LinkageError e) {
+            // Native Bibliothek nicht lad- oder entpackbar (`docs/plan.md` §34) — ein Error statt
+            // einer Exception; unübersetzt verhindert er, dass sich das Hauptfenster öffnet.
+            throw new IllegalStateException("Native Bibliothek des Eingabe-Hooks nicht ladbar: " + e.getMessage(), e);
         }
         GlobalScreen.addNativeKeyListener(this);
         GlobalScreen.addNativeMouseListener(this);

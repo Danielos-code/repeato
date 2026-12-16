@@ -15,9 +15,9 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 
 | | |
 |---|---|
-| **Aktiver Slice** | Zusammenführung mit dem GitHub-Stand (2026-12-15) — wartet auf manuelle Abnahme (Punkte 90–91); S14 · Makros und Kategorien löschen wartet weiterhin auf Abnahme (Punkte 73–79) |
+| **Aktiver Slice** | S18 · Native Linux-Paketierung `.deb` (2026-12-16) — wartet auf manuelle Abnahme (Punkte 92–98); Zusammenführung mit dem GitHub-Stand (2026-12-15) — wartet auf manuelle Abnahme (Punkte 90–91); S14 · Makros und Kategorien löschen wartet weiterhin auf Abnahme (Punkte 73–79) |
 | **Zuletzt abgeschlossen** | S15 · Hilfe-Tooltips (2026-12-15); davor S12 + S13 (2026-12-15) sowie auf dem GitHub-Stand App-Logo, S16, S17 (2026-10-26) |
-| **Nächster Schritt** | manuelle Abnahme S14 und Zusammenführung; weiterhin offen: Mehrmonitor-Fix manuell auf Windows nachtesten (Abnahmeliste Punkt 24) |
+| **Nächster Schritt** | manuelle Abnahme S18 (Punkte 92–98), S14 und Zusammenführung; weiterhin offen: Mehrmonitor-Fix manuell auf Windows nachtesten (Abnahmeliste Punkt 24) |
 | **Blockiert durch** | nichts |
 | **CI** | `.github/workflows/test.yml` führt seit 2026-09-13 `mvn test` bei jedem Push/PR aus (`docs/plan.md` §25) — deckt nur die automatisiert testbare Kern-Logik ab, ersetzt nicht die manuelle Abnahme unten |
 
@@ -65,6 +65,7 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 | — | App-Logo (`docs/plan.md` §31) | ✅ | Eigenes Icon für Fenster, Tray und Installer (GitHub-Stand, 2026-10-26) |
 | S16 | Makro löschen, erste Fassung (`docs/plan.md` §32) | ✅ | Auf GitHub als „S12“ — durch S14 ersetzt; übrig bleiben Entf-Taste und das Nachziehen der Zeitpläne beim Umbenennen/Verschieben |
 | S17 | Makro-Beschreibung bearbeiten (`docs/plan.md` §33) | ✅ | Auf GitHub als „S13“ — „Name und Beschreibung…“ im Kontextmenü, Beschreibungsfeld beim Speichern einer Aufnahme |
+| S18 | Native Linux-Paketierung `.deb` (`docs/plan.md` §34) | 🟡 | `.deb` mit gebündelter Runtime, Menüeintrag, Wayland-Hinweis; Autostart-Fix für installierte Apps (auch Windows) — implementiert, `.deb` gebaut und statisch geprüft, `mvn test` grün (413 Tests), manuelle Abnahme offen (Punkte 92–98) |
 | — | Zusammenführung mit dem GitHub-Stand | 🟡 | `lokal-dez` + `origin/master` zusammengeführt, `mvn test` grün (391 Tests) — manuelle Abnahme offen (Punkte 90–91) |
 
 Plan-Details: `~/.claude/plans/cryptic-juggling-lampson.md` sowie `docs/plan.md` §26.
@@ -987,6 +988,50 @@ zusammengeführt:
 
 ---
 
+## S18 · Native Linux-Paketierung `.deb` 🟡
+
+Plan: `docs/plan.md` §34 (freigegeben 2026-12-16, Wayland-Hinweis ausdrücklich mit rein).
+
+- [x] `AutostartCommandTest` (6 Tests) failing bestätigt, dann `AutostartCommand` implementiert:
+  `jpackage.app-path` gesetzt → Starter direkt, sonst `java -jar` / `javaw -jar`; Pfade
+  immer in Anführungszeichen. Linux- und Windows-Installer bekommen den Befehl übergeben
+  (`WindowsAutostartInstallerTest` neu, 2 Tests; `LinuxAutostartInstallerTest` +1).
+- [x] `WaylandHintTest` (8 Tests) failing bestätigt, dann `org.repeato.platform.WaylandHint`;
+  `Settings.waylandHintDismissed` (Round-Trip in `SettingsStoreTest`); Dialog in
+  `Main.showWaylandHintIfNeeded` (UI, manuell abzunehmen).
+- [x] `packaging/build-deb.sh`, `packaging/repeato.png`, `packaging/linux/Repeato.desktop`
+  (Vorlage mit `StartupWMClass=org-repeato-Main`).
+- [x] `.deb` gebaut (`repeato_0.3.0_amd64.deb`, zunächst ~47 MB) und statisch geprüft: `Depends`
+  enthält die JNativeHook-Bibliotheken, `.desktop` mit `StartupWMClass`, postinst registriert
+  den Menüeintrag über `xdg-desktop-menu`.
+- [x] Am entpackten Paket geprüft: Der Starter setzt `jpackage.app-path` und nutzt die
+  gebündelte Runtime. Die WM-Klasse des Fensters ist per `xprop` `org-repeato-Main`.
+  Installation per `apt` sowie Aufnahme und Wiedergabe sind **nicht** geprüft, das bleibt
+  manuelle Abnahme.
+- [x] **Schlanke Runtime** (Nachtrag, Nutzerwunsch vor dem Commit): `packaging/runtime-modules.txt`
+  (`jdeps`: `java.base, java.desktop, java.naming, java.sql`, dazu `jdk.localedata` für die
+  deutschen Wochentage; per `jlink`-Probe bestätigt, ohne das Modul stünde „Mon“ statt „Mo.“).
+  `packaging/check-modules.sh` bricht ab, wenn die Liste nicht reicht (Negativprobe mit
+  entferntem `java.naming` schlägt an). Läuft in `build-deb.sh` und in der CI. `.deb` 47 → 30 MB,
+  installiert 176 → 100 MB. Die App startet aus dem schlanken Paket ohne Fehler, das Fenster geht
+  auf. README-Befehl für Windows nimmt dieselbe Liste.
+- [x] **Fehler aus der ersten Abnahme (Punkt 92):** Start aus `/opt` scheiterte mit
+  `UnsatisfiedLinkError`, weil JNativeHook neben das root-eigene JAR entpacken wollte; aus dem
+  Menü öffnete sich nichts, weil der `Error` den Fensteraufbau abbrach. Fix:
+  `NativeLibraryDir` (5 Tests, failing bestätigt) → `~/.repeato/native/<version>`;
+  `JNativeHookInputSource` übersetzt `LinkageError`. Beides mit schreibgeschützten Ordnern
+  nachgestellt (`docs/plan.md` §34).
+- [x] Branch-Coverage: `AutostartCommand` 10/10, `WaylandHint` 8/8. `AutostartInstallers`
+  liest nur Umgebung und Properties (Adapter) und bleibt außen vor, wie bisher.
+- [x] `mvn test` grün (413 Tests).
+- [x] README (Linux-Installation, eigener Build), `docs/plan.md` §2, §19, §21, §34 nachgezogen.
+- [x] Refactoring: Leer-Normalisierung des Starter-Pfads im Compact-Constructor von
+  `AutostartCommand` statt in einer umgehbaren `of()`-Fabrik; gemeinsames `Main.saveSettings`
+  für beide Startdialoge. `mvn test` weiter grün (413 Tests).
+- [ ] Manuelle Abnahme durch den Nutzer (Punkte 92–98)
+
+---
+
 ## Manuelle Abnahme
 
 Vom **Nutzer** auf Windows oder in einer Linux-Xorg-Sitzung durchzuführen.
@@ -1085,6 +1130,13 @@ Auf der Entwicklungsmaschine (Wayland) nicht prüfbar. Quelle: `docs/plan.md` §
 | 89 | Neue Aufnahme speichern mit Beschreibung → erscheint im Editor-Kopf; Beschreibung mit `<b>` wird wörtlich angezeigt, nicht fett | S17 | ✅ |
 | 90 | Makro bzw. Kategorie im Baum markieren, **Entf** drücken → dieselbe Rückfrage wie über „Löschen…“ im Kontextmenü; während Aufnahme oder Wiedergabe passiert nichts | Merge | ⬜ |
 | 91 | Nach der Zusammenführung: Hauptfenster schmal ziehen → Werkzeugleiste bricht um, Tooltips an Geschwindigkeit/Wiederholungen/endlos/Dry-Run/Screenshots bleiben; Aufnahme speichern fragt weiterhin Name, Kategorie und Beschreibung ab, und der Stopp-Klick landet nicht in der Aufnahme | Merge | ⬜ |
+| 92 | `sudo apt install ./target/installer/repeato_0.3.0_amd64.deb` installiert ohne Fehler; Repeato steht im Anwendungsmenü mit Logo, startet, und das Dock zeigt das Repeato-Logo statt eines generischen Icons | S18 | ⬜ |
+| 93 | Installiertes Repeato startet auch ohne systemweites Java (z. B. aus dem Menü statt aus einer SDKMAN-Shell, oder auf einem Rechner/einer VM ohne Java) | S18 | ⬜ |
+| 94 | In der **Xorg**-Sitzung: Aufnahme, Wiedergabe und Klick-Screenshots funktionieren aus dem installierten Paket | S18 | ⬜ |
+| 95 | In der **Wayland**-Sitzung: beim Start erscheint der Hinweis „Xorg-Sitzung benötigt“; „OK“ → erscheint beim nächsten Start wieder; „Nicht mehr anzeigen“ → erscheint nicht mehr. In der Xorg-Sitzung erscheint er nie | S18 | ⬜ |
+| 96 | Linux: Autostart im installierten Repeato aktivieren → `~/.config/autostart/repeato.desktop` enthält `Exec="/opt/repeato/bin/Repeato"`; ab- und wieder anmelden → Repeato startet. **Windows:** mit einem neu gebauten Installer dasselbe, `Repeato.bat` startet `Repeato.exe` | S18 | ⬜ |
+| 97 | `sudo apt remove repeato` entfernt Programm und Menüeintrag; `~/.repeato/` mit den Makros bleibt erhalten | S18 | ⬜ |
+| 98 | Schlanke Runtime: Zeitplan-Dialoge (Wiederholung „wöchentlich“, Zeitplan-Übersicht) zeigen deutsche Wochentage („Mo.“, „Di.“, nicht „Mon“). **Windows:** Installer mit dem README-Befehl (Modulliste) neu bauen, er startet, und Aufnahme, Wiedergabe sowie Zeitplan funktionieren wie bisher | S18 | ⬜ |
 
 Hinweis zu #9/#10: Die dortige Abnahme fand vermutlich bei 100 % Skalierung statt — der
 DPI-Bug (#23) trat erst bei 150 % zutage. Kein Widerspruch, aber #23/#24 sind die genauere
@@ -1122,8 +1174,7 @@ Nachtrag-Status eintragen. Leer heißt: keine Abweichung.
 
 Keine Aufgaben, nur die Richtung. Vollständig mit Begründung in `docs/plan.md` §21.
 
-**Nahe dran:** native Pakete für Linux (`.deb`/AppImage) via `jpackage` — Windows-Installer
-ist seit S11 umgesetzt · CLI-Modus · Tags · Lauf-Historie in der UI · Zwischenablage als
+**Nahe dran:** ~~native Pakete für Linux~~ (als `.deb` in S18) · CLI-Modus · Tags · Lauf-Historie in der UI · Zwischenablage als
 eigener Aktionstyp · Hotkeys pro Makro · Undo/Redo im Editor
 
 **Mittelfristig:** Makro-Verkettung (`RUN_MACRO` in Arbeit, S12) · `WINDOW_RELATIVE`-Koordinaten ·

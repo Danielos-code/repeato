@@ -1,0 +1,15 @@
+# JDK-Module der gebündelten Runtime (jpackage --add-modules), docs/plan.md §34.
+# Eine Zeile je Modul; Abhängigkeiten der Module (java.xml, java.logging,
+# java.datatransfer …) zieht jlink selbst nach.
+#
+# Statisch ermittelt per jdeps auf das Fat-JAR — packaging/check-modules.sh prüft bei
+# jedem Paket-Build, dass diese Liste noch reicht:
+java.base
+java.desktop
+java.naming
+java.sql
+#
+# Von jdeps NICHT erkennbar, weil erst zur Laufzeit geladen:
+# jdk.localedata – deutsche Wochentagsnamen in der Zeitplan-UI (Locale.GERMAN);
+#                  ohne das Modul stünde dort "Mon" statt "Mo." (java.base kennt nur Englisch)
+jdk.localedata

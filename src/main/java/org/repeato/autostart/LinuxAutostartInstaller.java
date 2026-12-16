@@ -12,11 +12,11 @@ import java.nio.file.Path;
 public class LinuxAutostartInstaller implements AutostartInstaller {
 
     private final Path desktopFile;
-    private final String jarPath;
+    private final AutostartCommand command;
 
-    public LinuxAutostartInstaller(Path home, String jarPath) {
+    public LinuxAutostartInstaller(Path home, AutostartCommand command) {
         this.desktopFile = home.resolve(".config/autostart/repeato.desktop");
-        this.jarPath = jarPath;
+        this.command = command;
     }
 
     @Override
@@ -31,10 +31,10 @@ public class LinuxAutostartInstaller implements AutostartInstaller {
                 [Desktop Entry]
                 Type=Application
                 Name=Repeato
-                Exec=java -jar %s
+                Exec=%s
                 X-GNOME-Autostart-enabled=true
                 Hidden=false
-                """.formatted(jarPath);
+                """.formatted(command.linuxExec());
         Files.writeString(desktopFile, content);
     }
 

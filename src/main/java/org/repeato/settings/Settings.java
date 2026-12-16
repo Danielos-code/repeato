@@ -65,6 +65,9 @@ public class Settings {
     /** Steuert den einmaligen Hinweis (`docs/plan.md` §17) — kein Dialog-Feld. */
     public boolean firstRunHintShown = false;
 
+    /** „Nicht mehr anzeigen" am Wayland-Hinweis (`docs/plan.md` §34) — kein Dialog-Feld. */
+    public boolean waylandHintDismissed = false;
+
     /**
      * Einzige Stelle, die die drei Hotkey-Felder in die von {@link
      * org.repeato.control.HotkeyDispatcher} erwartete Form bringt — sowohl beim Start (Main)
