@@ -16,6 +16,7 @@
     <jackson.version>2.19.0</jackson.version>
     <jnativehook.version>2.2.2</jnativehook.version>
     <jna.version>5.17.0</jna.version>
+    <dbus-java.version>5.2.2</dbus-java.version>
     <flatlaf.version>3.6</flatlaf.version>
     <slf4j.version>2.0.17</slf4j.version>
     <logback.version>1.5.18</logback.version>
@@ -52,6 +53,18 @@
       <groupId>net.java.dev.jna</groupId>
       <artifactId>jna-platform</artifactId>
       <version>${jna.version}</version>
+    </dependency>
+
+    <!-- Bedienelemente erkennen: AT-SPI über D-Bus, ohne native Bibliotheken (docs/plan.md §35/§36) -->
+    <dependency>
+      <groupId>com.github.hypfvieh</groupId>
+      <artifactId>dbus-java-core</artifactId>
+      <version>${dbus-java.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.github.hypfvieh</groupId>
+      <artifactId>dbus-java-transport-native-unixsocket</artifactId>
+      <version>${dbus-java.version}</version>
     </dependency>
 
     <!-- UI -->
@@ -131,6 +144,8 @@
                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
                   <mainClass>org.repeato.Main</mainClass>
                 </transformer>
+                <!-- dbus-java lädt seinen Transport per ServiceLoader (docs/plan.md §36) -->
+                <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
               </transformers>
               <filters>
                 <filter>

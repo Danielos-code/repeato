@@ -1,5 +1,8 @@
 package org.repeato.player;
 
+import org.repeato.element.Element;
+import org.repeato.element.ElementActions;
+import org.repeato.element.ElementTree;
 import org.repeato.model.MacroReference;
 import org.repeato.coordinates.AbsolutePoint;
 import org.repeato.coordinates.CoordinateConverter;
@@ -10,6 +13,7 @@ import org.repeato.model.MouseButton;
 import org.repeato.model.ScreenInfo;
 import org.repeato.model.action.Action;
 import org.repeato.model.action.ClickAction;
+import org.repeato.model.action.ClickElementAction;
 import org.repeato.model.action.DragAction;
 import org.repeato.model.action.HotkeyAction;
 import org.repeato.model.action.KeyDownAction;
@@ -54,6 +58,8 @@ public final class Player {
     private final InputSink sink;
     private final TimeSource timeSource;
     private final MacroResolver resolver;
+    private final ElementTree elementTree;
+    private final ElementLocator elementLocator;
 
     private final Set<Integer> pressedKeys = new LinkedHashSet<>();
     private final Set<MouseButton> pressedButtons = new LinkedHashSet<>();
@@ -72,9 +78,16 @@ public final class Player {
 
     /** @param resolver lädt die Ziele von {@code RUN_MACRO}-Schritten (`docs/plan.md` §27) */
     public Player(InputSink sink, TimeSource timeSource, MacroResolver resolver) {
+        this(sink, timeSource, resolver, ElementTree.NONE);
+    }
+
+    /** @param elementTree Bedienelemente für {@code CLICK_ELEMENT} (`docs/plan.md` §36) */
+    public Player(InputSink sink, TimeSource timeSource, MacroResolver resolver, ElementTree elementTree) {
         this.sink = sink;
         this.timeSource = timeSource;
         this.resolver = resolver;
+        this.elementTree = elementTree;
+        this.elementLocator = new ElementLocator(elementTree, timeSource);
     }
 
     /** Von einem anderen Thread aufrufbar: signalisiert Not-Aus und weckt aus einem laufenden {@code sleep} oder einer Pause. */
@@ -287,6 +300,7 @@ public final class Player {
         switch (action) {
             case MoveAction a -> executeMove(a, ctx);
             case DragAction a -> executeDrag(a, ctx);
+            case ClickElementAction a -> executeClickElement(a, ctx); // vor ClickAction: Unterklasse
             case ClickAction a -> executeClick(a, ctx);
             case MouseDownAction a -> executeMouseDown(a, ctx);
             case MouseUpAction a -> executeMouseUp(a, ctx);
@@ -329,7 +343,93 @@ public final class Player {
 
     private void executeClick(ClickAction a, PlaybackContext ctx) {
         CoordinateMode mode = effectiveMode(ctx.macro(), a);
-        moveTo(resolvePoint(mode, a.screen, a.x, a.y, ctx), ctx);
+        clickAt(resolvePoint(mode, a.screen, a.x, a.y, ctx), a, ctx);
+    }
+
+    /**
+     * Entscheidungskette von {@code CLICK_ELEMENT} (`docs/plan.md` §36): Element per AT-SPI
+     * auslösen, sonst auf die gespeicherten Koordinaten klicken und den Grund als Warnung
+     * melden. Die Koordinaten werden nur einmal aufgelöst, damit eine
+     * Bildschirm-Rückfall-Warnung nicht doppelt erscheint.
+     */
+    private void executeClickElement(ClickElementAction a, PlaybackContext ctx) throws InterruptedException {
+        AbsolutePoint point = resolvePoint(effectiveMode(ctx.macro(), a), a.screen, a.x, a.y, ctx);
+        String reason = triggerElement(a, point, ctx);
+        if (reason != null) {
+            ctx.warnings().add("Element " + a.targetLabel() + ": " + reason
+                    + " — Klick auf die gespeicherten Koordinaten");
+            clickAt(point, a, ctx);
+        }
+    }
+
+    /** @return {@code null}, wenn das Element ausgelöst wurde, sonst der Grund für den Rückfall */
+    private String triggerElement(ClickElementAction a, AbsolutePoint point, PlaybackContext ctx)
+            throws InterruptedException {
+        String notTriggerable = reasonNotTriggerable(a);
+        if (notTriggerable != null) {
+            return notTriggerable;
+        }
+        Optional<Element> found = elementLocator.find(a.element, point, a.effectiveTimeout());
+        if (found.isEmpty()) {
+            return accessibilityEnabled() ? "nicht gefunden"
+                    : "nicht gefunden (Barrierefreiheit ist ausgeschaltet, siehe Einstellungen)";
+        }
+        return performClickAction(found.get(), a, ctx);
+    }
+
+    /** Vorbedingungen, die schon ohne Suche gegen ein Auslösen per Aktion sprechen. */
+    private String reasonNotTriggerable(ClickElementAction a) {
+        if (a.element == null || a.element.isEmpty()) {
+            return "kein Selektor angegeben";
+        }
+        if (a.button != MouseButton.LEFT) {
+            return "Maustaste " + a.button + " ist per Aktion nicht auslösbar";
+        }
+        if (a.count != 1) {
+            return "Doppelklick ist per Aktion nicht auslösbar";
+        }
+        if (!pressedKeys.isEmpty() || !pressedButtons.isEmpty()) {
+            // Strg+Klick o. ä. ginge beim Auslösen per Aktion verloren
+            return "eine Taste ist gedrückt";
+        }
+        if (!elementTree.isAvailable()) {
+            return "Erkennung von Bedienelementen nicht verfügbar";
+        }
+        return null;
+    }
+
+    /** Löst die klickartige Aktion des gefundenen Elements aus — im Dry-Run nur protokolliert. */
+    private String performClickAction(Element element, ClickElementAction a, PlaybackContext ctx) {
+        int index;
+        try {
+            index = ElementActions.clickActionIndex(element.actions());
+        } catch (RuntimeException e) {
+            return "Aktionen nicht abfragbar (" + e.getMessage() + ")";
+        }
+        if (index < 0) {
+            return "Element hat keine Aktion";
+        }
+        if (ctx.options().dryRun()) {
+            ctx.log().add("CLICK_ELEMENT " + a.targetLabel());
+            return null;
+        }
+        try {
+            return element.doAction(index) ? null : "Auslösen vom Programm abgelehnt";
+        } catch (RuntimeException e) {
+            return "Auslösen fehlgeschlagen (" + e.getMessage() + ")";
+        }
+    }
+
+    private boolean accessibilityEnabled() {
+        try {
+            return elementTree.isAccessibilityEnabled();
+        } catch (RuntimeException e) {
+            return true; // unbekannt — dann keinen falschen Hinweis geben
+        }
+    }
+
+    private void clickAt(AbsolutePoint point, ClickAction a, PlaybackContext ctx) {
+        moveTo(point, ctx);
         for (int i = 0; i < a.count; i++) {
             pressButton(a.button, ctx);
             releaseButton(a.button, ctx);

@@ -16,8 +16,8 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 | | |
 |---|---|
 | **Aktiver Slice** | keiner |
-| **Zuletzt abgeschlossen** | S20 · AT-SPI-Spike und S19 · Bugfix Umbenennen (2026-12-18); davor S14, S18 und Zusammenführung mit dem GitHub-Stand (abgenommen 2026-12-18) |
-| **Nächster Schritt** | Roadmap-Stufe 2 planen: `CLICK_ELEMENT` mit Koordinaten-Rückfall (`docs/plan.md` §21, Folgerungen in §35) |
+| **Zuletzt abgeschlossen** | S21 · `CLICK_ELEMENT` Wiedergabe (abgenommen 2026-12-18); davor S20 · AT-SPI-Spike und S19 · Bugfix Umbenennen (2026-12-18); davor S14, S18 und Zusammenführung mit dem GitHub-Stand (abgenommen 2026-12-18) |
+| **Nächster Schritt** | S22 planen/umsetzen: Aufnahme speichert den Selektor (`docs/plan.md` §36) |
 | **Blockiert durch** | nichts |
 | **CI** | `.github/workflows/test.yml` führt seit 2026-09-13 `mvn test` bei jedem Push/PR aus (`docs/plan.md` §25) — deckt nur die automatisiert testbare Kern-Logik ab, ersetzt nicht die manuelle Abnahme unten |
 
@@ -69,6 +69,8 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 | — | Zusammenführung mit dem GitHub-Stand | ✅ | `lokal-dez` + `origin/master` zusammengeführt, `mvn test` grün (391 Tests) — vom Nutzer manuell abgenommen (2026-12-18) |
 | S19 | Bugfix: offenes, geändertes Makro umbenennen/verschieben (`docs/plan.md` §33, „Offener Fund“) | ✅ | Ungespeicherte Änderungen bleiben nach Umbenennen/Verschieben erhalten, keine „Verwerfen?“-Rückfrage, „Speichern“ schreibt an den neuen Pfad — implementiert, `mvn test` grün (416 Tests), vom Nutzer manuell abgenommen (2026-12-18) |
 | S20 | AT-SPI-Spike: Elemente in Firefox aus Java finden und auslösen (`docs/plan.md` §35) | ✅ | Durchstich gelungen unter Xorg **und Wayland**: aus Java Textfeld und Button einer Webseite in Firefox per Selektor gefunden, gefüllt, ausgelöst, Ergebnis gelesen; GTK4 ebenso. Spike-Code gelöscht (2026-12-18) |
+| S21 | `CLICK_ELEMENT`: Wiedergabe mit Koordinaten-Rückfall (`docs/plan.md` §36) | ✅ | Ein von Hand geschriebener Selektor löst in Firefox Button und Link per AT-SPI aus, unter Wayland und Xorg; fehlt das Element, wird auf die Koordinaten geklickt — `mvn test` grün (484 Tests), vom Nutzer manuell abgenommen inkl. `.deb` (2026-12-18) |
+| S22 | `CLICK_ELEMENT`: Aufnahme speichert den Selektor (`docs/plan.md` §36) | ⬜ | Aufgenommener Klick in Firefox wird zu `CLICK_ELEMENT` und läuft nach Fensterverschiebung weiter |
 
 Plan-Details: `~/.claude/plans/cryptic-juggling-lampson.md` sowie `docs/plan.md` §26.
 
@@ -1054,6 +1056,41 @@ Spezifikation: `docs/plan.md` §33, „Offener Fund“ (2026-12-18 umgesetzt).
 
 ---
 
+## S21 · `CLICK_ELEMENT`: Wiedergabe mit Koordinaten-Rückfall ✅
+
+Spezifikation: `docs/plan.md` §36 (Entscheidungen vom Nutzer freigegeben 2026-12-18).
+
+**Kern (TDD, jeweils rot bestätigt vor der Umsetzung)**
+- [x] Paket `org.repeato.element`: Port `ElementTree` (+ `NONE`), `Element`, `ElementLevel`,
+  `Bounds`; `SelectorMatcher` (Ebenen als Vorfahren, exakter Vergleich, ausgeblendete
+  Teilbäume übersprungen, nächster Treffer zu den Koordinaten, Knotenobergrenze 5000);
+  `ElementActions` (click → press → activate → jump, sonst Aktion 0)
+- [x] `ClickElementAction` als Typ `CLICK_ELEMENT` (erbt von `CLICK`), Selektor als Liste,
+  optionaler `timeout` (Standard 3000 ms), `toPlainClick()`
+- [x] `ElementLocator`: Suchen mit Wiederholung alle 250 ms bis zum Timeout über die
+  `TimeSource`; `TimeSource.millis()` als Default-Methode ergänzt
+- [x] `Player`: Entscheidungskette — Auslösen per Aktion nur bei Linksklick, einfach, ohne
+  gehaltene Taste; sonst Koordinaten + Warnung; Dry-Run sucht, löst aber nicht aus; Not-Aus
+  bricht die Suche ab
+- [x] UI-Modelle: `ActionTableModel` (Detailtext, `replace`), `SelectorText`
+- [x] `mvn test` grün (484 Tests); Branch-Coverage aller neuen Kernklassen 100 %
+  (offene Player-Zweige stammen aus früheren Slices)
+
+**Adapter und Oberfläche (nur manuell abnehmbar)**
+- [x] `backend/atspi/AtSpiElementTree` über `dbus-java` 5.2.2; am echten Bus geprüft
+  (Wayland-Sitzung): Anwendungen, Rollen, Namen, Rechtecke, Zustände, Suche per
+  `SelectorMatcher` (gnome-shell `menu „System“` in ≈ 300–500 ms) — auch aus dem Fat-JAR und
+  aus einer jlink-Runtime mit der `.deb`-Modulliste. **Auslösen nicht automatisiert geprüft**
+- [x] Build: `ServicesResourceTransformer` im Shade-Plugin; `packaging/runtime-modules.txt`
+  um `jdk.net`, `jdk.security.auth` ergänzt (von `check-modules.sh` gemeldet)
+- [x] Schritt-Editor: Selektor nur anzeigen, „In normalen Klick umwandeln“
+- [x] Einstellungen → Wiedergabe: Schalter „Bedienelemente erkennen“ (nur Linux, systemweit)
+- [x] Manuelle Abnahme durch den Nutzer (Punkte 100–104) — abgenommen 2026-12-18
+  (101 unter Wayland und Xorg: Button zweimal und Link per AT-SPI ausgelöst, Maus unbewegt;
+  104 mit neu gebautem und installiertem `.deb`, Dry-Run löst nichts aus)
+
+---
+
 ## Manuelle Abnahme
 
 Vom **Nutzer** auf Windows oder in einer Linux-Xorg-Sitzung durchzuführen.
@@ -1160,6 +1197,11 @@ Auf der Entwicklungsmaschine (Wayland) nicht prüfbar. Quelle: `docs/plan.md` §
 | 97 | `sudo apt remove repeato` entfernt Programm und Menüeintrag; `~/.repeato/` mit den Makros bleibt erhalten | S18 | ✅ |
 | 98 | Schlanke Runtime: Zeitplan-Dialoge (Wiederholung „wöchentlich“, Zeitplan-Übersicht) zeigen deutsche Wochentage („Mo.“, „Di.“, nicht „Mon“). **Windows:** Installer mit dem README-Befehl (Modulliste) neu bauen, er startet, und Aufnahme, Wiedergabe sowie Zeitplan funktionieren wie bisher | S18 | ✅ |
 | 99 | Makro öffnen, einen Schritt ändern (Sternchen im Titel), dann per Kontextmenü umbenennen → **keine** „Verwerfen?“-Rückfrage, Titel zeigt den neuen Namen mit Sternchen, die Änderung ist noch da; „Speichern“ ohne Konflikt-Rückfrage, die Datei unter dem neuen Namen enthält die Änderung, Screenshots in der Schrittliste sind weiter sichtbar. Dasselbe mit „Verschieben“. Gegenprobe: ein **anderes** Makro umbenennen, während das geöffnete geändert ist → Rückfrage wie bisher | S19 | ✅ |
+| 100 | Einstellungen → Wiedergabe: Schalter „Bedienelemente erkennen“ zeigt den aktuellen Systemzustand; Einschalten zeigt den Neustart-Hinweis; danach liefert `busctl --user get-property org.a11y.Bus /org/a11y/bus org.a11y.Status IsEnabled` → `b true`, und der Schalter steht beim nächsten Öffnen auf „an“. Unter Windows fehlt der Schalter | S21 | ✅ |
+| 101 | Firefox neu starten, Testseite öffnen, Makro „S21 Element-Klick“ abspielen (Fenster darf verschoben oder verdeckt sein): Zähler steht auf 2, darunter „Link ausgelöst“; die Maus bewegt sich nicht; keine Warnung in der Statuszeile. **Auch in der Wayland-Sitzung** | S21 | ✅ |
+| 102 | Makro „S21 Rückfall“ in der Xorg-Sitzung: nach ≈ 1 s Klick auf (100, 100); Statuszeile zeigt die Warnung „Element push button „Gibt es nicht“ (Firefox): nicht gefunden — Klick auf die gespeicherten Koordinaten“ | S21 | ✅ |
+| 103 | Schrittliste zeigt bei `CLICK_ELEMENT` Ziel und Koordinaten; Schritt-Editor zeigt den Selektor eingerückt, „In normalen Klick umwandeln“ macht daraus `CLICK` (Sternchen im Titel), „Speichern“ schreibt `"type" : "CLICK"` ohne `element` | S21 | ✅ |
+| 104 | Dry-Run mit „S21 Element-Klick“: Zähler bleibt unverändert, Wiedergabe endet ohne Fehler. Installiertes `.deb` (neu gebaut): Punkt 101 läuft auch dort | S21 | ✅ |
 
 Hinweis zu #9/#10: Die dortige Abnahme fand vermutlich bei 100 % Skalierung statt — der
 DPI-Bug (#23) trat erst bei 150 % zutage. Kein Widerspruch, aber #23/#24 sind die genauere

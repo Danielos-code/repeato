@@ -29,6 +29,12 @@ class FakeTimeSource implements TimeSource {
         this.toRun = toRun;
     }
 
+    /** Fiktive Uhr: vergeht nur durch {@link #sleep}, Arbeit dazwischen kostet keine Zeit. */
+    @Override
+    public long millis() {
+        return sleeps.stream().mapToLong(Long::longValue).sum();
+    }
+
     @Override
     public void sleep(long millis) throws InterruptedException {
         sleeps.add(millis);

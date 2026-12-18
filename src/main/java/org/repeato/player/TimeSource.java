@@ -9,4 +9,12 @@ package org.repeato.player;
 public interface TimeSource {
 
     void sleep(long millis) throws InterruptedException;
+
+    /**
+     * Monotone Uhr in ms, für Fristen wie den Such-Timeout von {@code CLICK_ELEMENT}
+     * (`docs/plan.md` §36). Nur Differenzen sind aussagekräftig.
+     */
+    default long millis() {
+        return System.nanoTime() / 1_000_000;
+    }
 }

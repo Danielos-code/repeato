@@ -4,10 +4,12 @@ import com.formdev.flatlaf.FlatDarkLaf;
 import com.formdev.flatlaf.FlatLightLaf;
 import org.repeato.autostart.AutostartInstaller;
 import org.repeato.autostart.AutostartInstallers;
+import org.repeato.backend.atspi.AtSpiElementTree;
 import org.repeato.backend.jnativehook.JNativeHookInputSource;
 import org.repeato.control.ControlCenter;
 import org.repeato.control.EchoSuppressor;
 import org.repeato.control.HotkeyDispatcher;
+import org.repeato.element.ElementTree;
 import org.repeato.model.Macro;
 import org.repeato.platform.NativeLibraryDir;
 import org.repeato.platform.WaylandHint;
@@ -33,6 +35,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.ZonedDateTime;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -76,6 +79,7 @@ public final class Main {
         EchoSuppressor echo = new EchoSuppressor(System::currentTimeMillis, 500);
         ControlCenter controlCenter = new ControlCenter(echo, hotkeys);
         JNativeHookInputSource globalHook = new JNativeHookInputSource();
+        ElementTree elementTree = elementTreeForCurrentPlatform();
 
         ScheduleStore scheduleStore = new ScheduleStore(Store.defaultRoot());
         Optional<AutostartInstaller> autostartInstaller = AutostartInstallers.forCurrentPlatform();
@@ -92,7 +96,7 @@ public final class Main {
 
         SwingUtilities.invokeLater(() -> {
             MainFrame frame = new MainFrame(store, globalHook, controlCenter, hotkeys, echo,
-                    scheduleStore, scheduler, settingsStore, autostartInstaller, settings);
+                    scheduleStore, scheduler, settingsStore, autostartInstaller, settings, elementTree);
             frameRef.set(frame);
             frame.installGlobalHook();
             frame.installTray();
@@ -102,6 +106,16 @@ public final class Main {
                 frame.openPrimaryWindow();
             }
         });
+    }
+
+    /**
+     * Bedienelemente über AT-SPI nur unter Linux (`docs/plan.md` §36); die Verbindung zum Bus
+     * entsteht erst beim ersten Bedarf. Unter Windows fällt {@code CLICK_ELEMENT} immer auf die
+     * Koordinaten zurück.
+     */
+    private static ElementTree elementTreeForCurrentPlatform() {
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        return os.contains("linux") ? new AtSpiElementTree() : ElementTree.NONE;
     }
 
     /** {@code null}/leer = Standard {@code ~/.repeato/macros} (`docs/plan.md` §15). */

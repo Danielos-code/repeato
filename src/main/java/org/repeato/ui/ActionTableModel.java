@@ -4,6 +4,7 @@ import org.repeato.model.Macro;
 import org.repeato.model.MacroReference;
 import org.repeato.model.action.Action;
 import org.repeato.model.action.ClickAction;
+import org.repeato.model.action.ClickElementAction;
 import org.repeato.model.action.DragAction;
 import org.repeato.model.action.HotkeyAction;
 import org.repeato.model.action.KeyAction;
@@ -66,6 +67,12 @@ public class ActionTableModel extends AbstractTableModel {
     public void delete(int row) {
         actions.remove(row);
         fireTableRowsDeleted(row, row);
+    }
+
+    /** Ersetzt den Schritt in {@code row}, z. B. {@code CLICK_ELEMENT} → {@code CLICK} (`docs/plan.md` §36). */
+    public void replace(int row, Action action) {
+        actions.set(row, action);
+        fireTableRowsUpdated(row, row);
     }
 
     public void moveUp(int row) {
@@ -214,7 +221,8 @@ public class ActionTableModel extends AbstractTableModel {
 
     private String describe(Action action) {
         return switch (action) {
-            case ClickAction a -> point(a.x, a.y) + " " + a.button + (a.count > 1 ? " x" + a.count : "");
+            case ClickElementAction a -> a.targetLabel() + " · " + clickDetails(a);
+            case ClickAction a -> clickDetails(a);
             case MouseDownAction a -> point(a.x, a.y) + " " + a.button;
             case MouseUpAction a -> point(a.x, a.y) + " " + a.button;
             case DragAction a -> a.from != null && a.to != null
@@ -230,6 +238,10 @@ public class ActionTableModel extends AbstractTableModel {
             // und künftige Typen landen hier ohne Fehler, nur ohne Detailtext.
             default -> "";
         };
+    }
+
+    private String clickDetails(ClickAction a) {
+        return point(a.x, a.y) + " " + a.button + (a.count > 1 ? " x" + a.count : "");
     }
 
     private String point(double x, double y) {

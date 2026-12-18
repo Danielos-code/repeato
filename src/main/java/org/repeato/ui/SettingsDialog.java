@@ -1,5 +1,6 @@
 package org.repeato.ui;
 
+import org.repeato.element.ElementTree;
 import org.repeato.model.CoordinateMode;
 import org.repeato.settings.HotkeyText;
 import org.repeato.settings.Settings;
@@ -94,6 +95,7 @@ final class SettingsDialog extends JDialog {
     private static final int CONTENT_WIDTH_PX = 380;
 
     private final Settings settings;
+    private final ElementTree elementTree;
     private boolean saved;
 
     private JTextField macrosDirectoryField;
@@ -116,10 +118,14 @@ final class SettingsDialog extends JDialog {
     private JSpinner screenshotHeightSpinner;
     private JSpinner mouseSampleIntervalSpinner;
     private JSpinner mouseSampleDistanceSpinner;
+    /** Nur unter Linux mit erreichbarem Accessibility-Bus, sonst {@code null} (`docs/plan.md` §36). */
+    private ToggleSwitch accessibilitySwitch;
+    private boolean accessibilityBefore;
 
-    private SettingsDialog(Frame owner, Settings settings) {
+    private SettingsDialog(Frame owner, Settings settings, ElementTree elementTree) {
         super(owner, "Einstellungen", true);
         this.settings = settings;
+        this.elementTree = elementTree;
         this.selectedCoordinateMode = settings.defaultCoordinateMode;
 
         CardLayout contentLayout = new CardLayout();
@@ -257,6 +263,15 @@ final class SettingsDialog extends JDialog {
 
         typeTextIntervalSpinner = new JSpinner(new SpinnerNumberModel(settings.typeTextIntervalMs, 0, 1000, 5));
         addField(panel, "Tippintervall (ms)", typeTextIntervalSpinner, HelpTexts.SETTINGS_TYPE_TEXT_INTERVAL);
+
+        if (elementTree.isAvailable()) {
+            // Kein Repeato-Einstellungswert, sondern der systemweite Schalter org.a11y.Status.IsEnabled
+            accessibilityBefore = elementTree.isAccessibilityEnabled();
+            accessibilitySwitch = new ToggleSwitch(accessibilityBefore);
+            addStrut(panel, 14);
+            addSwitch(panel, "Bedienelemente erkennen", accessibilitySwitch, HelpTexts.SETTINGS_ACCESSIBILITY);
+            addColumn(panel, note("schaltet die Barrierefreiheit systemweit um"));
+        }
     }
 
     private void buildDarstellung(JPanel panel) {
@@ -341,8 +356,28 @@ final class SettingsDialog extends JDialog {
         settings.screenshotHeight = (int) screenshotHeightSpinner.getValue();
         settings.mouseSampleIntervalMs = (int) mouseSampleIntervalSpinner.getValue();
         settings.mouseSampleDistancePx = (int) mouseSampleDistanceSpinner.getValue();
+        applyAccessibilitySwitch();
 
         closeWith(true);
+    }
+
+    /** Schaltet die systemweite Barrierefreiheit nur bei einer Änderung um (`docs/plan.md` §36). */
+    private void applyAccessibilitySwitch() {
+        if (accessibilitySwitch == null || accessibilitySwitch.isSelected() == accessibilityBefore) {
+            return;
+        }
+        boolean enable = accessibilitySwitch.isSelected();
+        try {
+            elementTree.setAccessibilityEnabled(enable);
+        } catch (RuntimeException e) {
+            JOptionPane.showMessageDialog(this, "Die Barrierefreiheit ließ sich nicht umschalten: " + e.getMessage(),
+                    "Einstellungen", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        if (enable) {
+            JOptionPane.showMessageDialog(this, HelpTexts.ACCESSIBILITY_RESTART_HINT,
+                    "Bedienelemente erkennen", JOptionPane.INFORMATION_MESSAGE);
+        }
     }
 
     private void closeWith(boolean saved) {
@@ -352,8 +387,8 @@ final class SettingsDialog extends JDialog {
     }
 
     /** Zeigt den Dialog modal; liefert {@code true}, wenn mit „Speichern" bestätigt und gültig war. */
-    static boolean edit(Frame owner, Settings settings) {
-        SettingsDialog dialog = new SettingsDialog(owner, settings);
+    static boolean edit(Frame owner, Settings settings, ElementTree elementTree) {
+        SettingsDialog dialog = new SettingsDialog(owner, settings, elementTree);
         dialog.setVisible(true);
         return dialog.saved;
     }

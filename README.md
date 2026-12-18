@@ -150,6 +150,7 @@ A few decisions that keep the core correct and testable:
 | UI | Swing + [FlatLaf](https://www.formdev.com/flatlaf/) |
 | Global input hooks | [JNativeHook](https://github.com/kwhat/jnativehook) |
 | Native monitor geometry (Windows) | [JNA](https://github.com/java-native-access/jna) |
+| UI element recognition (Linux, AT-SPI) | [dbus-java](https://github.com/hypfvieh/dbus-java) |
 | Serialization | Jackson (`jackson-databind`, `jackson-datatype-jsr310`) |
 | Logging | SLF4J + Logback |
 | Testing | JUnit 5, JaCoCo (branch coverage) |

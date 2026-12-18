@@ -27,6 +27,7 @@ import java.awt.image.BufferedImage;
         @JsonSubTypes.Type(value = TypeTextAction.class, name = "TYPE_TEXT"),
         @JsonSubTypes.Type(value = WaitAction.class, name = "WAIT"),
         @JsonSubTypes.Type(value = RunMacroAction.class, name = "RUN_MACRO"),
+        @JsonSubTypes.Type(value = ClickElementAction.class, name = "CLICK_ELEMENT"),
 })
 public abstract class Action {
 

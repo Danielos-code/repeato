@@ -2396,3 +2396,162 @@ auslösen und das Ergebnis auf der Seite lesen — ohne Maus, ohne Tastatur, ohn
   müssen.
 - **Warten und erneut fragen** ist Pflicht, weil Firefox seinen Zwischenspeicher verzögert
   füllt.
+
+
+## 36. `CLICK_ELEMENT`: Klick auf ein erkanntes Bedienelement (Roadmap-Stufe 2, S21 ab 2026-12-18)
+
+Zweite Stufe der Roadmap „Bedienelemente erkennen“ (§21), aufbauend auf den Befunden des
+AT-SPI-Spikes (§35). **Status: S21 umgesetzt und abgenommen 2026-12-18; S22 offen.**
+
+### Ziel
+
+Ein Klickschritt merkt sich, *welches* Element er trifft (Rolle, Name, ggf. HTML-`id`), und
+löst es bei der Wiedergabe über AT-SPI aus. Wird das Element nicht gefunden, klickt Repeato
+wie bisher auf die gespeicherten Koordinaten. Bestehende Makros laufen unverändert.
+
+### Schnitt in zwei Slices
+
+- **S21 — Wiedergabe:** Aktionstyp, Dateiformat, Suche und Auslösen, Rückfall, Anzeige,
+  Barrierefreiheit einschalten. Benutzbar mit von Hand geschriebenem Selektor — wie S2
+  („handgeschriebenes JSON steuert die echte Maus“).
+- **S22 — Aufnahme:** Der Recorder ermittelt beim Klick das Element unter dem Mauszeiger und
+  speichert den Selektor automatisch mit.
+
+Grund für die Trennung: Wiedergabe ist durch den Spike abgesichert, die Element-Ermittlung am
+Punkt nicht (§35, Befund 5). S22 bekommt so eine eigene Abnahme, und scheitert sie, bleibt
+S21 trotzdem nutzbar.
+
+### Dateiformat (Vorschlag)
+
+Neuer Typ `CLICK_ELEMENT`, erbt alle Felder von `CLICK` (`x`, `y`, `screen`, `button`,
+`count`) — das sind die Rückfall-Koordinaten. Dazu der Selektor als Liste von Ebenen, je ein
+kleines Objekt statt eines Selektor-Strings, damit Namen mit `>` oder `"` beim Editieren von
+Hand nicht maskiert werden müssen:
+
+```json
+{ "type": "CLICK_ELEMENT", "delay": 400, "x": 0.41, "y": 0.33, "screen": 0, "button": "LEFT",
+  "element": [
+    { "role": "application", "name": "Firefox" },
+    { "role": "document web", "name": "Spike-Testseite" },
+    { "role": "push button", "name": "Klick mich", "id": "b" }
+  ],
+  "timeout": 3000 }
+```
+
+- **Ebenen sind Vorfahren, keine direkten Kinder:** Jede Ebene wird irgendwo unterhalb der
+  vorigen gesucht. So stehen nur benannte Ebenen im Selektor (§35, Befund 3), und man kann
+  Ebenen von Hand löschen, um den Selektor toleranter zu machen.
+- **Kein Fenstertitel** (`frame`) im aufgenommenen Selektor — er enthält Dokument- oder
+  Seitennamen und ändert sich ständig. Erste Ebene ist immer die Anwendung.
+- Vergleich: Rolle exakt, Name exakt, `id` exakt (nur wenn angegeben). Nur Elemente mit
+  Zustand `showing`.
+- **Mehrere Treffer:** gewählt wird der, dessen Mittelpunkt den gespeicherten Koordinaten am
+  nächsten liegt (sofern AT-SPI Bildschirmkoordinaten liefert), sonst der erste in Baumreihenfolge.
+- `timeout` optional, Standard 3000 ms: so lange wird gesucht und erneut gefragt (Firefox
+  füllt seinen Zwischenspeicher verzögert, §35 Befund 2b).
+- `formatVersion` bleibt — der Typ ist additiv (Invariante 3).
+
+### Wiedergabe: Entscheidungskette (Kern, `ElementClickPlanner` o. ä.)
+
+1. **Auslösen per AT-SPI-Aktion** (`click`/`press`/`activate`/`jump`, sonst Aktion 0), wenn:
+   Element gefunden, linke Taste, `count == 1`, **keine Taste gedrückt gehalten**.
+2. **Sonst Rückfall auf die gespeicherten Koordinaten** — mit Eintrag in
+   `PlaybackResult.warnings` („Element … nicht gefunden, Koordinaten verwendet“).
+   Gründe: nicht gefunden nach `timeout`, Barrierefreiheit aus, Windows, Rechtsklick,
+   Doppelklick, Modifier gehalten (Strg+Klick ginge per Aktion verloren).
+
+Korrektheitsfallen: Modifier-Cleanup und Echo-Unterdrückung bleiben unberührt — ein
+AT-SPI-Auslösen erzeugt keine Eingabeereignisse. Wartezeit beim Suchen über die
+einspeisbare `TimeSource`, Not-Aus bricht die Suche ab. Dry-Run sucht das Element, löst
+aber nicht aus, und protokolliert das Ergebnis.
+
+### Architektur
+
+- **Port im Kern:** `ElementTree` (Paket `org.repeato.element`), schmal: Anwendungen am Bus,
+  Kinder eines Knotens, Rolle/Name/Attribute/Zustände/Rechteck/Aktionen eines Knotens,
+  `doAction`, `isAccessibilityEnabled`/`enableAccessibility`. `ElementTree.NONE` für
+  Windows und für Tests ohne Bus.
+- **Kern:** `ElementSelector` (Modell + JSON), `SelectorMatcher` (Suche im Baum, Auswahl bei
+  mehreren Treffern), `ElementLocator` (Suchen mit Wiederholung bis `timeout`),
+  Entscheidungskette im `Player`. Alles gegen einen nachgebauten Baum (`FakeElementTree`)
+  per TDD testbar.
+- **Adapter:** `backend/atspi/AtSpiElementTree` über `dbus-java` 5.2.2
+  (`dbus-java-core` + `dbus-java-transport-native-unixsocket`, MIT, keine nativen
+  Bibliotheken). Nur Übersetzung (Invariante 4). Verbindungsfehler → verhält sich wie `NONE`.
+- **Build:** Shade-Plugin braucht den `ServicesResourceTransformer` (dbus-java lädt den
+  Transport per `ServiceLoader`); Modulliste der schlanken `.deb`-Runtime (§34) prüfen.
+
+### Oberfläche (S21)
+
+- Schrittliste: `CLICK_ELEMENT` zeigt Rolle und Name des Ziels, z. B.
+  `Klick → push button „Klick mich“ (Firefox)`.
+- Schritt-Editor: Selektor **nur anzeigen** (Bearbeiten ist Stufe 3), Koordinaten wie bei
+  `CLICK` editierbar, Knopf „In normalen Klick umwandeln“.
+- Einstellungen (nur Linux): Schalter „Bedienelemente erkennen“, zeigt den Zustand von
+  `org.a11y.Status.IsEnabled` und schaltet ihn ein — mit dem Hinweis, dass bereits laufende
+  Programme (v. a. Firefox) neu gestartet werden müssen (§35 Befund 6).
+
+### Aufnahme (S22)
+
+- Neue Recorder-Schnittstelle `ElementProbe.at(x, y)` → Selektor oder `null`, aufgerufen in
+  `onMouseDown` neben dem Screenshot, außerhalb der Sperre, mit Zeitbudget (Vorschlag 300 ms).
+- Ermittlung im Kern: aktives Fenster (Zustand `active`) suchen, Baum nur dort absteigen, wo
+  das Rechteck den Punkt enthält, tiefstes Element mit Aktion wählen, daraus den Selektor
+  bauen (Anwendung + benannte Vorfahren ab `document web` bzw. unterhalb des Fensters + Ziel).
+  `GetAccessibleAtPoint` wird nicht verwendet (§35 Befund 5).
+- **Nur bei Bildschirmkoordinaten:** Meldet das aktive Fenster seine Position als `0,0`
+  (GTK4 meldet fensterrelativ), wird kein Selektor gespeichert — der Schritt bleibt `CLICK`.
+- Der `Compactor` macht aus einem Links-Einfachklick mit Selektor ein `CLICK_ELEMENT`;
+  Drags, Rechts- und Doppelklicks bleiben unverändert.
+- Aufnahme läuft ohnehin nur unter Xorg (JNativeHook).
+
+### Bewusst nicht in Stufe 2
+
+- Text per `EditableText` setzen (`TYPE_TEXT` ins Element) — eigener Schritt später.
+- GTK4-Aufnahme (bräuchte die Fensterposition über X11).
+- Klick auf die Element-Mitte als Zwischenstufe zwischen Aktion und Koordinaten
+  (DPI-Umrechnung AT-SPI ↔ physische Pixel ungeklärt).
+- Windows UI Automation.
+- Selektor bearbeiten, Element-Picker (Stufe 3), unscharfe Namensvergleiche.
+
+### Risiken
+
+- Element-Ermittlung am Punkt (S22) ist ungetestet; Firefox lieferte bei der ersten Abfrage
+  `-1,-1` (§35 Befund 2b). Deshalb zuerst S21, dann früh in S22 manuell prüfen.
+- Dauer der Suche: ganzer Firefox-Baum ≈ 600 ms; mit Abstieg nur unter der Anwendung aus der
+  ersten Ebene sollte es deutlich schneller gehen.
+- Snap-Firefox + AppArmor beim Entwickeln aus VS Code (§35 Befund 2a): manuelle Tests aus
+  dem GNOME-Terminal starten.
+
+### Mit dem Nutzer entschieden (2026-12-18)
+
+1. Eigener Typ `CLICK_ELEMENT` (nicht ein Feld `element` am bestehenden `CLICK`).
+2. Selektor als Liste von Objekten `{role, name, id}`, nicht als String.
+3. Rückfall auf die Koordinaten immer, mit Warnung im Wiedergabe-Ergebnis. Eine Option
+   „Abbrechen, wenn Element fehlt“ gibt es in S21 nicht.
+4. Barrierefreiheit wird nur in den Einstellungen eingeschaltet, keine Rückfrage beim Start.
+
+### Umsetzung S21 (2026-12-18)
+
+- Port heißt `ElementTree` (Anwendungen, Barrierefreiheit lesen/setzen) mit Knoten
+  `Element`; `ElementTree.NONE` unter Windows. Ausgewählt in `Main` über `os.name`.
+- `TimeSource` hat eine Default-Methode `millis()` bekommen, damit der Such-Timeout die Dauer
+  der Suche selbst mitzählt; die Test-Uhr zählt nur die Pausen.
+- Suche alle 250 ms; `timeout: 0` heißt genau ein Suchlauf. Obergrenze 5000 Knoten pro Suche.
+- Warnungen haben die Form „Element push button „OK“ (App): <Grund> — Klick auf die
+  gespeicherten Koordinaten“. Ist die Barrierefreiheit aus, steht das im Grund.
+- Die Rückfall-Koordinaten dienen auch als Bezugspunkt bei mehreren Treffern. Sie sind
+  physische Pixel, AT-SPI liefert vermutlich logische — bei Skalierung ≠ 100 % ist der
+  Abstandsvergleich nur ungefähr, reicht zum Unterscheiden aber aus.
+- **Gefunden:** gnome-shell meldet für ausgeblendete Elemente `INT_MIN` als Rechteck;
+  `Bounds.isValid()` verwirft das. dbus-java braucht in der gebündelten Runtime zusätzlich
+  `jdk.net` und `jdk.security.auth` (`packaging/runtime-modules.txt`).
+- Der Schalter „Bedienelemente erkennen“ ist kein Repeato-Einstellungswert, sondern zeigt
+  und setzt `org.a11y.Status.IsEnabled`; er erscheint nur, wenn der Accessibility-Bus
+  erreichbar ist.
+- **Aus der Abnahme:** „In normalen Klick umwandeln“ übernimmt die gespeicherten
+  Rückfall-Koordinaten, nicht die aktuelle Position des Elements. Bei von Hand
+  geschriebenen Selektoren sind das Platzhalter (in der Abnahme (5, 5) → GNOME-Aktivitäten-Ecke);
+  ab S22 stammen sie aus der Aufnahme und treffen das Element. Die Position beim Umwandeln
+  neu abzufragen gehört zu Stufe 3 (Element-Picker).
+

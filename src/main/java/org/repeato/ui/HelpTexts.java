@@ -85,6 +85,12 @@ final class HelpTexts {
             + "In dieser Zeit lässt sich der Start noch abbrechen.";
     static final String SETTINGS_TYPE_TEXT_INTERVAL = "Pause zwischen zwei Zeichen, wenn ein Text-Schritt getippt wird. "
             + "Erhöhen, wenn die Zielanwendung Zeichen verschluckt.";
+    static final String SETTINGS_ACCESSIBILITY = "Schaltet die Barrierefreiheits-Schnittstelle des Systems ein. "
+            + "Erst damit melden Programme wie Firefox ihre Bedienelemente, und Element-Klicks finden ihr Ziel "
+            + "statt auf Koordinaten zurückzufallen.";
+    static final String ACCESSIBILITY_RESTART_HINT = "Die Barrierefreiheit ist jetzt eingeschaltet.\n\n"
+            + "Programme, die schon laufen (vor allem Firefox), melden ihre Bedienelemente erst nach einem "
+            + "Neustart des Programms.";
     static final String SETTINGS_THEME = "Helles oder dunkles Erscheinungsbild.";
     static final String SETTINGS_COMPACT_MODE = "Startet Repeato gleich als kleine, schwebende Leiste statt mit dem Hauptfenster.";
     static final String SETTINGS_SCREENSHOTS = "Nimmt bei jedem Klick einen kleinen Bildausschnitt um den Mauszeiger auf. "
@@ -103,6 +109,10 @@ final class HelpTexts {
     static final String STEP_TARGET_MACRO = "Makro, das an dieser Stelle vollständig abgespielt wird, bevor es weitergeht.";
     static final String STEP_COORDINATE = "Position des Mauszeigers. Bei bildschirmrelativen Makros ein Anteil "
             + "zwischen 0 und 1 der Bildschirmbreite bzw. -höhe, bei absoluten eine Pixelposition.";
+    static final String STEP_SELECTOR = "Das Bedienelement, das dieser Schritt auslöst: Programm, dann umgebende "
+            + "Elemente, zuletzt das Ziel. Wird es nicht gefunden, klickt Repeato auf die Koordinaten darunter.";
+    static final String STEP_CONVERT_TO_CLICK = "Ersetzt den Schritt durch einen gewöhnlichen Klick auf die "
+            + "Koordinaten. Das Bedienelement wird dann nicht mehr gesucht.";
 
     // --- Zeitpläne -------------------------------------------------------------------------
 

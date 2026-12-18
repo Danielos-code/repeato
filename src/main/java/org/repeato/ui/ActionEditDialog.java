@@ -2,6 +2,7 @@ package org.repeato.ui;
 
 import org.repeato.model.action.Action;
 import org.repeato.model.action.ClickAction;
+import org.repeato.model.action.ClickElementAction;
 import org.repeato.model.action.DragAction;
 import org.repeato.model.action.PointerAction;
 import org.repeato.model.action.RunMacroAction;
@@ -59,11 +60,15 @@ import java.util.List;
  * <p>Bei {@link RunMacroAction} ist das Ziel-Makro per Auswahlliste änderbar (`docs/plan.md`
  * §27); ein kaputter Verweis bleibt in der Liste sichtbar, damit er nicht stillschweigend
  * auf ein anderes Ziel springt.
+ *
+ * <p>Bei {@link ClickElementAction} wird der Selektor nur angezeigt; „In normalen Klick
+ * umwandeln“ übernimmt die Änderungen im Dialog und ersetzt den Schritt durch einen
+ * {@code CLICK} (`docs/plan.md` §36).
  */
 final class ActionEditDialog extends JDialog {
 
     /** Was der Nutzer im Dialog ausgelöst hat — {@link #edit} wertet das im Aufrufer aus. */
-    enum Result { SAVED, DUPLICATE, MOVE_UP, MOVE_DOWN, DELETE, CANCELLED }
+    enum Result { SAVED, DUPLICATE, MOVE_UP, MOVE_DOWN, DELETE, CONVERT_TO_CLICK, CANCELLED }
 
     private static final int FIELD_WIDTH_PX = 340;
     private static final int SCREENSHOT_HEIGHT_PX = 90;
@@ -91,6 +96,10 @@ final class ActionEditDialog extends JDialog {
         body.add(Box.createVerticalStrut(14));
         body.add(fieldColumn("Aktionstyp", readOnlyField(ActionTableModel.typeLabel(action))));
         body.add(Box.createVerticalStrut(12));
+        if (action instanceof ClickElementAction clickElement) {
+            body.add(selectorField(clickElement));
+            body.add(Box.createVerticalStrut(12));
+        }
         body.add(actionFields(action));
         if (action instanceof ClickAction || action instanceof DragAction) {
             body.add(Box.createVerticalStrut(12));
@@ -160,6 +169,20 @@ final class ActionEditDialog extends JDialog {
         return delayColumn();
     }
 
+    /**
+     * Selektor eines {@code CLICK_ELEMENT} nur zur Ansicht (`docs/plan.md` §36) — Bearbeiten
+     * ist Roadmap-Stufe 3; bis dahin geht es von Hand im JSON.
+     */
+    private Component selectorField(ClickElementAction clickElement) {
+        JTextArea selector = new JTextArea(SelectorText.format(clickElement.element));
+        selector.setEditable(false);
+        selector.setFocusable(false);
+        selector.setFont(RepeatoTheme.monospace(12));
+        selector.setBackground(RepeatoTheme.surfaceSubtle());
+        selector.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
+        return Tooltips.with(HelpTexts.STEP_SELECTOR, fieldColumn("Element", selector));
+    }
+
     /** Typspezifisches Hauptfeld, darunter die Pause — für Schritte mit genau einem großen Feld. */
     private Component fieldAboveDelay(String label, JComponent field) {
         JPanel column = new JPanel();
@@ -222,6 +245,15 @@ final class ActionEditDialog extends JDialog {
         deleteLink.addActionListener(e -> closeWith(Result.DELETE));
 
         JPanel linkRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 14, 0));
+        if (action instanceof ClickElementAction) {
+            JButton convertLink = LinkButton.of("In normalen Klick umwandeln", RepeatoTheme.textMuted());
+            convertLink.setToolTipText(HelpTexts.STEP_CONVERT_TO_CLICK);
+            convertLink.addActionListener(e -> {
+                applyEdits();
+                closeWith(Result.CONVERT_TO_CLICK);
+            });
+            linkRow.add(convertLink);
+        }
         linkRow.add(duplicateLink);
         linkRow.add(moveUpLink);
         linkRow.add(moveDownLink);

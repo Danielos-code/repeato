@@ -7,6 +7,8 @@ import org.repeato.model.Macro;
 import org.repeato.model.MouseButton;
 import org.repeato.model.action.Action;
 import org.repeato.model.action.ClickAction;
+import org.repeato.model.action.ClickElementAction;
+import org.repeato.element.ElementLevel;
 import org.repeato.model.action.HotkeyAction;
 import org.repeato.model.action.RunMacroAction;
 import org.repeato.model.action.TypeTextAction;
@@ -357,5 +359,54 @@ class ActionTableModelTest {
         model.insertAfter(0, new WaitAction());
 
         assertEquals(1, bearbeitet.actions.size());
+    }
+
+    private static ClickElementAction clickElement() {
+        ClickElementAction a = new ClickElementAction();
+        a.delay = 120;
+        a.x = 10;
+        a.y = 20;
+        a.button = MouseButton.LEFT;
+        a.element = List.of(new ElementLevel("application", "Firefox", null),
+                new ElementLevel("push button", "Klick mich", "b"));
+        return a;
+    }
+
+    @Test
+    void clickElementZeigtZielUndRueckfallKoordinaten() {
+        model.setActions(List.of(clickElement()));
+
+        assertEquals("CLICK_ELEMENT", model.getValueAt(0, 1));
+        String details = model.getValueAt(0, 3).toString();
+        assertTrue(details.startsWith("push button „Klick mich“ (Firefox)"), details);
+        assertTrue(details.contains("(10, 20)"), details);
+    }
+
+    @Test
+    void duplikatEinesClickElementBehaeltDenSelektor() {
+        ClickElementAction original = clickElement();
+        original.timeout = 1500;
+        model.setActions(List.of(original));
+
+        model.duplicate(0);
+        ClickElementAction copy = (ClickElementAction) model.getAction(1);
+
+        assertEquals(original.element, copy.element);
+        assertEquals(1500, copy.timeout);
+        assertEquals(10, copy.x);
+    }
+
+    @Test
+    void replaceTauschtDenSchrittAus() {
+        ClickElementAction original = clickElement();
+        WaitAction other = new WaitAction();
+        model.setActions(List.of(other, original));
+
+        model.replace(1, original.toPlainClick());
+
+        assertEquals(2, model.getRowCount());
+        assertSame(other, model.getAction(0));
+        assertEquals(ClickAction.class, model.getAction(1).getClass());
+        assertEquals("CLICK", model.getValueAt(1, 1));
     }
 }

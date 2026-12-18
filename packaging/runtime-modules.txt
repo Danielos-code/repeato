@@ -8,6 +8,10 @@ java.base
 java.desktop
 java.naming
 java.sql
+# dbus-java (AT-SPI, docs/plan.md §36): Unix-Socket-Optionen und die Benutzerkennung
+# für die D-Bus-Anmeldung (EXTERNAL)
+jdk.net
+jdk.security.auth
 #
 # Von jdeps NICHT erkennbar, weil erst zur Laufzeit geladen:
 # jdk.localedata – deutsche Wochentagsnamen in der Zeitplan-UI (Locale.GERMAN);

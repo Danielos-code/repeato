@@ -19,6 +19,8 @@ import org.repeato.model.Macro;
 import org.repeato.model.MacroDescription;
 import org.repeato.model.ScreenInfo;
 import org.repeato.model.action.Action;
+import org.repeato.element.ElementTree;
+import org.repeato.model.action.ClickElementAction;
 import org.repeato.model.action.RunMacroAction;
 import org.repeato.autostart.AutostartInstaller;
 import org.repeato.player.PlaybackOptions;
@@ -182,6 +184,8 @@ public class MainFrame extends JFrame {
     private final Trash trash = new DesktopTrash();
     private final SettingsStore settingsStore;
     private final Optional<AutostartInstaller> autostartInstaller;
+    /** Bedienelemente für {@code CLICK_ELEMENT} (`docs/plan.md` §36). */
+    private final ElementTree elementTree;
     private Settings settings;
     private ScheduledStartWindow activeScheduledStartWindow;
     private CountdownOverlay activeCountdown;
@@ -190,7 +194,7 @@ public class MainFrame extends JFrame {
     public MainFrame(Store store, JNativeHookInputSource globalHook, ControlCenter controlCenter,
                       HotkeyDispatcher hotkeys, EchoSuppressor echo, ScheduleStore scheduleStore,
                       Scheduler scheduler, SettingsStore settingsStore, Optional<AutostartInstaller> autostartInstaller,
-                      Settings settings) {
+                      Settings settings, ElementTree elementTree) {
         super("Repeato");
         // Dialoge mit diesem Fenster als Owner erben das Icon, deshalb nur hier gesetzt.
         setIconImages(RepeatoLogo.iconImages());
@@ -204,6 +208,7 @@ public class MainFrame extends JFrame {
         this.settingsStore = settingsStore;
         this.autostartInstaller = autostartInstaller;
         this.settings = settings;
+        this.elementTree = elementTree;
         screenshotsCheckBox.setSelected(settings.screenshotsEnabled);
         registerHotkeyHandlers();
 
@@ -317,7 +322,7 @@ public class MainFrame extends JFrame {
         boolean darkBefore = settings.isDarkTheme();
         boolean compactBefore = settings.compactMode;
 
-        if (!SettingsDialog.edit(this, settings)) {
+        if (!SettingsDialog.edit(this, settings, elementTree)) {
             return;
         }
         trySaveSettings();
@@ -1091,6 +1096,10 @@ public class MainFrame extends JFrame {
             case MOVE_UP -> moveSelectedStep(-1);
             case MOVE_DOWN -> moveSelectedStep(1);
             case DELETE -> deleteSelectedStep();
+            case CONVERT_TO_CLICK -> {
+                actionTableModel.replace(row, ((ClickElementAction) action).toPlainClick());
+                setDirty(true);
+            }
             case CANCELLED -> { }
         }
     }
@@ -1459,7 +1468,7 @@ public class MainFrame extends JFrame {
         }
         try {
             player = new Player(new EchoSuppressingInputSink(new RobotInputSink(), echo), new SystemTimeSource(),
-                    store::loadReference);
+                    store::loadReference, elementTree);
             return true;
         } catch (AWTException e) {
             setStatus("Wiedergabe nicht möglich (keine grafische Sitzung?): " + e.getMessage());
