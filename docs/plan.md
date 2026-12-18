@@ -9,11 +9,18 @@
 
 ## 1. Zweck
 
-Eine schlanke Java-Desktop-Anwendung, die Maus- und Tastaturaktionen aufzeichnet, in einer
-von Hand editierbaren Datei speichert und wieder abspielt — wobei die Wiedergabe die echte
-Maus und Tastatur des Systems steuert.
+Eine schlanke Java-Desktop-Anwendung für **Linux**, die auch unter Windows läuft. Sie
+zeichnet Maus- und Tastaturaktionen auf, speichert sie in einer von Hand editierbaren Datei
+und spielt sie wieder ab — wobei die Wiedergabe die echte Maus und Tastatur des Systems
+steuert.
 
 **Primärer Anwendungsfall:** banale repetitive Aufgaben automatisieren.
+
+**Anlass:** Unter Linux fehlt ein praktisches Automatisierungswerkzeug für den Desktop. Was
+es gibt, deckt nur Teile ab: `xdotool` und `ydotool` senden Eingaben, AutoKey erwartet
+Python-Skripte, SikuliX erkennt Bilder, dogtail bedient Programme über die
+Barrierefreiheits-Schnittstelle — aber keines nimmt auf, lässt die Aufnahme bequem
+nachbearbeiten und erkennt Bedienelemente.
 
 **Langfristige Richtung** (ausdrücklich nicht Gegenstand des MVP): Ausbau Richtung
 Desktop-Automatisierungsplattform mit OCR/Bilderkennung, Bedingungslogik und Triggern,
@@ -25,13 +32,13 @@ regeln in Abschnitt 4 und das erweiterbare Dateiformat in Abschnitt 5 ab.
 
 ## 2. Zielplattform & Umgebung
 
-**Entscheidung: Windows primär, Linux unterstützt unter X11/Xorg.**
+**Entscheidung: Linux primär, Windows ebenfalls unterstützt.**
 
 | | |
 |---|---|
-| Windows | Primäres Zielsystem. Voll unterstützt. |
-| Linux (X11/Xorg) | Unterstützt, als `.deb` installierbar (§34). |
-| Linux (Wayland) | **Nicht unterstützt.** Siehe unten. Repeato warnt beim Start (§34). |
+| Linux (X11/Xorg) | Hauptplattform. Voll unterstützt, als `.deb` installierbar (§34). |
+| Linux (Wayland) | **Noch nicht unterstützt**, siehe unten; Repeato warnt beim Start (§34). Wayland-Unterstützung ist Ziel der Roadmap (§21, §35). |
+| Windows | Voll unterstützt, als Installer paketiert (§24). |
 | macOS | Nicht im Umfang. |
 
 ### Befunde auf der Entwicklungsmaschine
@@ -60,9 +67,10 @@ Unter Wayland sind globale Eingabe-Hooks systemseitig abgeriegelt. Konkret:
 
 ### Konsequenz für die Entwicklung
 
-> **Wichtig für den umsetzenden Agenten:** Auf der Entwicklungsmaschine läuft Wayland.
-> Bauen und Unit-Tests funktionieren dort uneingeschränkt, **Hooks, `Robot` und
-> Screenshots lassen sich dort nicht verifizieren**. Alles, was nicht headless testbar
+> **Wichtig für den umsetzenden Agenten:** Auf der Entwicklungsmaschine ist Wayland die
+> Standardsitzung; für manuelle Tests meldet sich der Nutzer in der Xorg-Sitzung an.
+> Bauen und Unit-Tests funktionieren in beiden uneingeschränkt, **Hooks, `Robot` und
+> Screenshots lassen sich unter Wayland nicht verifizieren**. Alles, was nicht headless testbar
 > ist, muss vom Nutzer manuell abgenommen werden (Abschnitt 17). Daraus folgt die
 > Grundregel der Architektur: *die nicht automatisiert testbare Schicht so dünn wie
 > irgend möglich halten.*
@@ -954,7 +962,31 @@ Vom Nutzer auf Windows bzw. in einer Linux-Xorg-Sitzung durchzuführen:
 
 ## 21. Future Features
 
-Grob nach Nähe zum MVP sortiert. Keine Zusagen, nur die Richtung.
+Keine Zusagen, nur die Richtung.
+
+### Roadmap: Bedienelemente erkennen (Stand 2026-12-18)
+
+Ziel ist, dass ein Makro Bedienelemente wiederfindet, statt blind auf Koordinaten zu klicken.
+Gesucht wird in einer Rückfallkette **Selektor → Bild → Koordinaten**: Die Koordinaten bleiben
+als letzte Stufe erhalten, bestehende Makros laufen also unverändert weiter. Jede Stufe
+bekommt einen eigenen Plan und eine eigene Freigabe.
+
+1. **AT-SPI-Spike (S20, §35)** — Machbarkeit klären: Lassen sich Elemente in Firefox über
+   die Linux-Barrierefreiheits-Schnittstelle aus Java finden und auslösen?
+2. **`CLICK_ELEMENT`** — Klick auf ein per Selektor beschriebenes Element, mit den
+   Koordinaten als Rückfall. Die Aufnahme speichert den Selektor des geklickten Elements
+   automatisch mit.
+3. **Element-Picker und Selektor-Editor** im Schritt-Editor.
+4. **Bilderkennung** (`CLICK_IMAGE`, `WAIT_FOR_IMAGE`) als mittlere Stufe, in reinem Java.
+   Die Klick-Screenshots aus §11 sind die Referenzbilder.
+5. **Wayland-Unterstützung** — Eingaben, Bildschirmfotos und globale Hotkeys über die
+   xdg-desktop-portals bzw. `/dev/uinput` (siehe „Natives Linux-Backend“ unten). Erst hier
+   Wechsel auf JDK 25, damit native Aufrufe über die Foreign Function & Memory API statt
+   über JNA laufen.
+6. **Variablen und Datenquellen, `IF`/`LOOP`, Lauf-Historie** (siehe unten).
+
+Die Punkte darunter bleiben als weitere Ideen stehen; wo sie in der Roadmap aufgehen, ist das
+vermerkt.
 
 ### Nahe dran
 
@@ -964,7 +996,7 @@ Grob nach Nähe zum MVP sortiert. Keine Zusagen, nur die Richtung.
   Werkzeug skriptfähig (Windows-Aufgabenplaner, cron). *Nicht headless-fähig:* `Robot`
   braucht eine grafische Sitzung.
 - **Tags** zusätzlich zu Ordnern.
-- **Lauf-Historie in der UI** — was lief wann, wie oft, mit welchem Ergebnis.
+- **Lauf-Historie in der UI** (Roadmap Stufe 6) — was lief wann, wie oft, mit welchem Ergebnis.
 - **Zwischenablage-Aktion** als eigener Typ (`PASTE`), statt nur als Rückfallebene von
   `TYPE_TEXT`.
 - **Eigene Hotkeys pro Makro** inklusive Konflikterkennung.
@@ -980,21 +1012,21 @@ Grob nach Nähe zum MVP sortiert. Keine Zusagen, nur die Richtung.
 - **`WINDOW_RELATIVE`-Koordinaten** — Klicks relativ zur Client-Fläche eines
   identifizierten Fensters. Löst zugleich das Seitenverhältnis-Problem aus Abschnitt 6.
 - **Weitere Trigger** — Datei-Watcher, Systemereignisse.
-- **Natives Linux-Backend** über `/dev/input` (Aufnahme) und `/dev/uinput` (Wiedergabe),
+- **Natives Linux-Backend** (Roadmap Stufe 5) über `/dev/input` (Aufnahme) und `/dev/uinput` (Wiedergabe),
   nach dem Vorbild von `ydotool`. Läuft unabhängig vom Display-Server und würde Wayland
   erschließen. Braucht Rechte-Einrichtung: Nutzer in Gruppe `input`, udev-Regel für
   `/dev/uinput`. Passt ohne Kernumbau hinter die `InputSource`/`InputSink`-Schnittstellen.
 
 ### Die eigentliche Zukunftsmusik
 
-- **OCR und Bilderkennung** — die Klick-Screenshots aus Abschnitt 11 sind bereits die
+- **OCR und Bilderkennung** (Bilderkennung: Roadmap Stufe 4) — die Klick-Screenshots aus Abschnitt 11 sind bereits die
   Referenzbilder dafür.
-- **`WAIT_FOR_IMAGE` / `WAIT_FOR_TEXT`** als Aktionstypen — damit erst wird echte
+- **`WAIT_FOR_IMAGE` / `WAIT_FOR_TEXT`** (`WAIT_FOR_IMAGE`: Roadmap Stufe 4) als Aktionstypen — damit erst wird echte
   Fehlererkennung möglich („warte, bis der Speichern-Dialog erscheint; brich ab, wenn er
   nach 10 s nicht da ist").
-- **Bedingungslogik** — `IF`, `LOOP` als Aktionstypen. Die offene Aktions-Registry ist
+- **Bedingungslogik** (Roadmap Stufe 6) — `IF`, `LOOP` als Aktionstypen. Die offene Aktions-Registry ist
   genau dafür gebaut.
-- **Variablen und Datenquellen** — Platzhalter im Makro (`"text": "{{rechnungsnummer}}"`),
+- **Variablen und Datenquellen** (Roadmap Stufe 6) — Platzhalter im Makro (`"text": "{{rechnungsnummer}}"`),
   gefüttert aus CSV oder Zwischenablage; ein Makro läuft über 200 Datenzeilen. Der Schritt
   vom Makro zum Prozess. `TYPE_TEXT` ist der Anker, an dem das andockt.
 
@@ -2246,3 +2278,121 @@ Pakete, `.deb` und Windows-`.exe`.
   bleibt erhalten.
 - Schlanke Runtime: Zeitplan-Dialoge zeigen deutsche Wochentage („Mo.", „Di."). Der mit der
   Modulliste neu gebaute Windows-Installer startet und funktioniert wie bisher.
+
+---
+
+## 35. UI-Erkennung über AT-SPI (S20: Spike, abgeschlossen 2026-12-18)
+
+Erste Stufe der Roadmap „Bedienelemente erkennen“ (§21). Unter Linux stellen Programme ihre
+Bedienelemente über **AT-SPI** bereit, die Barrierefreiheits-Schnittstelle, über die auch
+Screenreader wie Orca arbeiten: ein Baum aus Elementen mit Rolle („push button“, „entry“),
+Name, Zuständen und Aktionen. Firefox, Chromium, GTK, Qt, LibreOffice und Electron-Apps sind
+dort vertreten. AT-SPI läuft über einen eigenen D-Bus, unabhängig von X11 oder Wayland.
+
+### Ziel des Spikes
+
+Klären, ob sich aus Java heraus **in Firefox** Elemente zuverlässig finden und auslösen
+lassen — bevor darauf ein Aktionstyp, ein Dateiformat-Feld oder eine Oberfläche entsteht.
+Der Spike war Wegwerf-Code: eigenes Maven-Projekt unter `spike/atspi/`, nicht Teil des
+Produkt-Builds, nach dem Spike gelöscht. Was bleibt, sind die Befunde unten.
+
+### Fragen, die der Spike beantwortet
+
+1. Lässt sich der Accessibility-Bus aus Java ohne native Bibliotheken ansprechen?
+   Kandidat: `dbus-java` 5.2.2 (aktiv gepflegt, letzte Version 2026-09-26) mit dem
+   Transport über die Unix-Domain-Sockets des JDK.
+2. Wie bildet Firefox Browser-Oberfläche und Webseite im Baum ab? Wie groß ist der Baum, wie
+   schnell lässt er sich durchlaufen?
+3. Lässt sich ein Element per einfachem Selektor (Rollen-/Namenspfad) wiederfinden?
+4. Lässt sich ein Button auslösen (`Action.DoAction`) und ein Textfeld füllen
+   (`EditableText`), ohne Maus und Tastatur?
+5. Lässt sich das Element unter einem Bildschirmpunkt ermitteln
+   (`Component.GetAccessibleAtPoint`)? Grundlage für Element-Picker und Aufnahme.
+6. Was passiert bei ausgeschalteter Barrierefreiheit (`toolkit-accessibility = false`, der
+   Standard auf der Entwicklungsmaschine)?
+7. Was ändert sich unter Wayland (v. a. Bildschirmkoordinaten)?
+
+### Befunde (2026-12-18, GNOME 46, Xorg- und Wayland-Sitzung)
+
+Getestet mit gnome-text-editor (GTK4, Deb-Paket) und Firefox 162 (Snap) mit einer kleinen
+Testseite (Textfeld, Button, Ausgabe-Absatz). **Ergebnis: Durchstich gelungen.** Repeato
+kann aus Java heraus in Firefox ein Textfeld per Selektor finden, füllen, einen Button
+auslösen und das Ergebnis auf der Seite lesen — ohne Maus, ohne Tastatur, ohne Koordinaten.
+
+1. **Bus aus Java: ja, ohne native Bibliotheken.** `dbus-java` 5.2.2 (MIT-Lizenz) mit dem
+   Transport `dbus-java-transport-native-unixsocket` nutzt die Unix-Domain-Sockets des JDK.
+   Adresse des Accessibility-Busses über `org.a11y.Bus.GetAddress` am Session-Bus,
+   Verbindungsaufbau 6–10 ms. Die AT-SPI-Schnittstellen sind als kleine Java-Interfaces mit
+   `@DBusInterfaceName` abbildbar; `(so)`-Verweise und `(iiii)`-Rechtecke als `Struct`.
+2. **Firefox: vollständig sichtbar, Webseiten eingeschlossen.** Browser-Oberfläche (Tabs,
+   Adressleiste, Werkzeugleisten) und Seiteninhalt liegen im selben Baum; die Webseite hängt
+   als `document web "<Seitentitel>"` darunter. 348 Knoten in 601 ms (≈ 1,7 ms pro Knoten),
+   die meisten davon Browser-Oberfläche und Hintergrund-Tabs. **Firefox liefert die
+   HTML-Attribute** `id`, `class` und `tag` mit (z. B. `entry "Name"` → `{id=n, tag=input}`) —
+   Webseiten haben damit stabile Merkmale, die GTK-Programme nicht bieten.
+   *Stolpersteine:* (a) Der Snap-Firefox lehnt AT-SPI-Anfragen per **AppArmor** ab, wenn sie
+   aus VS Code kommen (Kennung `vscode` statt `unconfined`); aus einem normalen Terminal geht
+   alles. Für Repeato als normal gestartetes Programm kein Problem, beim Entwickeln aber
+   schon — der Test lief deshalb über `spike/atspi/firefox-test.sh` aus dem GNOME-Terminal.
+   (b) Firefox füllt seinen Barrierefreiheits-Zwischenspeicher verzögert: Die **erste** Abfrage
+   des Buttons lieferte leere Attribute und Koordinaten `-1,-1`, eine spätere `id=b` und echte
+   Werte. Repeato muss beim Suchen also kurz warten und erneut fragen können. (c) Per
+   Kommandozeile übergebene `data:`-Adressen lädt Firefox nicht (Sicherheitssperre).
+   *GTK4 zum Vergleich:* 65 Knoten in 235 ms (≈ 3,6 ms pro Knoten). Der Baum enthält viele
+   namenlose Zwischenknoten (36 × „generic“, 10 × „group“).
+3. **Selektor: ja.** Tiefensuche nach Rolle + Name fand `button "Ansicht"` nach 51 Knoten in
+   152 ms. Der vollständige Pfad ist 16 Ebenen tief, davon tragen nur 3 einen Namen — ein
+   Selektor sollte daher **nur benannte Ebenen** enthalten (Anwendung → Fenster → Ziel), nicht
+   jeden Zwischenknoten. In Firefox: `push button "Klick mich"` nach 76 Knoten in 158 ms,
+   Selektor `application["Firefox"] > frame[…] > document web["Spike-Testseite"] >
+   push button["Klick mich"]`. Dort kommt die HTML-`id` als zusätzliches, stabileres Merkmal
+   hinzu. GTK liefert außer `toolkit=GTK` keine Attribute (keine stabile ID); Rolle + Name
+   sind dort das einzige Merkmal. Die Objektpfade sind zufällige UUIDs und
+   ändern sich bei jedem Programmstart — als Selektor unbrauchbar.
+4. **Auslösen und Text: ja.** `Action.DoAction(0)` („click“) öffnete das Menü „Ansicht“ in
+   0–3 ms, ganz ohne Maus. `Text.GetText` las den Dateiinhalt, `EditableText.SetTextContents`
+   ersetzte ihn. In Firefox genauso: `SetTextContents("Hallo aus Java")` füllte das
+   Eingabefeld, `DoAction(0)` („press“) löste den Button aus, das JavaScript der Seite lief,
+   und der Absatz las sich danach als „Geklickt: Hallo aus Java“. Damit lassen sich Schritte ausführen, ohne Maus und Tastatur zu bewegen —
+   unabhängig davon, ob X11 oder Wayland läuft.
+5. **Element unter einem Punkt: nur eingeschränkt.** GTK4 meldet Koordinaten **relativ zum
+   Fenster**, nicht zum Bildschirm (`button "Ansicht"` liegt laut AT-SPI bei `0,0`). Für
+   Element-Picker und Aufnahme braucht Repeato also zusätzlich die Fensterposition, die unter
+   X11 über das Fenstersystem zu haben ist, unter Wayland aber nicht. **Firefox liefert echte
+   Bildschirmkoordinaten** (`entry "Name"` bei `107,257 180x22`), aber
+   `GetAccessibleAtPoint` fand an der Bildschirmmitte des Buttons nichts. Ein Picker kann
+   stattdessen selbst den Baum durchgehen und die Rechtecke vergleichen — langsamer, aber
+   unabhängig von dieser Methode. Vor Stufe 3 genauer untersuchen.
+6. **Barrierefreiheit aus (`toolkit-accessibility = false`):** GTK4-Programme sind trotzdem
+   am Bus — GTK4 spricht AT-SPI immer. **Firefox dagegen erscheint gar nicht**; erst mit
+   `GNOME_ACCESSIBILITY=1` beim Start meldet er sich an. Repeato wird die Barrierefreiheit
+   also einschalten müssen (systemweit über `org.a11y.Status.IsEnabled`, wie es Orca tut),
+   und Programme, die vorher schon liefen, erst nach einem Neustart sehen. Das muss die
+   Oberfläche erklären.
+7. **Wayland: funktioniert genauso.** Derselbe Firefox-Test in der Wayland-Sitzung, Firefox
+   nativ unter Wayland (`GDK_BACKEND=wayland`, nicht über XWayland): Baum (340 Knoten in
+   641 ms), Selektor, Text setzen, Button auslösen und Ergebnis lesen liefen ohne
+   Unterschied. Damit ist AT-SPI der erste Baustein, mit dem Repeato unter Wayland echte
+   Schritte ausführen kann — Aufnahme per Hook und Wiedergabe per `Robot` gehen dort nach
+   wie vor nicht (§2). Einziger sichtbarer Unterschied: Das Textfeld meldete `83,198` statt
+   `107,257` unter Xorg. Unter Wayland kennt ein Programm seine Bildschirmposition nicht;
+   die Werte sind daher vermutlich fensterrelativ und für Mausklicks nicht verwendbar.
+   Das bestätigt: Unter Wayland wird ausgelöst, nicht geklickt.
+
+
+### Folgerungen für Stufe 2 (`CLICK_ELEMENT`)
+
+- **Technik trägt.** `dbus-java` über die JDK-Unix-Sockets ist eine saubere Grundlage ohne
+  native Abhängigkeiten. Die AT-SPI-Anbindung wird ein Adapter hinter einer schmalen
+  Schnittstelle; Suchen, Vergleichen und Rückfall-Entscheidung gehören in den Kern und
+  lassen sich gegen einen nachgebauten Elementbaum testen.
+- **Selektor = benannte Ebenen + optionale Attribute.** Anwendung → Fenster → (Dokument) →
+  Ziel, je Ebene Rolle + Name, wo vorhanden ergänzt um `id`. Keine Objektpfade, keine
+  namenlosen Zwischenknoten.
+- **Auslösen über Aktion statt Mausklick** ist der Normalfall; die Koordinaten bleiben
+  Rückfall (Kette aus §21). Unter Wayland ist das der einzige Weg (Befund 7).
+- **Barrierefreiheit muss eingeschaltet sein**, sonst fehlt Firefox. Repeato muss das
+  erkennen, anbieten und erklären, dass bereits laufende Programme neu gestartet werden
+  müssen.
+- **Warten und erneut fragen** ist Pflicht, weil Firefox seinen Zwischenspeicher verzögert
+  füllt.

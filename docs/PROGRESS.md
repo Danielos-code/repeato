@@ -15,9 +15,9 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 
 | | |
 |---|---|
-| **Aktiver Slice** | S19 · Bugfix: Umbenennen/Verschieben eines offenen, geänderten Makros (`docs/plan.md` §33, „Offener Fund“) |
-| **Zuletzt abgeschlossen** | S14, S18 und Zusammenführung mit dem GitHub-Stand — manuell abgenommen (2026-12-18); davor S15 (2026-12-15) |
-| **Nächster Schritt** | manuelle Abnahme S19 (Punkt 99); danach nächstes Feature aus `docs/plan.md` §21 wählen (Vorschlag: CLI-Modus) |
+| **Aktiver Slice** | keiner |
+| **Zuletzt abgeschlossen** | S20 · AT-SPI-Spike und S19 · Bugfix Umbenennen (2026-12-18); davor S14, S18 und Zusammenführung mit dem GitHub-Stand (abgenommen 2026-12-18) |
+| **Nächster Schritt** | Roadmap-Stufe 2 planen: `CLICK_ELEMENT` mit Koordinaten-Rückfall (`docs/plan.md` §21, Folgerungen in §35) |
 | **Blockiert durch** | nichts |
 | **CI** | `.github/workflows/test.yml` führt seit 2026-09-13 `mvn test` bei jedem Push/PR aus (`docs/plan.md` §25) — deckt nur die automatisiert testbare Kern-Logik ab, ersetzt nicht die manuelle Abnahme unten |
 
@@ -67,7 +67,8 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 | S17 | Makro-Beschreibung bearbeiten (`docs/plan.md` §33) | ✅ | Auf GitHub als „S13“ — „Name und Beschreibung…“ im Kontextmenü, Beschreibungsfeld beim Speichern einer Aufnahme |
 | S18 | Native Linux-Paketierung `.deb` (`docs/plan.md` §34) | ✅ | `.deb` mit gebündelter Runtime, Menüeintrag, Wayland-Hinweis; Autostart-Fix für installierte Apps (auch Windows) — implementiert, `.deb` gebaut und statisch geprüft, `mvn test` grün (413 Tests), vom Nutzer manuell abgenommen (2026-12-18) |
 | — | Zusammenführung mit dem GitHub-Stand | ✅ | `lokal-dez` + `origin/master` zusammengeführt, `mvn test` grün (391 Tests) — vom Nutzer manuell abgenommen (2026-12-18) |
-| S19 | Bugfix: offenes, geändertes Makro umbenennen/verschieben (`docs/plan.md` §33, „Offener Fund“) | 🟡 | Ungespeicherte Änderungen bleiben nach Umbenennen/Verschieben erhalten, keine „Verwerfen?“-Rückfrage, „Speichern“ schreibt an den neuen Pfad — implementiert, `mvn test` grün (416 Tests), manuelle Abnahme offen (Punkt 99) |
+| S19 | Bugfix: offenes, geändertes Makro umbenennen/verschieben (`docs/plan.md` §33, „Offener Fund“) | ✅ | Ungespeicherte Änderungen bleiben nach Umbenennen/Verschieben erhalten, keine „Verwerfen?“-Rückfrage, „Speichern“ schreibt an den neuen Pfad — implementiert, `mvn test` grün (416 Tests), vom Nutzer manuell abgenommen (2026-12-18) |
+| S20 | AT-SPI-Spike: Elemente in Firefox aus Java finden und auslösen (`docs/plan.md` §35) | ✅ | Durchstich gelungen unter Xorg **und Wayland**: aus Java Textfeld und Button einer Webseite in Firefox per Selektor gefunden, gefüllt, ausgelöst, Ergebnis gelesen; GTK4 ebenso. Spike-Code gelöscht (2026-12-18) |
 
 Plan-Details: `~/.claude/plans/cryptic-juggling-lampson.md` sowie `docs/plan.md` §26.
 
@@ -1033,7 +1034,7 @@ Plan: `docs/plan.md` §34 (freigegeben 2026-12-16, Wayland-Hinweis ausdrücklich
 
 ---
 
-## S19 · Bugfix: offenes, geändertes Makro umbenennen/verschieben 🟡
+## S19 · Bugfix: offenes, geändertes Makro umbenennen/verschieben ✅
 
 Spezifikation: `docs/plan.md` §33, „Offener Fund“ (2026-12-18 umgesetzt).
 
@@ -1049,7 +1050,7 @@ Spezifikation: `docs/plan.md` §33, „Offener Fund“ (2026-12-18 umgesetzt).
 - [x] `MainFrame.showRelocated`: Ist das Makro offen, wird `currentLoaded` umgehängt,
   Screenshot-Ordner und Fenstertitel nachgezogen und der neue Baumeintrag ohne
   Auswahl-Listener markiert; der Baum wird ohne Listener neu gelesen
-- [ ] Manuelle Abnahme durch den Nutzer (Punkt 99)
+- [x] Manuelle Abnahme durch den Nutzer (Punkt 99) — abgenommen 2026-12-18
 
 ---
 
@@ -1158,7 +1159,7 @@ Auf der Entwicklungsmaschine (Wayland) nicht prüfbar. Quelle: `docs/plan.md` §
 | 96 | Linux: Autostart im installierten Repeato aktivieren → `~/.config/autostart/repeato.desktop` enthält `Exec="/opt/repeato/bin/Repeato"`; ab- und wieder anmelden → Repeato startet. **Windows:** mit einem neu gebauten Installer dasselbe, `Repeato.bat` startet `Repeato.exe` | S18 | ✅ |
 | 97 | `sudo apt remove repeato` entfernt Programm und Menüeintrag; `~/.repeato/` mit den Makros bleibt erhalten | S18 | ✅ |
 | 98 | Schlanke Runtime: Zeitplan-Dialoge (Wiederholung „wöchentlich“, Zeitplan-Übersicht) zeigen deutsche Wochentage („Mo.“, „Di.“, nicht „Mon“). **Windows:** Installer mit dem README-Befehl (Modulliste) neu bauen, er startet, und Aufnahme, Wiedergabe sowie Zeitplan funktionieren wie bisher | S18 | ✅ |
-| 99 | Makro öffnen, einen Schritt ändern (Sternchen im Titel), dann per Kontextmenü umbenennen → **keine** „Verwerfen?“-Rückfrage, Titel zeigt den neuen Namen mit Sternchen, die Änderung ist noch da; „Speichern“ ohne Konflikt-Rückfrage, die Datei unter dem neuen Namen enthält die Änderung, Screenshots in der Schrittliste sind weiter sichtbar. Dasselbe mit „Verschieben“. Gegenprobe: ein **anderes** Makro umbenennen, während das geöffnete geändert ist → Rückfrage wie bisher | S19 | ⬜ |
+| 99 | Makro öffnen, einen Schritt ändern (Sternchen im Titel), dann per Kontextmenü umbenennen → **keine** „Verwerfen?“-Rückfrage, Titel zeigt den neuen Namen mit Sternchen, die Änderung ist noch da; „Speichern“ ohne Konflikt-Rückfrage, die Datei unter dem neuen Namen enthält die Änderung, Screenshots in der Schrittliste sind weiter sichtbar. Dasselbe mit „Verschieben“. Gegenprobe: ein **anderes** Makro umbenennen, während das geöffnete geändert ist → Rückfrage wie bisher | S19 | ✅ |
 
 Hinweis zu #9/#10: Die dortige Abnahme fand vermutlich bei 100 % Skalierung statt — der
 DPI-Bug (#23) trat erst bei 150 % zutage. Kein Widerspruch, aber #23/#24 sind die genauere
@@ -1195,6 +1196,10 @@ Nachtrag-Status eintragen. Leer heißt: keine Abweichung.
 ## Future — nicht im MVP, nicht in Arbeit
 
 Keine Aufgaben, nur die Richtung. Vollständig mit Begründung in `docs/plan.md` §21.
+
+**Roadmap „Bedienelemente erkennen“** (`docs/plan.md` §21): AT-SPI-Spike (S20) → `CLICK_ELEMENT`
+mit Koordinaten-Rückfall → Element-Picker/Selektor-Editor → Bilderkennung → Wayland → Variablen,
+`IF`/`LOOP`, Lauf-Historie
 
 **Nahe dran:** ~~native Pakete für Linux~~ (als `.deb` in S18) · CLI-Modus · Tags · Lauf-Historie in der UI · Zwischenablage als
 eigener Aktionstyp · Hotkeys pro Makro · Undo/Redo im Editor

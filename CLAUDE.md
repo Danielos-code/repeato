@@ -59,9 +59,12 @@ Die Maschine läuft **Ubuntu 24.04 mit GNOME auf Wayland**. Daraus folgt:
 - **Niemals behaupten, Aufnahme oder Wiedergabe funktioniere, weil der Code kompiliert.**
   Alles jenseits der Unit-Tests muss der Nutzer manuell abnehmen — die Abnahmeliste steht
   in `plan.md`, Abschnitt 18.
-- Der Nutzer kann sich für manuelle Tests in einer **Xorg-Sitzung** anmelden
-  (`ubuntu-xorg.desktop` ist vorhanden), oder auf Windows testen. Windows ist die primäre
-  Zielplattform.
+- Der Nutzer meldet sich für manuelle Tests in einer **Xorg-Sitzung** an
+  (`ubuntu-xorg.desktop` ist vorhanden), oder testet auf Windows. Vor Aussagen über die
+  aktuelle Sitzung `XDG_SESSION_TYPE` prüfen.
+- **Linux ist die Hauptplattform, Windows wird ebenfalls unterstützt** (`plan.md` §2).
+- **Die Barrierefreiheits-Schnittstelle AT-SPI ist dagegen hier testbar** — sie läuft über
+  einen eigenen D-Bus, unabhängig von X11/Wayland (`plan.md` §35).
 
 **Temurin JDK 21 und Maven sind installiert** (via SDKMAN, `~/.sdkman/`, Slice S0). In
 nicht-interaktiven Shells (z. B. Claude Codes Bash-Tool) wird `~/.bashrc` nicht gesourced,
