@@ -265,6 +265,51 @@ class StoreTest {
         assertTrue(Files.exists(store.macrosRoot().resolve(neuerPfad)));
     }
 
+    /**
+     * Offener Fund aus §33: Ein im Editor offenes Makro wird umbenannt — der Editor hängt seinen
+     * Stand per {@link LoadedMacro#relocatedTo} auf den neuen Pfad um und speichert danach ohne
+     * Konflikt-Rückfrage (das Umbenennen erhält den Änderungszeitpunkt der Datei).
+     */
+    @Test
+    void umbenanntesOffenesMakroLaesstSichUnterNeuemPfadSpeichern(@TempDir Path tmp) throws IOException {
+        Store store = new Store(tmp.resolve(".repeato"));
+        store.ensureInitialized();
+        LoadedMacro offen = store.createNew(Path.of("Buchhaltung", "alt.macro.json"), macro("Original"));
+        offen.macro().description = "ungespeichert geändert";
+
+        Path neuerPfad = store.rename(offen.relativePath(), "neu");
+        LoadedMacro gespeichert = store.save(offen.relocatedTo(neuerPfad));
+
+        assertEquals(neuerPfad, gespeichert.relativePath());
+        assertEquals("ungespeichert geändert", store.load(neuerPfad).macro().description);
+    }
+
+    @Test
+    void verschobenesOffenesMakroLaesstSichUnterNeuemPfadSpeichern(@TempDir Path tmp) throws IOException {
+        Store store = new Store(tmp.resolve(".repeato"));
+        store.ensureInitialized();
+        LoadedMacro offen = store.createNew(Path.of("Buchhaltung", "rechnung.macro.json"), macro("Original"));
+        offen.macro().description = "ungespeichert geändert";
+
+        Path neuerPfad = store.move(offen.relativePath(), Path.of("Archiv"));
+        store.save(offen.relocatedTo(neuerPfad));
+
+        assertEquals("ungespeichert geändert", store.load(neuerPfad).macro().description);
+    }
+
+    @Test
+    void relocatedToBehaeltMakroUndZeitstempel() {
+        Macro macro = macro("x");
+        FileTime zeit = FileTime.from(Instant.parse("2026-12-18T10:00:00Z"));
+        LoadedMacro alt = new LoadedMacro(Path.of("a.macro.json"), macro, zeit);
+
+        LoadedMacro neu = alt.relocatedTo(Path.of("Archiv", "a.macro.json"));
+
+        assertEquals(Path.of("Archiv", "a.macro.json"), neu.relativePath());
+        assertTrue(neu.macro() == macro, "dasselbe Makro-Objekt, damit Editor-Änderungen erhalten bleiben");
+        assertEquals(zeit, neu.lastModified());
+    }
+
     // ------------------------------------------------------------------ Screenshots (S7)
 
     private Macro macroWithThumbnail(String description) {

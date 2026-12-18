@@ -927,10 +927,28 @@ public class MainFrame extends JFrame {
         }
     }
 
-    /** Gemeinsamer Abschluss von Umbenennen und Verschieben: Baum, Auswahl, Status, Zeitplan. */
+    /**
+     * Gemeinsamer Abschluss von Umbenennen und Verschieben: Baum, Auswahl, Status, Zeitplan.
+     * Ist das Makro im Editor offen, wird es nur auf den neuen Pfad umgehängt, statt über den
+     * Auswahl-Listener neu geladen zu werden — ungespeicherte Änderungen bleiben erhalten, keine
+     * „Verwerfen?"-Rückfrage (`docs/plan.md` §33, „Offener Fund").
+     */
     private void showRelocated(Path oldPath, Path newPath, String status) {
-        refreshTree();
-        selectMacro(newPath);
+        boolean wasOpen = isOpenInEditor(oldPath);
+        suppressTreeSelection = true;
+        try {
+            refreshTree();
+        } finally {
+            suppressTreeSelection = false;
+        }
+        if (wasOpen) {
+            currentLoaded = currentLoaded.relocatedTo(newPath);
+            actionTableModel.setThumbsDir(store.thumbsDir(newPath));
+            updateTitle();
+            selectMacroSilently(newPath);
+        } else {
+            selectMacro(newPath);
+        }
         setStatus(status);
         retargetSchedules(oldPath, newPath);
     }

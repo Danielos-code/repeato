@@ -15,9 +15,9 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 
 | | |
 |---|---|
-| **Aktiver Slice** | S18 · Native Linux-Paketierung `.deb` (2026-12-16) — wartet auf manuelle Abnahme (Punkte 92–98); Zusammenführung mit dem GitHub-Stand (2026-12-15) — wartet auf manuelle Abnahme (Punkte 90–91); S14 · Makros und Kategorien löschen wartet weiterhin auf Abnahme (Punkte 73–79) |
-| **Zuletzt abgeschlossen** | S15 · Hilfe-Tooltips (2026-12-15); davor S12 + S13 (2026-12-15) sowie auf dem GitHub-Stand App-Logo, S16, S17 (2026-10-26) |
-| **Nächster Schritt** | manuelle Abnahme S18 (Punkte 92–98), S14 und Zusammenführung; weiterhin offen: Mehrmonitor-Fix manuell auf Windows nachtesten (Abnahmeliste Punkt 24) |
+| **Aktiver Slice** | S19 · Bugfix: Umbenennen/Verschieben eines offenen, geänderten Makros (`docs/plan.md` §33, „Offener Fund“) |
+| **Zuletzt abgeschlossen** | S14, S18 und Zusammenführung mit dem GitHub-Stand — manuell abgenommen (2026-12-18); davor S15 (2026-12-15) |
+| **Nächster Schritt** | manuelle Abnahme S19 (Punkt 99); danach nächstes Feature aus `docs/plan.md` §21 wählen (Vorschlag: CLI-Modus) |
 | **Blockiert durch** | nichts |
 | **CI** | `.github/workflows/test.yml` führt seit 2026-09-13 `mvn test` bei jedem Push/PR aus (`docs/plan.md` §25) — deckt nur die automatisiert testbare Kern-Logik ab, ersetzt nicht die manuelle Abnahme unten |
 
@@ -60,13 +60,14 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 | S-UI8 | Feinschliff UI-Redesign | ✅ | Gemeinsames Abstands-/Typografie-Raster, zwei Dunkel-Theme-Bugfixes, Radius-Korrektur, Zustandsfarben-Konsolidierung, `ScheduleDialog`/`ScheduleEntryEditDialog` neu gebaut — implementiert, `mvn test` grün (280 Tests), vom Nutzer manuell abgenommen (2026-09-17) |
 | S12 | Makro-Aufruf `RUN_MACRO` (`docs/plan.md` §27) | ✅ | Ein Makro ruft ein anderes als Baustein auf; kaputte Verweise und Zyklen verhindern den Start — Play spielt den Bearbeitungsstand; vom Nutzer manuell abgenommen (2026-12-15) |
 | S13 | Stopp-Klick aus der Aufnahme verwerfen (`docs/plan.md` §28) | ✅ | Bugfix aus der S12-Abnahme: per Klick gestoppte Aufnahmen endeten mit hängendem `MOUSE_DOWN`; abgebrochenes Verwerfen hinterließ Klicks mitten im Makro — vom Nutzer manuell abgenommen (2026-12-15) |
-| S14 | Makros und Kategorien löschen (`docs/plan.md` §29) | 🟡 | Rechtsklick → „Löschen…“ an Makro und Kategorie, in den Papierkorb, Zeitpläne werden mitgelöscht, Aufrufer gewarnt — implementiert, `mvn test` grün (370 Tests), manuelle Abnahme offen |
+| S14 | Makros und Kategorien löschen (`docs/plan.md` §29) | ✅ | Rechtsklick → „Löschen…“ an Makro und Kategorie, in den Papierkorb, Zeitpläne werden mitgelöscht, Aufrufer gewarnt — implementiert, `mvn test` grün (370 Tests), vom Nutzer manuell abgenommen (2026-12-18) |
 | S15 | Hilfe-Tooltips (`docs/plan.md` §30) | ✅ | Erklärende Tooltips an Schaltflächen, Menüs und Einstellungen; Aufnahme/Wiedergabe/Stopp nennen ihr Tastenkürzel — `mvn test` grün (378 Tests), vom Nutzer manuell abgenommen (2026-12-15) |
 | — | App-Logo (`docs/plan.md` §31) | ✅ | Eigenes Icon für Fenster, Tray und Installer (GitHub-Stand, 2026-10-26) |
 | S16 | Makro löschen, erste Fassung (`docs/plan.md` §32) | ✅ | Auf GitHub als „S12“ — durch S14 ersetzt; übrig bleiben Entf-Taste und das Nachziehen der Zeitpläne beim Umbenennen/Verschieben |
 | S17 | Makro-Beschreibung bearbeiten (`docs/plan.md` §33) | ✅ | Auf GitHub als „S13“ — „Name und Beschreibung…“ im Kontextmenü, Beschreibungsfeld beim Speichern einer Aufnahme |
-| S18 | Native Linux-Paketierung `.deb` (`docs/plan.md` §34) | 🟡 | `.deb` mit gebündelter Runtime, Menüeintrag, Wayland-Hinweis; Autostart-Fix für installierte Apps (auch Windows) — implementiert, `.deb` gebaut und statisch geprüft, `mvn test` grün (413 Tests), manuelle Abnahme offen (Punkte 92–98) |
-| — | Zusammenführung mit dem GitHub-Stand | 🟡 | `lokal-dez` + `origin/master` zusammengeführt, `mvn test` grün (391 Tests) — manuelle Abnahme offen (Punkte 90–91) |
+| S18 | Native Linux-Paketierung `.deb` (`docs/plan.md` §34) | ✅ | `.deb` mit gebündelter Runtime, Menüeintrag, Wayland-Hinweis; Autostart-Fix für installierte Apps (auch Windows) — implementiert, `.deb` gebaut und statisch geprüft, `mvn test` grün (413 Tests), vom Nutzer manuell abgenommen (2026-12-18) |
+| — | Zusammenführung mit dem GitHub-Stand | ✅ | `lokal-dez` + `origin/master` zusammengeführt, `mvn test` grün (391 Tests) — vom Nutzer manuell abgenommen (2026-12-18) |
+| S19 | Bugfix: offenes, geändertes Makro umbenennen/verschieben (`docs/plan.md` §33, „Offener Fund“) | 🟡 | Ungespeicherte Änderungen bleiben nach Umbenennen/Verschieben erhalten, keine „Verwerfen?“-Rückfrage, „Speichern“ schreibt an den neuen Pfad — implementiert, `mvn test` grün (416 Tests), manuelle Abnahme offen (Punkt 99) |
 
 Plan-Details: `~/.claude/plans/cryptic-juggling-lampson.md` sowie `docs/plan.md` §26.
 
@@ -713,7 +714,7 @@ vorher 370).
 
 ---
 
-## S14 · Makros und Kategorien löschen 🟡
+## S14 · Makros und Kategorien löschen ✅
 
 `docs/plan.md` §29. Nutzerwunsch vom 2026-12-15: Löschen per Rechtsklick im Makrobaum.
 Implementiert, `mvn test` grün (370 Tests, vorher 335).
@@ -731,9 +732,9 @@ Implementiert, `mvn test` grün (370 Tests, vorher 335).
   `Store`-Methoden offen nur der E/A-Fehler mitten im rekursiven Löschen (plattformnah)
 
 **Nur manuell abnehmbar**
-- [ ] `backend.DesktopTrash` (Papierkorb über `java.awt.Desktop`), unter Linux/GNOME **und** Windows
-- [ ] `MainFrame`: Kontextmenü, Rückfrage, Editor/Baum/Zeitpläne danach
-- [ ] Manuelle Abnahme durch den Nutzer (Punkte 73–79)
+- [x] `backend.DesktopTrash` (Papierkorb über `java.awt.Desktop`), unter Linux/GNOME **und** Windows
+- [x] `MainFrame`: Kontextmenü, Rückfrage, Editor/Baum/Zeitpläne danach
+- [x] Manuelle Abnahme durch den Nutzer (Punkte 73–79) — abgenommen 2026-12-18
 
 ---
 
@@ -970,7 +971,7 @@ vergrößerbar, brauchen also keinen Umbruch.
 
 ---
 
-## Zusammenführung mit dem GitHub-Stand 🟡
+## Zusammenführung mit dem GitHub-Stand ✅
 
 Am 2026-12-15 war `origin/master` seit dem 2026-09-18 eigenständig weiterentwickelt worden
 (App-Logo, Makro löschen, Makro-Beschreibung, umbrechende Werkzeugleisten, Releases v0.2.0 und
@@ -984,11 +985,11 @@ zusammengeführt:
   übernommen.
 - Werkzeugleiste: `WrapLayout` und Gruppen aus dem GitHub-Stand, Tooltips aus S15 daran angebracht.
 - `mvn test` grün (391 Tests).
-- [ ] Manuelle Abnahme durch den Nutzer (Punkte 90–91)
+- [x] Manuelle Abnahme durch den Nutzer (Punkte 90–91) — abgenommen 2026-12-18
 
 ---
 
-## S18 · Native Linux-Paketierung `.deb` 🟡
+## S18 · Native Linux-Paketierung `.deb` ✅
 
 Plan: `docs/plan.md` §34 (freigegeben 2026-12-16, Wayland-Hinweis ausdrücklich mit rein).
 
@@ -1028,7 +1029,27 @@ Plan: `docs/plan.md` §34 (freigegeben 2026-12-16, Wayland-Hinweis ausdrücklich
 - [x] Refactoring: Leer-Normalisierung des Starter-Pfads im Compact-Constructor von
   `AutostartCommand` statt in einer umgehbaren `of()`-Fabrik; gemeinsames `Main.saveSettings`
   für beide Startdialoge. `mvn test` weiter grün (413 Tests).
-- [ ] Manuelle Abnahme durch den Nutzer (Punkte 92–98)
+- [x] Manuelle Abnahme durch den Nutzer (Punkte 92–98) — abgenommen 2026-12-18
+
+---
+
+## S19 · Bugfix: offenes, geändertes Makro umbenennen/verschieben 🟡
+
+Spezifikation: `docs/plan.md` §33, „Offener Fund“ (2026-12-18 umgesetzt).
+
+**Kern (TDD)**
+- [x] `LoadedMacro.relocatedTo(Path)`: derselbe Stand (Makro-Objekt samt ungespeicherter
+  Änderungen, Zeitstempel) unter neuem Pfad
+- [x] `StoreTest`: umbenanntes bzw. verschobenes offenes Makro lässt sich ohne
+  `ExternalChangeException` unter dem neuen Pfad speichern (das Verschieben der Datei behält den Zeitstempel bei);
+  `relocatedTo` behält Makro-Objekt und Zeitstempel — Tests vor der Umsetzung rot bestätigt
+- [x] `mvn clean test` grün (416 Tests); `relocatedTo` hat keine Zweige
+
+**Nur manuell abnehmbar**
+- [x] `MainFrame.showRelocated`: Ist das Makro offen, wird `currentLoaded` umgehängt,
+  Screenshot-Ordner und Fenstertitel nachgezogen und der neue Baumeintrag ohne
+  Auswahl-Listener markiert; der Baum wird ohne Listener neu gelesen
+- [ ] Manuelle Abnahme durch den Nutzer (Punkt 99)
 
 ---
 
@@ -1111,13 +1132,13 @@ Auf der Entwicklungsmaschine (Wayland) nicht prüfbar. Quelle: `docs/plan.md` §
 | 70 | Dasselbe mit „■ Stopp Aufnahme“ in der Werkzeugleiste und in der Kompakt-Karte | S13 | ✅ |
 | 71 | Aufnahme per Stopp-Hotkey beenden, nachdem zuletzt geklickt wurde → dieser letzte Klick bleibt erhalten | S13 | ✅ |
 | 72 | „Verwerfen“ → „Weiter aufnehmen“ → weiter aufnehmen und stoppen: weder der Verwerfen-Klick noch der Klick in der Rückfrage stehen im Makro; „Verwerfen“ bestätigt verwirft wie bisher | S13 | ✅ |
-| 73 | Rechtsklick auf ein Makro → „Löschen…“ (rot) → „In den Papierkorb“: Makro verschwindet aus dem Baum, liegt samt `.thumbs`-Ordner im Papierkorb und lässt sich von dort zurückholen | S14 | ⬜ |
-| 74 | Rechtsklick auf eine Kategorie mit Unterkategorie → Rückfrage nennt die Makro-Anzahl; der ganze Ordner landet als ein Eintrag im Papierkorb | S14 | ⬜ |
-| 75 | Makro mit Zeitplan löschen → Rückfrage nennt „1 Zeitplan wird ebenfalls entfernt.“; danach fehlt er in der Zeitplan-Übersicht | S14 | ⬜ |
-| 76 | Makro löschen, das von einem anderen per `RUN_MACRO` aufgerufen wird → Rückfrage listet den Aufrufer; nach dem Löschen meldet dessen Wiedergabe den kaputten Verweis | S14 | ⬜ |
-| 77 | Geöffnetes Makro mit ungespeicherter Änderung löschen → Rückfrage warnt; danach ist der Editor leer, kein Sternchen im Titel. Ein **anderes** Makro löschen → das geöffnete bleibt geöffnet und ausgewählt | S14 | ⬜ |
-| 78 | Während Aufnahme oder Wiedergabe ist „Löschen…“ ausgegraut; „Abbrechen“ und `Esc` in der Rückfrage löschen nichts | S14 | ⬜ |
-| 79 | Gibt es keinen Papierkorb (vermutlich je nach Linux-Desktop), kommt die zweite Rückfrage „Endgültig löschen“; nur nach Bestätigung ist das Makro weg | S14 | ⬜ |
+| 73 | Rechtsklick auf ein Makro → „Löschen…“ (rot) → „In den Papierkorb“: Makro verschwindet aus dem Baum, liegt samt `.thumbs`-Ordner im Papierkorb und lässt sich von dort zurückholen | S14 | ✅ |
+| 74 | Rechtsklick auf eine Kategorie mit Unterkategorie → Rückfrage nennt die Makro-Anzahl; der ganze Ordner landet als ein Eintrag im Papierkorb | S14 | ✅ |
+| 75 | Makro mit Zeitplan löschen → Rückfrage nennt „1 Zeitplan wird ebenfalls entfernt.“; danach fehlt er in der Zeitplan-Übersicht | S14 | ✅ |
+| 76 | Makro löschen, das von einem anderen per `RUN_MACRO` aufgerufen wird → Rückfrage listet den Aufrufer; nach dem Löschen meldet dessen Wiedergabe den kaputten Verweis | S14 | ✅ |
+| 77 | Geöffnetes Makro mit ungespeicherter Änderung löschen → Rückfrage warnt; danach ist der Editor leer, kein Sternchen im Titel. Ein **anderes** Makro löschen → das geöffnete bleibt geöffnet und ausgewählt | S14 | ✅ |
+| 78 | Während Aufnahme oder Wiedergabe ist „Löschen…“ ausgegraut; „Abbrechen“ und `Esc` in der Rückfrage löschen nichts | S14 | ✅ |
+| 79 | Gibt es keinen Papierkorb (vermutlich je nach Linux-Desktop), kommt die zweite Rückfrage „Endgültig löschen“; nur nach Bestätigung ist das Makro weg | S14 | ✅ |
 | 80 | Maus ca. eine halbe Sekunde über Aufnahme/Wiedergabe/Stopp/Pause, Geschwindigkeit (Feld **und** Schnellwahl-Segmente, auch über dem Zahlenfeld und den Pfeilen), Wiederholungen, endlos, Dry-Run, Screenshots und den Schritt-Werkzeugen halten → Erklärung erscheint, lange Texte umgebrochen, bleibt ca. 20 s stehen | S15 | ✅ |
 | 81 | Tooltips von Aufnahme/Wiedergabe/Stopp nennen das Tastenkürzel; Hotkey in den Einstellungen ändern und speichern → Tooltip zeigt sofort das neue Kürzel | S15 | ✅ |
 | 82 | Einstellungsdialog: jede Einstellung zeigt ihre Erklärung, sowohl über der Beschriftung als auch über dem Feld/Schalter; die beiden Koordinatenmodus-Karten haben je eine eigene | S15 | ✅ |
@@ -1128,15 +1149,16 @@ Auf der Entwicklungsmaschine (Wayland) nicht prüfbar. Quelle: `docs/plan.md` §
 | 87 | Rechtsklick → „Name und Beschreibung…“: Beschreibung nachtragen erscheint sofort im Editor-Kopf und steht in der JSON-Datei; leeren entfernt sie wieder („(ohne Beschreibung)“); Name und Beschreibung gleichzeitig ändern klappt | S17 | ✅ |
 | 88 | Offenes Makro mit ungespeicherten Schritt-Änderungen: Beschreibung ändern → `*` bleibt, Datei enthält die alten Schritte; danach „Speichern“ ohne Konflikt-Rückfrage | S17 | ✅ |
 | 89 | Neue Aufnahme speichern mit Beschreibung → erscheint im Editor-Kopf; Beschreibung mit `<b>` wird wörtlich angezeigt, nicht fett | S17 | ✅ |
-| 90 | Makro bzw. Kategorie im Baum markieren, **Entf** drücken → dieselbe Rückfrage wie über „Löschen…“ im Kontextmenü; während Aufnahme oder Wiedergabe passiert nichts | Merge | ⬜ |
-| 91 | Nach der Zusammenführung: Hauptfenster schmal ziehen → Werkzeugleiste bricht um, Tooltips an Geschwindigkeit/Wiederholungen/endlos/Dry-Run/Screenshots bleiben; Aufnahme speichern fragt weiterhin Name, Kategorie und Beschreibung ab, und der Stopp-Klick landet nicht in der Aufnahme | Merge | ⬜ |
-| 92 | `sudo apt install ./target/installer/repeato_0.3.0_amd64.deb` installiert ohne Fehler; Repeato steht im Anwendungsmenü mit Logo, startet, und das Dock zeigt das Repeato-Logo statt eines generischen Icons | S18 | ⬜ |
-| 93 | Installiertes Repeato startet auch ohne systemweites Java (z. B. aus dem Menü statt aus einer SDKMAN-Shell, oder auf einem Rechner/einer VM ohne Java) | S18 | ⬜ |
-| 94 | In der **Xorg**-Sitzung: Aufnahme, Wiedergabe und Klick-Screenshots funktionieren aus dem installierten Paket | S18 | ⬜ |
-| 95 | In der **Wayland**-Sitzung: beim Start erscheint der Hinweis „Xorg-Sitzung benötigt“; „OK“ → erscheint beim nächsten Start wieder; „Nicht mehr anzeigen“ → erscheint nicht mehr. In der Xorg-Sitzung erscheint er nie | S18 | ⬜ |
-| 96 | Linux: Autostart im installierten Repeato aktivieren → `~/.config/autostart/repeato.desktop` enthält `Exec="/opt/repeato/bin/Repeato"`; ab- und wieder anmelden → Repeato startet. **Windows:** mit einem neu gebauten Installer dasselbe, `Repeato.bat` startet `Repeato.exe` | S18 | ⬜ |
-| 97 | `sudo apt remove repeato` entfernt Programm und Menüeintrag; `~/.repeato/` mit den Makros bleibt erhalten | S18 | ⬜ |
-| 98 | Schlanke Runtime: Zeitplan-Dialoge (Wiederholung „wöchentlich“, Zeitplan-Übersicht) zeigen deutsche Wochentage („Mo.“, „Di.“, nicht „Mon“). **Windows:** Installer mit dem README-Befehl (Modulliste) neu bauen, er startet, und Aufnahme, Wiedergabe sowie Zeitplan funktionieren wie bisher | S18 | ⬜ |
+| 90 | Makro bzw. Kategorie im Baum markieren, **Entf** drücken → dieselbe Rückfrage wie über „Löschen…“ im Kontextmenü; während Aufnahme oder Wiedergabe passiert nichts | Merge | ✅ |
+| 91 | Nach der Zusammenführung: Hauptfenster schmal ziehen → Werkzeugleiste bricht um, Tooltips an Geschwindigkeit/Wiederholungen/endlos/Dry-Run/Screenshots bleiben; Aufnahme speichern fragt weiterhin Name, Kategorie und Beschreibung ab, und der Stopp-Klick landet nicht in der Aufnahme | Merge | ✅ |
+| 92 | `sudo apt install ./target/installer/repeato_0.3.0_amd64.deb` installiert ohne Fehler; Repeato steht im Anwendungsmenü mit Logo, startet, und das Dock zeigt das Repeato-Logo statt eines generischen Icons | S18 | ✅ |
+| 93 | Installiertes Repeato startet auch ohne systemweites Java (z. B. aus dem Menü statt aus einer SDKMAN-Shell, oder auf einem Rechner/einer VM ohne Java) | S18 | ✅ |
+| 94 | In der **Xorg**-Sitzung: Aufnahme, Wiedergabe und Klick-Screenshots funktionieren aus dem installierten Paket | S18 | ✅ |
+| 95 | In der **Wayland**-Sitzung: beim Start erscheint der Hinweis „Xorg-Sitzung benötigt“; „OK“ → erscheint beim nächsten Start wieder; „Nicht mehr anzeigen“ → erscheint nicht mehr. In der Xorg-Sitzung erscheint er nie | S18 | ✅ |
+| 96 | Linux: Autostart im installierten Repeato aktivieren → `~/.config/autostart/repeato.desktop` enthält `Exec="/opt/repeato/bin/Repeato"`; ab- und wieder anmelden → Repeato startet. **Windows:** mit einem neu gebauten Installer dasselbe, `Repeato.bat` startet `Repeato.exe` | S18 | ✅ |
+| 97 | `sudo apt remove repeato` entfernt Programm und Menüeintrag; `~/.repeato/` mit den Makros bleibt erhalten | S18 | ✅ |
+| 98 | Schlanke Runtime: Zeitplan-Dialoge (Wiederholung „wöchentlich“, Zeitplan-Übersicht) zeigen deutsche Wochentage („Mo.“, „Di.“, nicht „Mon“). **Windows:** Installer mit dem README-Befehl (Modulliste) neu bauen, er startet, und Aufnahme, Wiedergabe sowie Zeitplan funktionieren wie bisher | S18 | ✅ |
+| 99 | Makro öffnen, einen Schritt ändern (Sternchen im Titel), dann per Kontextmenü umbenennen → **keine** „Verwerfen?“-Rückfrage, Titel zeigt den neuen Namen mit Sternchen, die Änderung ist noch da; „Speichern“ ohne Konflikt-Rückfrage, die Datei unter dem neuen Namen enthält die Änderung, Screenshots in der Schrittliste sind weiter sichtbar. Dasselbe mit „Verschieben“. Gegenprobe: ein **anderes** Makro umbenennen, während das geöffnete geändert ist → Rückfrage wie bisher | S19 | ⬜ |
 
 Hinweis zu #9/#10: Die dortige Abnahme fand vermutlich bei 100 % Skalierung statt — der
 DPI-Bug (#23) trat erst bei 150 % zutage. Kein Widerspruch, aber #23/#24 sind die genauere

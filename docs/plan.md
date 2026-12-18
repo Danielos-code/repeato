@@ -2020,7 +2020,7 @@ nicht beim Speichern einer Aufnahme. Ohne Handbearbeitung der JSON-Datei steht a
 | Direktes Bearbeiten per Klick auf den Editor-Kopf | Zweiter Bedienweg für dasselbe; Kontextmenü reicht vorerst. |
 | Beschreibung im Baum anzeigen (Tooltip o. Ä.) | Nicht gewünscht; später leicht ergänzbar. |
 
-### Offener Fund: Umbenennen eines offenen, geänderten Makros (2026-10-26, noch nicht behoben)
+### Offener Fund: Umbenennen eines offenen, geänderten Makros (2026-10-26, behoben in S19, 2026-12-18)
 
 Beim Refactoring von S17 aufgefallen, besteht schon seit S4: Nach `store.rename` wählt
 `showRelocated` den neuen Pfad im Baum aus. Das löst den normalen Auswahl-Listener aus — ist
@@ -2035,6 +2035,14 @@ auf den neuen Pfad umhängen (Zeitstempel bleibt — `Files.move` erhält ihn), 
 im `ActionTableModel` nachziehen und den neuen Pfad **ohne** Auswahl-Listener markieren
 (`selectMacroSilently`). Ungespeicherte Änderungen bleiben dann einfach erhalten, die Rückfrage
 entfällt. Vor Umsetzung mit dem Nutzer abstimmen.
+
+**Umgesetzt (S19, 2026-12-18, vom Nutzer freigegeben):** wie vorgeschlagen. Kern:
+`LoadedMacro.relocatedTo(Path)` hängt den Stand um, ohne Makro-Objekt oder Zeitstempel zu
+ändern (in `StoreTest` getestet: nach `rename`/`move` speichert er ohne Konflikt). UI:
+`MainFrame.showRelocated` liest den Baum ohne Auswahl-Listener neu. Ist das Makro offen, hängt
+es `currentLoaded` um, zieht Screenshot-Ordner und Fenstertitel nach und markiert den neuen
+Eintrag still. Ist ein **anderes** Makro offen, bleibt es beim bisherigen Verhalten: Das
+umbenannte Makro wird ausgewählt, bei ungespeicherten Änderungen kommt die Rückfrage.
 
 ---
 
