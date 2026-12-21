@@ -13,6 +13,7 @@ import org.repeato.control.ControlCenter;
 import org.repeato.control.EchoSuppressingInputSink;
 import org.repeato.control.EchoSuppressor;
 import org.repeato.control.HotkeyDispatcher;
+import org.repeato.control.StartGuard;
 import org.repeato.deletion.DeletionImpact;
 import org.repeato.io.MacroCodec;
 import org.repeato.model.Macro;
@@ -280,12 +281,6 @@ public class MainFrame extends JFrame {
             log.warn("Globaler Eingabe-Hook konnte nicht registriert werden", e);
             setStatus("Globale Hotkeys/Aufnahme nicht verfügbar: " + e.getMessage());
         }
-    }
-
-    /** Setzt Aufnahme-/Wiedergabe-Knöpfe zurück in den bereiten Zustand — an mehreren Stellen nötig, wenn weder Aufnahme noch Wiedergabe läuft. */
-    private void enableRecordAndPlayButtons() {
-        recordButton.setEnabled(true);
-        playButton.setEnabled(currentLoaded != null);
     }
 
     private void registerHotkeyHandlers() {
@@ -1057,7 +1052,7 @@ public class MainFrame extends JFrame {
             headerLabel.setText(headerText(macro));
             actionTableModel.setThumbsDir(store.thumbsDir(entry.relativePath()));
             actionTableModel.setActions(macro.actions);
-            playButton.setEnabled(true);
+            updateStartButtons();
             setDirty(false);
             updateStepButtons();
             setStatus("Geladen: " + entry.name());
@@ -1229,6 +1224,41 @@ public class MainFrame extends JFrame {
                 + macro.actions.size() + " Schritte &nbsp;·&nbsp; " + macro.coordinateMode + "</div></html>";
     }
 
+    // --- Startsperre (`docs/plan.md` §40) -------------------------------------------------
+
+    /** Nur auf dem EDT aufrufen, dort ändern sich auch alle vier Zustände. */
+    private Optional<StartGuard.Blocker> startBlocker() {
+        return StartGuard.blockedBy(recording, playing, activeCountdown != null, activeScheduledStartWindow != null);
+    }
+
+    /** Meldet nur das Vorwarnfenster: Bei allem anderen hat der Nutzer den Vorgang selbst gestartet. */
+    private boolean isManualStartBlocked() {
+        Optional<StartGuard.Blocker> blocker = startBlocker();
+        if (blocker.equals(Optional.of(StartGuard.Blocker.SCHEDULED_START))) {
+            setStatus("Ein geplanter Lauf steht bevor — zuerst im Vorwarnfenster abbrechen");
+        }
+        return blocker.isPresent();
+    }
+
+    /**
+     * Graut Aufnahme- und Wiedergabe-Knopf aus, solange nichts starten darf — nach jeder Änderung
+     * eines der vier Zustände aufzurufen. Während einer Aufnahme ist der Aufnahme-Knopf der Stopp-Knopf.
+     */
+    private void updateStartButtons() {
+        boolean free = startBlocker().isEmpty();
+        recordButton.setEnabled(free || recording);
+        playButton.setEnabled(free && currentLoaded != null);
+    }
+
+    private static String blockerText(StartGuard.Blocker blocker) {
+        return switch (blocker) {
+            case RECORDING -> "Aufnahme läuft";
+            case PLAYBACK -> "Wiedergabe läuft";
+            case COUNTDOWN -> "Countdown läuft";
+            case SCHEDULED_START -> "anderer geplanter Lauf steht bevor";
+        };
+    }
+
     // --- Aufnahme -----------------------------------------------------------------------
 
     /**
@@ -1243,7 +1273,7 @@ public class MainFrame extends JFrame {
             stopRecording(source);
             return;
         }
-        if (playing) {
+        if (isManualStartBlocked()) {
             return;
         }
         if (!globalHookActive) {
@@ -1251,10 +1281,9 @@ public class MainFrame extends JFrame {
             return;
         }
         countdownCancelled = false;
-        recordButton.setEnabled(false);
-        playButton.setEnabled(false);
         showCountdown("Aufnahme", "Stoppen mit " + stopRecordingHotkeyText(),
-                this::startRecordingNow, this::enableRecordAndPlayButtons);
+                this::startRecordingNow, this::updateStartButtons);
+        updateStartButtons();
     }
 
     /**
@@ -1286,9 +1315,8 @@ public class MainFrame extends JFrame {
         recorder = new Recorder(new SystemClock(), screenCaptureForRecording(), config, elementProbeForRecording());
         controlCenter.setRecorder(recorder);
         recording = true;
-        recordButton.setEnabled(true);
         recordButton.setText("■ Stopp Aufnahme");
-        playButton.setEnabled(false);
+        updateStartButtons();
         setState(TrayIconController.State.RECORDING);
         setStatus("Aufnahme läuft …");
         recordingBar = RecordingBar.show(stopRecordingHotkeyText(),
@@ -1364,7 +1392,7 @@ public class MainFrame extends JFrame {
         controlCenter.setRecorder(null);
         recording = false;
         recordButton.setText("● Aufnahme");
-        enableRecordAndPlayButtons();
+        updateStartButtons();
         setState(TrayIconController.State.IDLE);
         closeRecordingBar();
     }
@@ -1463,20 +1491,19 @@ public class MainFrame extends JFrame {
      * Änderungen (§27).
      */
     private void startPlayback() {
-        if (currentLoaded == null || recording || playing || activeCountdown != null) {
+        if (currentLoaded == null || isManualStartBlocked()) {
             return;
         }
         Macro macro = actionTableModel.editedCopyOf(currentLoaded.macro());
         String macroPath = MacroReference.of(currentLoaded.relativePath());
         PlaybackOptions options = manualPlaybackOptions();
         countdownCancelled = false;
-        playButton.setEnabled(false);
-        recordButton.setEnabled(false);
         stopButton.setEnabled(true);
         showCountdown(macroDisplayName(), playbackSummary(), () -> playMacro(macro, macroPath, options), () -> {
-            enableRecordAndPlayButtons();
+            updateStartButtons();
             stopButton.setEnabled(false);
         });
+        updateStartButtons();
     }
 
     /** Dateiname ohne Endung — Identität eines Makros ist der Dateiname (`docs/plan.md` §12). */
@@ -1512,7 +1539,7 @@ public class MainFrame extends JFrame {
             return true;
         } catch (AWTException e) {
             setStatus("Wiedergabe nicht möglich (keine grafische Sitzung?): " + e.getMessage());
-            enableRecordAndPlayButtons();
+            updateStartButtons();
             stopButton.setEnabled(false);
             return false;
         }
@@ -1529,6 +1556,7 @@ public class MainFrame extends JFrame {
         }
         playing = true;
         paused = false;
+        updateStartButtons();
         pauseButton.setText("Pause");
         pauseButton.setEnabled(true);
         stopButton.setEnabled(true);
@@ -1544,7 +1572,7 @@ public class MainFrame extends JFrame {
             @Override
             protected void done() {
                 playing = false;
-                enableRecordAndPlayButtons();
+                updateStartButtons();
                 stopButton.setEnabled(false);
                 pauseButton.setEnabled(false);
                 setState(TrayIconController.State.IDLE);
@@ -1628,12 +1656,15 @@ public class MainFrame extends JFrame {
 
     /**
      * Reagiert auf einen fälligen Zeitplan-Lauf ({@link Scheduler.Listener#onDue}) — vom
-     * Scheduler-Hintergrundthread aus `Main` aufgerufen, deshalb der Sprung auf den EDT.
+     * Scheduler-Hintergrundthread aus `Main` aufgerufen, deshalb der Sprung auf den EDT. Läuft
+     * gerade etwas anderes, entfällt der Lauf und wird nicht nachgeholt (`docs/plan.md` §40).
      */
     public void triggerScheduledRun(Macro macro, String macroName, ScheduleEntry entry) {
         SwingUtilities.invokeLater(() -> {
-            if (activeScheduledStartWindow != null) {
-                return; // überlappende geplante Läufe sind nicht vorgesehen
+            Optional<StartGuard.Blocker> blocker = startBlocker();
+            if (blocker.isPresent()) {
+                reportSkippedRun(macroName, entry, blockerText(blocker.get()));
+                return;
             }
             activeScheduledStartWindow = ScheduledStartWindow.show(this, macroName, ScheduleText.describe(entry),
                     settings.countdownSecondsScheduled,
@@ -1641,8 +1672,17 @@ public class MainFrame extends JFrame {
                         activeScheduledStartWindow = null;
                         playMacro(macro, entry.macroPath, scheduledPlaybackOptions());
                     },
-                    () -> activeScheduledStartWindow = null);
+                    () -> {
+                        activeScheduledStartWindow = null;
+                        updateStartButtons();
+                    });
+            updateStartButtons();
         });
+    }
+
+    private void reportSkippedRun(String macroName, ScheduleEntry entry, String reason) {
+        log.info("Geplanter Lauf übersprungen: {} ({})", entry.macroPath, reason);
+        setStatus("Geplanter Lauf übersprungen: " + macroName + " (" + reason + ")");
     }
 
     /**

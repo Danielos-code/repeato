@@ -728,6 +728,9 @@ arbeitet, ist genau das, was niemand will.
 gemeldet; die übrigen Einträge laufen weiter (§37). Die Zeitplan-Dialoge zeigen ihn als
 „unvollständig“, dort lässt er sich reparieren (§38).
 
+**Ein Lauf startet nur, wenn Repeato frei ist.** Läuft bei Fälligkeit eine Aufnahme, eine
+Wiedergabe oder ein Countdown, wird er übersprungen und gemeldet, nicht nachgeholt (§40).
+
 ### Vorwarnfenster — sicherheitsrelevant
 
 Ein geplanter Start wird **nie sofort** ausgeführt. Stattdessen: ein kleines Fenster,
@@ -2412,7 +2415,7 @@ auslösen und das Ergebnis auf der Seite lesen — ohne Maus, ohne Tastatur, ohn
 ## 36. `CLICK_ELEMENT`: Klick auf ein erkanntes Bedienelement (Roadmap-Stufe 2, S21 ab 2026-12-18)
 
 Zweite Stufe der Roadmap „Bedienelemente erkennen“ (§21), aufbauend auf den Befunden des
-AT-SPI-Spikes (§35). **Status: S21 umgesetzt und abgenommen 2026-12-18; S22 offen.**
+AT-SPI-Spikes (§35). **Status: S21 umgesetzt und abgenommen 2026-12-18, S22 am 2026-12-21.**
 
 ### Ziel
 
@@ -2687,3 +2690,35 @@ der Änderung mit einem Prüfskript im Dry-Run belegt, danach lief es ohne Abwei
 - Ist eine Kategorie markiert, zeigt der Editor weiter das geladene Makro, und der Hotkey spielt es
   ab — Anzeige und Wiedergabe stimmen überein.
 - Geplanter Lauf während einer laufenden Wiedergabe (KI-15).
+
+---
+
+## 40. Bugfix: Geplanter Lauf nur, wenn Repeato frei ist (S26, ab 2026-12-21)
+
+Behebt KI-15. Vorher prüfte `MainFrame.triggerScheduledRun` nur auf ein offenes Vorwarnfenster: Ein
+fälliger Lauf startete auch während einer Wiedergabe (zwei Läufe über denselben `Player`) oder
+mitten in eine Aufnahme hinein.
+
+### Entscheidungen (vom Nutzer freigegeben 2026-12-21)
+
+- **Überspringen, nicht nachholen**, wenn bei Fälligkeit eine Aufnahme, eine Wiedergabe (auch
+  pausiert) oder ein Countdown läuft. Gleicher Grund wie bei verpassten Läufen (§13): Ein Makro
+  soll nicht unerwartet später loslaufen.
+- **Sichtbar:** Log `info` und Statuszeile mit Grund. Das gilt auch für den zweiten von zwei
+  gleichzeitig fälligen Einträgen, der vorher ohne Meldung entfiel.
+- **Das Vorwarnfenster hat Vorrang:** Solange es offen ist, starten Aufnahme und Wiedergabe von
+  Hand nicht; die Statuszeile verweist auf das Abbrechen dort.
+- **Knöpfe ausgegraut** (Wunsch aus der Abnahme): „Aufnahme“ und „Wiedergabe“ sind gesperrt, solange
+  nichts starten darf, auch bei geplanten Läufen und nach einem Makrowechsel währenddessen.
+  `MainFrame.updateStartButtons` leitet das aus derselben Regel ab. Während einer Aufnahme bleibt
+  der Aufnahme-Knopf aktiv, er ist dann der Stopp-Knopf.
+- **Aufnahme-Hotkey im Countdown** wird ignoriert, wie der zweite Wiedergabe-Start seit §39.
+
+Die Regel steht in `control/StartGuard`, ohne Swing und damit automatisiert testbar. `MainFrame`
+fragt sie an allen drei Startstellen auf dem EDT ab. Stoppen einer Aufnahme bleibt immer möglich.
+
+### Bewusst nicht enthalten
+
+- „Letzter Lauf“ in der Zeitplan-Übersicht zählt auch übersprungene Läufe, wie schon abgebrochene:
+  Der `Scheduler` setzt `lastRunAt` vor dem Start.
+- Offene modale Dialoge halten einen geplanten Lauf nicht auf (KI-18).
