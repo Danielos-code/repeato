@@ -100,4 +100,23 @@ class ScheduleCalculatorTest {
 
         assertEquals(at("2026-09-08T18:00:00"), next.orElseThrow());
     }
+
+    /** Nur über eine von Hand bearbeitete {@code schedule.json} möglich — der Dialog verhindert es. */
+    @Test
+    void woechentlicherStartOhneWochentagLiefertNichts() {
+        WeeklySchedule schedule = new WeeklySchedule();
+        schedule.time = LocalTime.parse("18:00");
+        schedule.daysOfWeek = Set.of();
+
+        assertTrue(calculator.nextOccurrence(schedule, at("2026-09-08T09:00:00")).isEmpty());
+    }
+
+    @Test
+    void woechentlicherStartMitFehlendemWochentagFeldLiefertNichts() {
+        WeeklySchedule schedule = new WeeklySchedule();
+        schedule.time = LocalTime.parse("18:00");
+        schedule.daysOfWeek = null;
+
+        assertTrue(calculator.nextOccurrence(schedule, at("2026-09-08T09:00:00")).isEmpty());
+    }
 }

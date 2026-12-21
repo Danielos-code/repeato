@@ -202,13 +202,142 @@ class SchedulerTest {
         assertEquals(1, listener.due.size());
     }
 
+    // --- Laufzeitfehler dürfen den Zeitplaner nicht beenden (`docs/plan.md` §37, KI-2) --------
+
+    /** {@code time} fehlt, z. B. nach Bearbeitung der {@code schedule.json} von Hand. */
+    private DailySchedule brokenEntry(String id) {
+        return dailyEntry(id, "Test.macro.json", null);
+    }
+
+    @Test
+    void defekterEintragVerhindertDieUebrigenNicht() throws IOException {
+        createMacroFile("Test.macro.json");
+        scheduleStore.save(List.of(brokenEntry("kaputt"),
+                dailyEntry("d1", "Test.macro.json", LocalTime.parse("09:00"))));
+        clock.set(at("2026-09-08T08:59:00"));
+        Scheduler scheduler = new Scheduler(scheduleStore, macroStore, clock, listener, MISSED_THRESHOLD);
+        scheduler.reload();
+        scheduler.tick();
+
+        clock.set(at("2026-09-08T09:00:10"));
+        scheduler.tick();
+
+        assertEquals(List.of("d1"), listener.due.stream().map(e -> e.id).toList());
+        assertEquals(List.of("kaputt"), listener.failed.stream().map(e -> e.id).toList());
+    }
+
+    @Test
+    void defekterEintragWirdErstNachReloadErneutGemeldet() throws IOException {
+        scheduleStore.save(List.of(brokenEntry("kaputt")));
+        clock.set(at("2026-09-08T08:00:00"));
+        Scheduler scheduler = new Scheduler(scheduleStore, macroStore, clock, listener, MISSED_THRESHOLD);
+        scheduler.reload();
+        scheduler.tick();
+        scheduler.tick();
+        scheduler.tick();
+        assertEquals(1, listener.failed.size());
+
+        scheduler.reload();
+        scheduler.tick();
+
+        assertEquals(2, listener.failed.size());
+    }
+
+    @Test
+    void fehlerImListenerBeendetDenZeitplanerNicht() throws IOException {
+        createMacroFile("Test.macro.json");
+        scheduleStore.save(List.of(dailyEntry("d1", "Test.macro.json", LocalTime.parse("09:00"))));
+        listener.throwOnDue = true;
+        clock.set(at("2026-09-08T08:59:00"));
+        Scheduler scheduler = new Scheduler(scheduleStore, macroStore, clock, listener, MISSED_THRESHOLD);
+        scheduler.reload();
+        scheduler.tick();
+
+        clock.set(at("2026-09-08T09:00:10"));
+        scheduler.tick();
+        assertEquals(1, listener.failed.size());
+
+        listener.throwOnDue = false;
+        clock.set(at("2026-09-09T08:59:50"));
+        scheduler.tick();
+        clock.set(at("2026-09-09T09:00:10"));
+        scheduler.tick();
+
+        assertEquals(1, listener.due.size());
+    }
+
+    @Test
+    void fehlerBeimMeldenBeendetDenZeitplanerNicht() throws IOException {
+        createMacroFile("Test.macro.json");
+        scheduleStore.save(List.of(brokenEntry("kaputt"),
+                dailyEntry("d1", "Test.macro.json", LocalTime.parse("09:00"))));
+        listener.throwOnFailed = true;
+        clock.set(at("2026-09-08T08:59:00"));
+        Scheduler scheduler = new Scheduler(scheduleStore, macroStore, clock, listener, MISSED_THRESHOLD);
+        scheduler.reload();
+        scheduler.tick();
+
+        clock.set(at("2026-09-08T09:00:10"));
+        scheduler.tick();
+
+        assertEquals(1, listener.due.size());
+    }
+
+    @Test
+    void laufzeitfehlerBeimSpeichernDesZeitstempelsBeendetDenZeitplanerNicht() throws IOException {
+        createMacroFile("Test.macro.json");
+        ScheduleStore failingStore = new ScheduleStore(root) {
+            @Override
+            public synchronized void saveLastCheckedAt(java.time.Instant instant) {
+                throw new IllegalStateException("Testfehler");
+            }
+        };
+        failingStore.save(List.of(dailyEntry("d1", "Test.macro.json", LocalTime.parse("09:00"))));
+        clock.set(at("2026-09-08T08:59:00"));
+        Scheduler scheduler = new Scheduler(failingStore, macroStore, clock, listener, MISSED_THRESHOLD);
+        scheduler.reload();
+        scheduler.tick();
+
+        clock.set(at("2026-09-08T09:00:10"));
+        scheduler.tick();
+
+        assertEquals(1, listener.due.size());
+    }
+
+    @Test
+    void nichtSpeicherbarerZeitplanVerhindertDenFaelligenLaufNicht() throws IOException {
+        createMacroFile("Test.macro.json");
+        scheduleStore.save(List.of(dailyEntry("d1", "Test.macro.json", LocalTime.parse("09:00"))));
+        ScheduleStore readOnlyStore = new ScheduleStore(root) {
+            @Override
+            public synchronized void save(List<ScheduleEntry> entries) throws IOException {
+                throw new IOException("Testfehler");
+            }
+        };
+        clock.set(at("2026-09-08T08:59:00"));
+        Scheduler scheduler = new Scheduler(readOnlyStore, macroStore, clock, listener, MISSED_THRESHOLD);
+        scheduler.reload();
+        scheduler.tick();
+
+        clock.set(at("2026-09-08T09:00:10"));
+        scheduler.tick();
+
+        assertEquals(1, listener.due.size());
+    }
+
     private static final class RecordingListener implements Scheduler.Listener {
         final List<ScheduleEntry> due = new ArrayList<>();
         final List<ScheduleEntry> missed = new ArrayList<>();
         final List<ScheduleEntry> orphaned = new ArrayList<>();
+        final List<ScheduleEntry> failed = new ArrayList<>();
+        boolean throwOnDue;
+        boolean throwOnFailed;
 
         @Override
         public void onDue(ScheduleEntry entry, Path macroRelativePath) {
+            if (throwOnDue) {
+                throw new IllegalStateException("Testfehler");
+            }
             due.add(entry);
         }
 
@@ -220,6 +349,14 @@ class SchedulerTest {
         @Override
         public void onOrphaned(ScheduleEntry entry) {
             orphaned.add(entry);
+        }
+
+        @Override
+        public void onFailed(ScheduleEntry entry, RuntimeException cause) {
+            failed.add(entry);
+            if (throwOnFailed) {
+                throw new IllegalStateException("Testfehler");
+            }
         }
     }
 }

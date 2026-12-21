@@ -680,6 +680,8 @@ möglichst restriktiven Rechten an — unter Linux/macOS `chmod 700` (nur der Be
 hinein), unter Windows eine entsprechend eingeschränkte ACL. Kostet keine Bedienbarkeit
 (die Datei bleibt genauso von Hand editierbar), schließt aber den billigsten Angriffsweg.
 Gehört bereits in S4, weil der `Store` die Stelle ist, die das Verzeichnis überhaupt anlegt.
+**Seit S23 (§37)** wird `~/.repeato/` unter Linux bei jedem Start geprüft, nicht nur beim
+ersten Anlegen.
 
 *Warum kein Index:* Sobald eine Index-Datei danebenliegt, gibt es zwei Wahrheiten, die
 auseinanderlaufen — man verschiebt ein Makro im Dateimanager, der Index weiß nichts davon,
@@ -716,6 +718,9 @@ passiert nichts.
 **Verpasste Läufe werden protokolliert und übersprungen, nicht nachgeholt.** Ein Makro, das
 um drei Uhr nachts laufen sollte und stattdessen losläuft, während der Nutzer am Rechner
 arbeitet, ist genau das, was niemand will.
+
+**Ein fehlerhafter Eintrag** (z. B. nach Bearbeitung von Hand) wird übersprungen und einmal
+gemeldet; die übrigen Einträge laufen weiter (§37).
 
 ### Vorwarnfenster — sicherheitsrelevant
 
@@ -2555,3 +2560,38 @@ aber nicht aus, und protokolliert das Ergebnis.
   ab S22 stammen sie aus der Aufnahme und treffen das Element. Die Position beim Umwandeln
   neu abzufragen gehört zu Stufe 3 (Element-Picker).
 
+---
+
+## 37. Bugfix: Dateirechte und Zeitplaner (S23, umgesetzt 2026-12-21)
+
+Behebt KI-1 und KI-2 aus der Bestandsaufnahme (`docs/PROGRESS.md`, „Known Issues“).
+
+### KI-1: `~/.repeato/` nur für den Besitzer
+
+**Ursache:** Logback legt `~/.repeato/logs/` beim Laden von `Main` an, also vor dem `Store`. Der
+hielt das Verzeichnis dann für vorhanden und setzte die Rechte aus §12 nie.
+
+**Entscheidung:** `Store.ensureInitialized` prüft `~/.repeato/` bei jedem Start und setzt `700`,
+sobald Gruppe oder andere irgendein Recht haben. Das hängt nicht von der Startreihenfolge ab und
+repariert auch bestehende Installationen (vom Nutzer freigegeben 2026-12-21).
+
+- Ein eigenes Makroverzeichnis (§15) wird weiterhin nur beim Anlegen eingeschränkt — es kann
+  absichtlich geteilt sein.
+- **Windows unverändert:** Das Benutzerprofil ist dort üblicherweise schon geschützt, und eine
+  ACL bei jedem Start wäre auf der Entwicklungsmaschine nicht testbar.
+
+### KI-2: Zeitplaner überlebt Laufzeitfehler
+
+**Ursache:** `scheduleWithFixedDelay` beendet eine Aufgabe nach einer Exception ohne Meldung. Ein
+Wochenplan ohne Wochentag in einer von Hand bearbeiteten `schedule.json` genügte.
+
+- `ScheduleCalculator` liefert ohne Wochentag „kein nächster Lauf“ statt einer Exception. Davon
+  profitieren auch die beiden Zeitplan-Tabellen.
+- `Scheduler.tick` fängt `RuntimeException` je Eintrag, loggt sie mit Stacktrace und prüft die
+  übrigen weiter. Gemeldet wird über `Listener.onFailed` (Statuszeile), je Eintrag nur einmal
+  bis zum nächsten `reload` — sonst käme alle 20 s eine Meldung.
+
+### Bewusst nicht enthalten
+
+- KI-3 bis KI-10, auch der globale `UncaughtExceptionHandler`.
+- Ein Wochenplan ohne Wochentag erscheint in den Tabellen als „abgelaufen“, ohne eigenen Hinweis.

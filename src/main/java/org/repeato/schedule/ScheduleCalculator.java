@@ -20,19 +20,23 @@ public class ScheduleCalculator {
                 ZonedDateTime today = from.with(daily.time);
                 yield Optional.of(today.isBefore(from) ? today.plusDays(1) : today);
             }
-            case WeeklySchedule weekly -> Optional.of(nextWeeklyOccurrence(weekly, from));
+            case WeeklySchedule weekly -> nextWeeklyOccurrence(weekly, from);
         };
     }
 
-    private ZonedDateTime nextWeeklyOccurrence(WeeklySchedule weekly, ZonedDateTime from) {
+    /** Leer ohne ausgewählten Wochentag — möglich, wenn {@code schedule.json} von Hand bearbeitet wurde. */
+    private Optional<ZonedDateTime> nextWeeklyOccurrence(WeeklySchedule weekly, ZonedDateTime from) {
+        if (weekly.daysOfWeek == null) {
+            return Optional.empty();
+        }
         ZonedDateTime candidate = from.with(weekly.time);
         for (int offset = 0; offset <= 7; offset++) {
             ZonedDateTime day = candidate.plusDays(offset);
             DayOfWeek dayOfWeek = day.getDayOfWeek();
             if (weekly.daysOfWeek.contains(dayOfWeek) && !day.isBefore(from)) {
-                return day;
+                return Optional.of(day);
             }
         }
-        throw new IllegalStateException("Kein Wochentag in daysOfWeek ausgewählt");
+        return Optional.empty();
     }
 }
