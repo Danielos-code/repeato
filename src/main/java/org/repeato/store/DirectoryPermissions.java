@@ -10,12 +10,14 @@ import java.nio.file.attribute.AclEntry;
 import java.nio.file.attribute.AclEntryPermission;
 import java.nio.file.attribute.AclEntryType;
 import java.nio.file.attribute.AclFileAttributeView;
+import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.nio.file.attribute.UserPrincipal;
 import java.util.List;
+import java.util.Set;
 
 /**
- * Schränkt ein neu angelegtes Verzeichnis auf den Besitzer ein (`docs/plan.md` §12,
+ * Schränkt ein Verzeichnis auf den Besitzer ein (`docs/plan.md` §12,
  * "Dateirechte"). Grund: Makros können im Klartext Passwörter enthalten (§17); das größte
  * reale Risiko sind andere Nutzer auf demselben Rechner, nicht der Recorder selbst.
  *
@@ -26,12 +28,23 @@ final class DirectoryPermissions {
 
     private static final Logger log = LoggerFactory.getLogger(DirectoryPermissions.class);
 
+    private static final Set<PosixFilePermission> OWNER_ONLY = PosixFilePermissions.fromString("rwx------");
+
     private DirectoryPermissions() {
+    }
+
+    /**
+     * Haben Gruppe oder andere irgendein Recht an {@code dir}? Ohne POSIX-Rechte (Windows) immer
+     * {@code false}: Dort schützt üblicherweise schon das Benutzerprofil (`docs/plan.md` §37).
+     */
+    static boolean isOpenToOthers(Path dir) throws IOException {
+        return Files.getFileStore(dir).supportsFileAttributeView("posix")
+                && !OWNER_ONLY.containsAll(Files.getPosixFilePermissions(dir));
     }
 
     static void restrictToOwner(Path dir) throws IOException {
         if (Files.getFileStore(dir).supportsFileAttributeView("posix")) {
-            Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("rwx------"));
+            Files.setPosixFilePermissions(dir, OWNER_ONLY);
             return;
         }
         AclFileAttributeView aclView = Files.getFileAttributeView(dir, AclFileAttributeView.class);

@@ -17,6 +17,7 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -83,18 +84,66 @@ class StoreTest {
                 Files.getPosixFilePermissions(customMacrosRoot)));
     }
 
+    /** Logback legt {@code logs/} an, bevor der Store läuft (`docs/plan.md` §37, KI-1). */
     @Test
-    void ruehrtRechteEinesSchonVorhandenenWurzelverzeichnissesNichtAn(@TempDir Path tmp) throws IOException {
+    void schraenktRechteAuchEinWennDasLogVerzeichnisSchonExistiert(@TempDir Path tmp) throws IOException {
         assumeSupportsPosixPermissions();
         Path root = tmp.resolve(".repeato");
-        Files.createDirectories(root);
-        Files.setPosixFilePermissions(root, java.nio.file.attribute.PosixFilePermissions.fromString("rwxr-xr-x"));
+        Files.createDirectories(root.resolve("logs"));
+        setPermissions(root, "rwxrwxr-x");
+
+        new Store(root).ensureInitialized();
+
+        assertEquals("rwx------", permissions(root));
+    }
+
+    @Test
+    void korrigiertZuOffeneRechteEinerBestehendenInstallation(@TempDir Path tmp) throws IOException {
+        assumeSupportsPosixPermissions();
+        Path root = tmp.resolve(".repeato");
         Store store = new Store(root);
+        store.ensureInitialized();
+        setPermissions(root, "rwx--x--x");
 
         store.ensureInitialized();
 
-        assertEquals("rwxr-xr-x", java.nio.file.attribute.PosixFilePermissions.toString(
-                Files.getPosixFilePermissions(root)));
+        assertEquals("rwx------", permissions(root));
+    }
+
+    /** Strengere eigene Rechte bleiben — korrigiert wird nur der Zugriff von Gruppe und anderen. */
+    @Test
+    void laesstRechteOhneFremdzugriffUnveraendert(@TempDir Path tmp) throws IOException {
+        assumeSupportsPosixPermissions();
+        Path root = tmp.resolve(".repeato");
+        Files.createDirectories(root.resolve("macros"));
+        setPermissions(root, "r-x------");
+
+        new Store(root).ensureInitialized();
+
+        assertEquals("r-x------", permissions(root));
+    }
+
+    /** Ein eigenes Makroverzeichnis kann absichtlich geteilt sein. */
+    @Test
+    void ruehrtRechteEinesVorhandenenEigenenMakroverzeichnissesNichtAn(@TempDir Path tmp) throws IOException {
+        assumeSupportsPosixPermissions();
+        Path root = tmp.resolve(".repeato");
+        Path customMacrosRoot = tmp.resolve("geteilt");
+        Files.createDirectories(customMacrosRoot);
+        setPermissions(customMacrosRoot, "rwxr-xr-x");
+
+        new Store(root, customMacrosRoot).ensureInitialized();
+
+        assertEquals("rwxr-xr-x", permissions(customMacrosRoot));
+        assertEquals("rwx------", permissions(root));
+    }
+
+    private static void setPermissions(Path dir, String permissions) throws IOException {
+        Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString(permissions));
+    }
+
+    private static String permissions(Path dir) throws IOException {
+        return PosixFilePermissions.toString(Files.getPosixFilePermissions(dir));
     }
 
     @Test
@@ -153,6 +202,34 @@ class StoreTest {
         geaendert.description = "Meine Änderung";
         assertThrows(ExternalChangeException.class, () -> store.save(new LoadedMacro(
                 relativePath, geaendert, loaded.lastModified())));
+    }
+
+    @Test
+    void erkenntExternGeloeschteDateiBeimSpeichern(@TempDir Path tmp) throws IOException {
+        Store store = new Store(tmp.resolve(".repeato"));
+        store.ensureInitialized();
+        LoadedMacro loaded = store.createNew(Path.of("login-flow.macro.json"), macro("Original"));
+        Files.delete(store.macrosRoot().resolve(loaded.relativePath()));
+
+        assertThrows(ExternalChangeException.class, () -> store.save(loaded));
+    }
+
+    @Test
+    void schreibtMehrereScreenshotsInDenselbenOrdner(@TempDir Path tmp) throws IOException {
+        Store store = new Store(tmp.resolve(".repeato"));
+        store.ensureInitialized();
+        ClickAction first = new ClickAction();
+        first.capturedThumbnail = new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB);
+        ClickAction second = new ClickAction();
+        second.capturedThumbnail = new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB);
+        Macro macro = macro("Zwei Klicks");
+        macro.actions = List.of(first, second);
+
+        store.createNew(Path.of("klicks.macro.json"), macro);
+
+        Path thumbs = store.macrosRoot().resolve("klicks.thumbs");
+        assertTrue(Files.exists(thumbs.resolve("0001.png")));
+        assertTrue(Files.exists(thumbs.resolve("0002.png")));
     }
 
     @Test

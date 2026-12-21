@@ -58,17 +58,20 @@ public class Store {
     }
 
     /**
-     * Legt Wurzel- und Makroverzeichnis an, falls noch nicht vorhanden, und schränkt jedes
-     * davon dabei auf den Besitzer ein ({@link DirectoryPermissions}) — bei getrenntem
-     * Makroverzeichnis (S9) beide unabhängig voneinander. Rührt die Rechte eines bereits
-     * vorhandenen Verzeichnisses nicht an.
+     * Legt Wurzel- und Makroverzeichnis an, falls noch nicht vorhanden, und schränkt sie auf
+     * den Besitzer ein ({@link DirectoryPermissions}).
+     *
+     * <p>Das Wurzelverzeichnis wird bei jedem Start geprüft, nicht nur beim Anlegen: Logback legt
+     * {@code logs/} darin an, bevor der Store läuft (`docs/plan.md` §37). Ein bereits
+     * vorhandenes getrenntes Makroverzeichnis (S9) bleibt unberührt, es kann absichtlich
+     * geteilt sein.
      */
     public void ensureInitialized() throws IOException {
         boolean rootExistedBefore = Files.exists(root);
         boolean macrosRootExistedBefore = Files.exists(macrosRoot);
         Files.createDirectories(root);
         Files.createDirectories(macrosRoot);
-        if (!rootExistedBefore) {
+        if (!rootExistedBefore || DirectoryPermissions.isOpenToOthers(root)) {
             DirectoryPermissions.restrictToOwner(root);
         }
         if (!macrosRootExistedBefore && !macrosRoot.equals(root.resolve("macros"))) {

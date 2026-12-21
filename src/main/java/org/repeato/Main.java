@@ -252,6 +252,15 @@ public final class Main {
                     frame.reportScheduleNotice("Zeitplan verweist auf fehlendes Makro: " + entry.macroPath);
                 }
             }
+
+            @Override
+            public void onFailed(ScheduleEntry entry, RuntimeException cause) {
+                MainFrame frame = frameRef.get();
+                if (frame != null) {
+                    frame.reportScheduleNotice("Zeitplan-Eintrag fehlerhaft: " + entry.macroPath
+                            + " (Details im Log)");
+                }
+            }
         };
     }
 }

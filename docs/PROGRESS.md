@@ -16,7 +16,7 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 | | |
 |---|---|
 | **Aktiver Slice** | keiner |
-| **Zuletzt abgeschlossen** | S21 · `CLICK_ELEMENT` Wiedergabe (abgenommen 2026-12-18); davor S20 · AT-SPI-Spike und S19 · Bugfix Umbenennen (2026-12-18); davor S14, S18 und Zusammenführung mit dem GitHub-Stand (abgenommen 2026-12-18) |
+| **Zuletzt abgeschlossen** | S23 · Bugfix Dateirechte und Zeitplaner (abgenommen 2026-12-21); davor S21 · `CLICK_ELEMENT` Wiedergabe (abgenommen 2026-12-18); davor S20 · AT-SPI-Spike und S19 · Bugfix Umbenennen (2026-12-18); davor S14, S18 und Zusammenführung mit dem GitHub-Stand (abgenommen 2026-12-18) |
 | **Nächster Schritt** | S22 planen/umsetzen: Aufnahme speichert den Selektor (`docs/plan.md` §36) |
 | **Blockiert durch** | nichts |
 | **CI** | `.github/workflows/test.yml` führt seit 2026-09-13 `mvn test` bei jedem Push/PR aus (`docs/plan.md` §25) — deckt nur die automatisiert testbare Kern-Logik ab, ersetzt nicht die manuelle Abnahme unten |
@@ -71,6 +71,7 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 | S20 | AT-SPI-Spike: Elemente in Firefox aus Java finden und auslösen (`docs/plan.md` §35) | ✅ | Durchstich gelungen unter Xorg **und Wayland**: aus Java Textfeld und Button einer Webseite in Firefox per Selektor gefunden, gefüllt, ausgelöst, Ergebnis gelesen; GTK4 ebenso. Spike-Code gelöscht (2026-12-18) |
 | S21 | `CLICK_ELEMENT`: Wiedergabe mit Koordinaten-Rückfall (`docs/plan.md` §36) | ✅ | Ein von Hand geschriebener Selektor löst in Firefox Button und Link per AT-SPI aus, unter Wayland und Xorg; fehlt das Element, wird auf die Koordinaten geklickt — `mvn test` grün (484 Tests), vom Nutzer manuell abgenommen inkl. `.deb` (2026-12-18) |
 | S22 | `CLICK_ELEMENT`: Aufnahme speichert den Selektor (`docs/plan.md` §36) | ⬜ | Aufgenommener Klick in Firefox wird zu `CLICK_ELEMENT` und läuft nach Fensterverschiebung weiter |
+| S23 | Bugfix: Dateirechte (KI-1) und Zeitplaner (KI-2) (`docs/plan.md` §37) | ✅ | `~/.repeato` ist nach dem Start nur für den Besitzer zugänglich; ein defekter Zeitplan-Eintrag stoppt die übrigen nicht — implementiert, `mvn test` grün (497 Tests), vom Nutzer manuell abgenommen (2026-12-21) |
 
 Plan-Details: `~/.claude/plans/cryptic-juggling-lampson.md` sowie `docs/plan.md` §26.
 
@@ -1091,6 +1092,22 @@ Spezifikation: `docs/plan.md` §36 (Entscheidungen vom Nutzer freigegeben 2026-1
 
 ---
 
+## S23 · Bugfix: Dateirechte und Zeitplaner ✅
+
+- [x] `StoreTest`: Rechte trotz vorhandenem `logs/`, Korrektur bestehender Installationen, eigenes
+  Makroverzeichnis unberührt
+- [x] `ScheduleCalculatorTest`: Wochenplan mit leeren und fehlenden Wochentagen
+- [x] `SchedulerTest`: defekter Eintrag, werfender Listener, Fehler beim Melden und Speichern
+- [x] KI-1 mit dem gebauten JAR in einem Test-Home nachgestellt: `700` bei neuer und bestehender
+  Installation
+- [x] Branch-Coverage: `Scheduler` und `ScheduleCalculator` vollständig. Offen bleiben der
+  Windows-Zweig in `DirectoryPermissions` und ein Lesefehler beim rekursiven Löschen in `Store`
+- [x] Manuelle Abnahme (Punkte 105 und 106, 2026-12-21). Die Meldung in der Statuszeile hat der
+  Nutzer nicht gesehen; sie wurde stattdessen in einem Lauf mit Test-Home aus dem laufenden
+  Programm ausgelesen
+
+---
+
 ## Manuelle Abnahme
 
 Vom **Nutzer** auf Windows oder in einer Linux-Xorg-Sitzung durchzuführen.
@@ -1202,6 +1219,8 @@ Auf der Entwicklungsmaschine (Wayland) nicht prüfbar. Quelle: `docs/plan.md` §
 | 102 | Makro „S21 Rückfall“ in der Xorg-Sitzung: nach ≈ 1 s Klick auf (100, 100); Statuszeile zeigt die Warnung „Element push button „Gibt es nicht“ (Firefox): nicht gefunden — Klick auf die gespeicherten Koordinaten“ | S21 | ✅ |
 | 103 | Schrittliste zeigt bei `CLICK_ELEMENT` Ziel und Koordinaten; Schritt-Editor zeigt den Selektor eingerückt, „In normalen Klick umwandeln“ macht daraus `CLICK` (Sternchen im Titel), „Speichern“ schreibt `"type" : "CLICK"` ohne `element` | S21 | ✅ |
 | 104 | Dry-Run mit „S21 Element-Klick“: Zähler bleibt unverändert, Wiedergabe endet ohne Fehler. Installiertes `.deb` (neu gebaut): Punkt 101 läuft auch dort | S21 | ✅ |
+| 105 | Repeato beenden, `chmod 755 ~/.repeato`, Repeato starten → `stat -c %a ~/.repeato` zeigt `700`; Makros und Einstellungen sind unverändert da | S23 | ✅ |
+| 106 | In `~/.repeato/schedule.json` von Hand einen Wochenplan ohne Wochentage und einen Eintrag ohne `time` neben einen gültigen Eintrag in etwa 2 Minuten setzen, Repeato starten → Statuszeile meldet „Zeitplan-Eintrag fehlerhaft“, und das Vorwarnfenster des gültigen Eintrags erscheint trotzdem | S23 | ✅ |
 
 Hinweis zu #9/#10: Die dortige Abnahme fand vermutlich bei 100 % Skalierung statt — der
 DPI-Bug (#23) trat erst bei 150 % zutage. Kein Widerspruch, aber #23/#24 sind die genauere
@@ -1243,14 +1262,18 @@ Pfade auf `src/main/java/org/repeato/`.
 
 **Fehler**
 
-- [ ] **KI-1 · Dateirechte greifen bei Neuinstallation nicht** (nachgestellt): Logback legt
-  `~/.repeato/logs` schon beim Laden von `Main` an (`Main.java:48`). `Store.ensureInitialized`
-  (`store/Store.java:66-77`) hält `~/.repeato` dann für vorhanden und setzt `chmod 700` nicht.
-  Andere Nutzer des Rechners können je nach umask Makros mit Klartext-Passwörtern lesen.
-- [ ] **KI-2 · Laufzeitfehler beendet den Zeitplaner still** (aus dem Code abgeleitet, nicht
-  nachgestellt): `scheduler::tick` läuft ungeschützt in `scheduleWithFixedDelay`
-  (`Main.java:203`). Möglicher Auslöser: Wochenplan ohne Wochentag in einer von Hand
-  bearbeiteten `schedule.json` (`schedule/ScheduleCalculator.java:36`).
+- [x] **KI-1 · Dateirechte greifen bei Neuinstallation nicht** — behoben in S23 (2026-12-21)
+- [x] **KI-2 · Laufzeitfehler beendet den Zeitplaner still** — behoben in S23 (2026-12-21)
+
+- [ ] **KI-11 · Zeitplan-Dialoge vertragen keinen Eintrag ohne `time`** (gefunden in S23, nur nach
+  Bearbeitung von Hand möglich): `ScheduleTableModel` und `ScheduleOverviewTableModel` rufen
+  `ScheduleCalculator.nextOccurrence` ungeschützt auf, das wirft dann eine `NullPointerException`.
+  Der Zeitplaner selbst läuft weiter.
+
+- [ ] **KI-12 · Makrodatei ohne `actions` verhindert den Start** (nachgestellt in S23): Liegt ein
+  Makro wie `{}` im Makroverzeichnis, wirft `MainFrame.reloadMacroStepCounts`
+  (`ui/MainFrame.java:1009`) beim Aufbau eine `NullPointerException`, das Hauptfenster öffnet
+  sich nicht. Nur nach Bearbeitung von Hand möglich — die ist aber Kernanforderung.
 
 **Abweichungen: Fehler & Logging**
 
