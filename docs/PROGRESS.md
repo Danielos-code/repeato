@@ -15,9 +15,9 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 
 | | |
 |---|---|
-| **Aktiver Slice** | S22 · `CLICK_ELEMENT` Aufnahme (abgenommen und refactored, wartet auf Commit und CI) |
-| **Zuletzt abgeschlossen** | S25 · Bugfix Wiedergabe des falschen Makros (abgenommen 2026-12-21); davor S24 · Bugfix unvollständige Dateien (abgenommen 2026-12-21); davor S23 · Bugfix Dateirechte und Zeitplaner (abgenommen 2026-12-21); davor S21 · `CLICK_ELEMENT` Wiedergabe (abgenommen 2026-12-18); davor S20 · AT-SPI-Spike und S19 · Bugfix Umbenennen (2026-12-18); davor S14, S18 und Zusammenführung mit dem GitHub-Stand (abgenommen 2026-12-18) |
-| **Nächster Schritt** | S22 committen, PR mit grüner CI mergen; danach nächsten Slice auswählen |
+| **Aktiver Slice** | S26 · Bugfix geplanter Lauf nur, wenn Repeato frei ist (abgenommen und refactored, wartet auf CI und Merge) |
+| **Zuletzt abgeschlossen** | S22 · `CLICK_ELEMENT` Aufnahme (abgenommen 2026-12-21); davor S25 · Bugfix Wiedergabe des falschen Makros (abgenommen 2026-12-21); davor S24 · Bugfix unvollständige Dateien (abgenommen 2026-12-21); davor S23 · Bugfix Dateirechte und Zeitplaner (abgenommen 2026-12-21); davor S21 · `CLICK_ELEMENT` Wiedergabe (abgenommen 2026-12-18); davor S20 · AT-SPI-Spike und S19 · Bugfix Umbenennen (2026-12-18); davor S14, S18 und Zusammenführung mit dem GitHub-Stand (abgenommen 2026-12-18) |
+| **Nächster Schritt** | S26 per PR mit grüner CI mergen; danach KI-19 (Aufnahme verliert Pausen am Anfang und Ende) planen |
 | **Blockiert durch** | nichts |
 | **CI** | `.github/workflows/test.yml` führt seit 2026-09-13 `mvn test` bei jedem Push/PR aus (`docs/plan.md` §25) — deckt nur die automatisiert testbare Kern-Logik ab, ersetzt nicht die manuelle Abnahme unten |
 
@@ -70,10 +70,11 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 | S19 | Bugfix: offenes, geändertes Makro umbenennen/verschieben (`docs/plan.md` §33, „Offener Fund“) | ✅ | Ungespeicherte Änderungen bleiben nach Umbenennen/Verschieben erhalten, keine „Verwerfen?“-Rückfrage, „Speichern“ schreibt an den neuen Pfad — implementiert, `mvn test` grün (416 Tests), vom Nutzer manuell abgenommen (2026-12-18) |
 | S20 | AT-SPI-Spike: Elemente in Firefox aus Java finden und auslösen (`docs/plan.md` §35) | ✅ | Durchstich gelungen unter Xorg **und Wayland**: aus Java Textfeld und Button einer Webseite in Firefox per Selektor gefunden, gefüllt, ausgelöst, Ergebnis gelesen; GTK4 ebenso. Spike-Code gelöscht (2026-12-18) |
 | S21 | `CLICK_ELEMENT`: Wiedergabe mit Koordinaten-Rückfall (`docs/plan.md` §36) | ✅ | Ein von Hand geschriebener Selektor löst in Firefox Button und Link per AT-SPI aus, unter Wayland und Xorg; fehlt das Element, wird auf die Koordinaten geklickt — `mvn test` grün (484 Tests), vom Nutzer manuell abgenommen inkl. `.deb` (2026-12-18) |
-| S22 | `CLICK_ELEMENT`: Aufnahme speichert den Selektor (`docs/plan.md` §36) | 🟡 | Aufgenommener Klick in Firefox wird zu `CLICK_ELEMENT` und läuft nach Fensterverschiebung weiter |
+| S22 | `CLICK_ELEMENT`: Aufnahme speichert den Selektor (`docs/plan.md` §36) | ✅ | Aufgenommener Klick in Firefox wird zu `CLICK_ELEMENT` und läuft nach Fensterverschiebung weiter |
 | S23 | Bugfix: Dateirechte (KI-1) und Zeitplaner (KI-2) (`docs/plan.md` §37) | ✅ | `~/.repeato` ist nach dem Start nur für den Besitzer zugänglich; ein defekter Zeitplan-Eintrag stoppt die übrigen nicht — implementiert, `mvn test` grün (497 Tests), vom Nutzer manuell abgenommen (2026-12-21) |
 | S24 | Bugfix: unvollständige, von Hand bearbeitete Dateien (KI-11, KI-12) (`docs/plan.md` §38) | ✅ | Repeato startet auch mit leeren oder unvollständigen Makro- und Zeitplan-Dateien; die Zeitplan-Dialoge zeigen „unvollständig“ — implementiert, `mvn test` grün (514 Tests), vom Nutzer manuell abgenommen (2026-12-21) |
 | S25 | Bugfix: „Wiedergabe“ spielt immer das angezeigte Makro (KI-14) (`docs/plan.md` §39) | ✅ | Nach einem Ladefehler ist kein Makro mehr geladen; es startet das Makro, das die Countdown-Karte nennt — implementiert, vom Nutzer manuell abgenommen (2026-12-21) |
+| S26 | Bugfix: geplanter Lauf nur, wenn Repeato frei ist (KI-15) (`docs/plan.md` §40) | 🟡 | Ein fälliger Lauf wird während Aufnahme, Wiedergabe oder Countdown übersprungen und gemeldet; im Vorwarnfenster startet nichts anderes |
 
 Plan-Details: `~/.claude/plans/cryptic-juggling-lampson.md` sowie `docs/plan.md` §26.
 
@@ -1094,7 +1095,7 @@ Spezifikation: `docs/plan.md` §36 (Entscheidungen vom Nutzer freigegeben 2026-1
 
 ---
 
-## S22 · `CLICK_ELEMENT`: Aufnahme speichert den Selektor 🟡
+## S22 · `CLICK_ELEMENT`: Aufnahme speichert den Selektor ✅
 
 Spezifikation: `docs/plan.md` §36, „Aufnahme (S22)“ samt Präzisierungen und Befunden.
 
@@ -1108,7 +1109,7 @@ Spezifikation: `docs/plan.md` §36, „Aufnahme (S22)“ samt Präzisierungen un
   ≈ 200–260 ms je Klick; Textfeld wie gewollt ohne Selektor
 - [x] Manuelle Abnahme durch den Nutzer (Punkte 111–117) — abgenommen 2026-12-21
 - [x] Refactoring-Durchlauf
-- [ ] Commit, PR, CI grün
+- [x] Commit, PR gemergt, CI grün (2026-12-21)
 
 ---
 
@@ -1145,6 +1146,19 @@ Spezifikation: `docs/plan.md` §36, „Aufnahme (S22)“ samt Präzisierungen un
   Ladefehler, Makrowechsel im Countdown, zweiter Start, ungespeicherte Änderung, Countdown 0
 - [x] `mvn package` in sauberer Kopie grün (514 Tests, keine neuen — reine UI-Schicht)
 - [x] Manuelle Abnahme (Punkte 109 und 110, 2026-12-21)
+
+---
+
+## S26 · Bugfix: Geplanter Lauf nur, wenn Repeato frei ist 🟡
+
+- [x] Fehler vor der Änderung mit Prüfskript im Test-Home belegt (Makros nur aus Wartezeiten, ohne
+  globalen Hook), danach ohne Abweichung
+- [x] `StartGuardTest`, Branch-Coverage von `StartGuard` vollständig; `mvn test` grün (562 Tests)
+- [x] Manuelle Abnahme (Punkte 118–121, 2026-12-21)
+- [x] Nachtrag aus der Abnahme: Knöpfe ausgegraut, solange nichts starten darf (Prüfskript vorher/nachher)
+- [x] Manuelle Abnahme des Nachtrags (Punkt 122, 2026-12-21)
+- [x] Refactoring-Durchlauf
+- [ ] Commit, PR, CI grün
 
 ---
 
@@ -1272,6 +1286,11 @@ Auf der Entwicklungsmaschine (Wayland) nicht prüfbar. Quelle: `docs/plan.md` §
 | 115 | Zügige Klickfolge aufnehmen → Pausen in der Schrittliste stimmen, „Stoppen“ reagiert spätestens nach etwa 1 s | S22 | ✅ |
 | 116 | Aufnahme über die eigene Leiste stoppen → der Stopp-Klick ist nicht enthalten | S22 | ✅ |
 | 117 | Makro „S21 Element-Klick“ erneut abspielen (geänderte Aktionswahl) → Verhalten wie in Punkt 101 | S22 | ✅ |
+| 118 | Zeitplan-Eintrag in etwa 2 Minuten anlegen und vorher eine lange Wiedergabe starten → kein Vorwarnfenster, Statuszeile meldet „Geplanter Lauf übersprungen“, die Wiedergabe läuft normal zu Ende | S26 | ✅ |
+| 119 | Dasselbe während einer Aufnahme → die Aufnahme enthält nichts Fremdes und lässt sich speichern | S26 | ✅ |
+| 120 | Bei offenem Vorwarnfenster Wiedergabe- und Aufnahme-Hotkey drücken → nur der geplante Lauf startet. Beim nächsten Mal im Vorwarnfenster „Abbrechen“ → beides geht wieder | S26 | ✅ |
+| 121 | Wiedergabe starten und im Countdown den Aufnahme-Hotkey drücken → es startet nur die Wiedergabe | S26 | ✅ |
+| 122 | Geplanten Lauf abwarten: Im Vorwarnfenster und während der Wiedergabe sind „Aufnahme“ und „Wiedergabe“ ausgegraut, auch wenn man dabei ein anderes Makro anklickt; danach sind beide wieder aktiv | S26 | ✅ |
 
 Hinweis zu #9/#10: Die dortige Abnahme fand vermutlich bei 100 % Skalierung statt — der
 DPI-Bug (#23) trat erst bei 150 % zutage. Kein Widerspruch, aber #23/#24 sind die genauere
@@ -1324,14 +1343,19 @@ Pfade auf `src/main/java/org/repeato/`.
   rechnen nicht mit `null`.
 - [x] **KI-14 · „Wiedergabe“ spielt nach einem Ladefehler das vorherige Makro** — behoben in S25
   (ebenso Makrowechsel und zweiter Start im Countdown) (2026-12-21)
-- [ ] **KI-15 · Geplanter Lauf startet auch während einer laufenden Wiedergabe oder Aufnahme** (aus dem
-  Code abgeleitet, nicht nachgestellt): `MainFrame.triggerScheduledRun` prüft nur auf ein offenes
-  Vorwarnfenster, `playMacro` prüft gar nicht. Zwei Wiedergaben liefen dann über denselben `Player`.
+- [x] **KI-15 · Geplanter Lauf startet auch während einer laufenden Wiedergabe oder Aufnahme** —
+  behoben in S26 (2026-12-21)
 
 - [ ] **KI-16 · Kein Element-Klick aus der Aufnahme bei Skalierung ≠ 100 %** (S22): Umrechnung
   zwischen AT-SPI- und Hook-Koordinaten ungeklärt, Klicks bleiben gewöhnliche `CLICK`-Schritte.
 - [ ] **KI-17 · „Neu laden“ in Firefox wird als gewöhnlicher Klick aufgenommen** (S22): gefunden, aber
   bei der Gegenprobe verworfen; vermutlich, weil der Knopf beim Laden zu „Abbrechen“ wird.
+- [ ] **KI-18 · Geplanter Lauf startet auch bei offenem Dialog** (aus dem Code abgeleitet, nicht
+  nachgestellt): Bei „Aufnahme speichern“ oder den Einstellungen könnte das Makro in den Dialog tippen.
+- [ ] **KI-19 · Aufnahme verliert Pausen am Anfang und Ende** (vom Nutzer gemeldet 2026-12-21, im
+  Code bestätigt): `Compactor.assignDelaysAndCollect` kennt nur Zeiten zwischen Schritten. Die Zeit
+  vor dem ersten und nach dem letzten Ereignis fehlt; beim Stoppen per Klick streicht
+  `Recorder.removeTrailingClick` auch die gesamte Mausbewegung seit der letzten anderen Eingabe.
 
 **Abweichungen: Fehler & Logging**
 
