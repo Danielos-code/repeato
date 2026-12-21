@@ -1235,6 +1235,47 @@ Nachtrag-Status eintragen. Leer heißt: keine Abweichung.
 
 ---
 
+## Known Issues
+
+Bekannte Fehler und Abweichungen von den Konventionen in `docs/VISION.md`, bewusst noch nicht
+korrigiert. Bestandsaufnahme vom 2026-12-21; Zeilennummern beziehen sich auf Commit `dc0fcbf`,
+Pfade auf `src/main/java/org/repeato/`.
+
+**Fehler**
+
+- [ ] **KI-1 · Dateirechte greifen bei Neuinstallation nicht** (nachgestellt): Logback legt
+  `~/.repeato/logs` schon beim Laden von `Main` an (`Main.java:48`). `Store.ensureInitialized`
+  (`store/Store.java:66-77`) hält `~/.repeato` dann für vorhanden und setzt `chmod 700` nicht.
+  Andere Nutzer des Rechners können je nach umask Makros mit Klartext-Passwörtern lesen.
+- [ ] **KI-2 · Laufzeitfehler beendet den Zeitplaner still** (aus dem Code abgeleitet, nicht
+  nachgestellt): `scheduler::tick` läuft ungeschützt in `scheduleWithFixedDelay`
+  (`Main.java:203`). Möglicher Auslöser: Wochenplan ohne Wochentag in einer von Hand
+  bearbeiteten `schedule.json` (`schedule/ScheduleCalculator.java:36`).
+
+**Abweichungen: Fehler & Logging**
+
+- [ ] **KI-3 · UI-Fehler ohne Log-Eintrag:** `ui/MainFrame.java:729`, `:839`, `:887`, `:915`,
+  `:931`, `:972`, `:996`, `:1050`, `:1140`, `:1420`, `:1474`, `:1514`, `:1656`, `:1660`;
+  `ui/SettingsDialog.java:373`
+- [ ] **KI-4 · Nicht gespeicherte/ausgeführte Änderung ohne Dialog:** nur Statuszeile in
+  `ui/MainFrame.java:746`, `:887`, `:915`, `:931`, `:1420`, `:1656`, `:1660`; gar keine Meldung
+  beim Speichern der Einstellungen (`ui/MainFrame.java:1769`, `Main.java:176`)
+- [ ] **KI-5 · Weitere Fehler nur im Log, ohne Meldung:** `Main.java:75`, `:93`, `:210`,
+  `ui/ScheduleOverviewDialog.java:251`, `ui/MainFrame.java:1373`, `:1709`
+- [ ] **KI-6 · Stacktrace fehlt im Player:** `player/Player.java:139` und `:180-182` behalten nur
+  `getMessage()` (kann `null` sein)
+- [ ] **KI-7 · Ursache geht verloren:** `MacroLinkException` nimmt keine `cause` an
+  (`player/MacroLinkException.java`, geworfen in `player/MacroLinker.java:80-84`)
+- [ ] **KI-8 · Verschluckte Fehler ohne Begründung:** `backend/robot/RobotInputSink.java:94`,
+  `autostart/AutostartInstallers.java:45`, `player/Player.java:152`
+- [ ] **KI-9 · Kein globaler `UncaughtExceptionHandler`**
+
+**Abweichungen: Secrets**
+
+- [ ] **KI-10 · `.env` fehlt in `.gitignore`.** Derzeit ohne Folgen, da es keine `.env` gibt.
+
+---
+
 ## Future — nicht im MVP, nicht in Arbeit
 
 Keine Aufgaben, nur die Richtung. Vollständig mit Begründung in `docs/plan.md` §21.

@@ -2,7 +2,20 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Geltungsbereich
+
+Für Repeato gilt der volle Slice-Zyklus unten. Für Einzelskripte und
+Wegwerf-Prototypen gilt die Kurzform: Plan → Implementierung → manueller Test
+→ Commit. Im Zweifel einmal nachfragen, welche Form gilt.
+
 ## Workflow
+
+Zyklus pro Slice:
+
+Plan → Freigabe → Implementierung → Testen (automatisiert und manuell)
+→ `/clear` → Refactoring → Commit & Push → CI läuft → grün?
+→ `/clear` → nächster Slice
+
 - Bei neuen Features: erst Plan-Mode nutzen, Recherche + Plan
   in `docs/plan.md` festhalten, bevor Code geschrieben wird
 - Nach jeder Planungsrunde: warte auf meine Freigabe,
@@ -20,19 +33,69 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
   offene Zweige im automatisiert testbaren Kern mit gezielten
   Testfällen schließen – Adapter, die nur manuell abnehmbar
   sind (UI, Hardware-/OS-nahe Schnittstellen), bleiben außen vor
+- Nach der automatisierten Testphase folgt mein manueller Test
+- Schlägt ein Test dauerhaft fehl oder ist eine Lücke nicht sinnvoll
+  schließbar: stoppen und mich fragen, nicht eigenmächtig umgehen
+
+## Regeln
+
+- Nie mehr als einen Slice gleichzeitig planen oder bauen
+- Architektur- und Pattern-Entscheidungen werden explizit getroffen und in
+  `docs/plan.md` begründet, nie implizit nebenbei
+- Patterns nur einsetzen, wenn ein konkretes Problem sie rechtfertigt.
+  Im Zweifel die einfachere Lösung
+- Fehlerbehandlung und Logging folgen dem Konzept in `docs/VISION.md`.
+  Keine abweichenden Stile pro Slice
+- Neue Abhängigkeiten nur mit Begründung und Rückfrage bei mir
+- CI läuft über GitHub Actions (`.github/workflows/`). Vor dem Push sicherstellen,
+  dass die Pipeline grün wird. Schlägt CI fehl, gilt der Slice nicht als abgeschlossen
+
+## Git
+
+- Pro Slice ein Branch: `slice/<nummer>-<kurzname>`
+- Branch zu Beginn des Slices anlegen, nicht erst beim Commit
+- Commits nach Conventional Commits (`feat:`, `fix:`, `refactor:`, `test:`, `chore:`)
+- Merge nach `master` nur per PR mit grüner CI
+- Ein Slice = ein PR = eine revertierbare Einheit
+
+## Secrets
+
+- Keine Secrets in Code, Commits oder Logs – niemals
+- Struktur ohne Werte gehört in `.env.example`, echte Werte nur in `.env` (gitignored)
+- CI-Secrets über GitHub Secrets, nicht im Repo
+- Wenn du ein Secret brauchst: mich fragen, nicht danach suchen
+
+## Definition of Done
+
+Ein Slice gilt erst als abgeschlossen, wenn alle Punkte erfüllt sind:
+
+- [ ] Tests grün, Branch-Coverage im testbaren Kern geschlossen
+- [ ] Linter und Typecheck ohne Fehler
+- [ ] Keine Secrets im Diff, Logging folgt dem Konzept
+- [ ] Manuelle Abnahme durch mich erfolgt
+- [ ] Refactoring-Durchlauf gemacht
+- [ ] Commit & Push erfolgt, CI grün
+- [ ] `docs/PROGRESS.md` aktualisiert
+- [ ] Bewusst zurückgestellte Punkte in `docs/PROGRESS.md` als Known Issue vermerkt
+
+Melde einen Slice nicht als fertig, solange ein Punkt offen ist.
+Nenne stattdessen, was fehlt.
 
 ## Wichtige Dateien
 
-Es gibt genau **zwei** dieser Dateien, und sie werden nicht pro Feature neu angelegt:
+Es gibt genau **drei** dieser Dateien, und sie werden nicht pro Feature neu angelegt:
 
 - **`docs/plan.md`** – der Schlachtplan des Projekts: Spezifikation, getroffene
   Entscheidungen samt Begründung, bewusste Auslassungen, Umsetzungsreihenfolge.
   Wächst mit dem Projekt. Neue Features werden **hier ergänzt**, statt in einer
   eigenen Datei geplant zu werden.
 - **`PROGRESS.md`** – Fortschritts-Tracking über alle Features: Slice-Status,
-  manuelle Abnahme, offene Entscheidungen, Abweichungen vom Plan.
+  manuelle Abnahme, offene Entscheidungen, Abweichungen vom Plan, Known Issues.
+- **`docs/VISION.md`** – projektweite Konventionen für alle Slices: Fehler & Logging,
+  Secrets. Bei Session-Start lesen.
 
-Kurz: `docs/plan.md` sagt **was und warum**, `PROGRESS.md` sagt **wie weit**.
+Kurz: `docs/plan.md` sagt **was und warum**, `PROGRESS.md` sagt **wie weit**,
+`docs/VISION.md` sagt **nach welchen Regeln**.
 
 ## Stand des Projekts
 
