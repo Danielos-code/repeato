@@ -24,4 +24,24 @@ class BoundsTest {
         assertEquals(15.0, new Bounds(10, 20, 10, 4).centerX());
         assertEquals(22.0, new Bounds(10, 20, 10, 4).centerY());
     }
+
+    @Test
+    void bekanntIstJedeEchteFlaecheAuchMitNegativerLage() {
+        assertTrue(new Bounds(-1, 5, 10, 10).isKnown());
+        assertTrue(new Bounds(0, -900, 10, 10).isKnown());
+        assertFalse(new Bounds(-1, -1, 10, 10).isKnown());
+        assertFalse(new Bounds(5, 5, 0, 10).isKnown());
+        assertFalse(new Bounds(5, 5, 10, 0).isKnown());
+    }
+
+    @Test
+    void enthaeltDenLinkenOberenAberNichtDenRechtenUnterenRand() {
+        Bounds bounds = new Bounds(10, 20, 30, 40);
+        assertTrue(bounds.contains(10, 20));
+        assertTrue(bounds.contains(39, 59));
+        assertFalse(bounds.contains(40, 30));
+        assertFalse(bounds.contains(20, 60));
+        assertFalse(bounds.contains(9, 30));
+        assertFalse(bounds.contains(20, 19));
+    }
 }

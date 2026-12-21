@@ -17,6 +17,8 @@ public class FakeElement implements Element {
     private final List<Element> children = new ArrayList<>();
     private final List<String> actions = new ArrayList<>();
     private boolean showing = true;
+    private boolean active;
+    private int activeQueriesLeft = Integer.MAX_VALUE;
     private Bounds bounds;
     private boolean actionSucceeds = true;
     private RuntimeException failure;
@@ -41,6 +43,19 @@ public class FakeElement implements Element {
 
     public FakeElement hidden() {
         showing = false;
+        return this;
+    }
+
+    /** Fenster mit Tastaturfokus. */
+    public FakeElement active() {
+        active = true;
+        return this;
+    }
+
+    /** Wie {@link #active()}, verliert den Zustand aber nach {@code queries} Abfragen. */
+    public FakeElement activeFor(int queries) {
+        active = true;
+        activeQueriesLeft = queries;
         return this;
     }
 
@@ -83,6 +98,11 @@ public class FakeElement implements Element {
     @Override
     public boolean isShowing() {
         return showing;
+    }
+
+    @Override
+    public boolean isActive() {
+        return active && activeQueriesLeft-- > 0;
     }
 
     @Override

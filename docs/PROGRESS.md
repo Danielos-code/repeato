@@ -15,9 +15,9 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 
 | | |
 |---|---|
-| **Aktiver Slice** | keiner |
+| **Aktiver Slice** | S22 · `CLICK_ELEMENT` Aufnahme (abgenommen und refactored, wartet auf Commit und CI) |
 | **Zuletzt abgeschlossen** | S25 · Bugfix Wiedergabe des falschen Makros (abgenommen 2026-12-21); davor S24 · Bugfix unvollständige Dateien (abgenommen 2026-12-21); davor S23 · Bugfix Dateirechte und Zeitplaner (abgenommen 2026-12-21); davor S21 · `CLICK_ELEMENT` Wiedergabe (abgenommen 2026-12-18); davor S20 · AT-SPI-Spike und S19 · Bugfix Umbenennen (2026-12-18); davor S14, S18 und Zusammenführung mit dem GitHub-Stand (abgenommen 2026-12-18) |
-| **Nächster Schritt** | S22 planen/umsetzen: Aufnahme speichert den Selektor (`docs/plan.md` §36) |
+| **Nächster Schritt** | S22 committen, PR mit grüner CI mergen; danach nächsten Slice auswählen |
 | **Blockiert durch** | nichts |
 | **CI** | `.github/workflows/test.yml` führt seit 2026-09-13 `mvn test` bei jedem Push/PR aus (`docs/plan.md` §25) — deckt nur die automatisiert testbare Kern-Logik ab, ersetzt nicht die manuelle Abnahme unten |
 
@@ -70,7 +70,7 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 | S19 | Bugfix: offenes, geändertes Makro umbenennen/verschieben (`docs/plan.md` §33, „Offener Fund“) | ✅ | Ungespeicherte Änderungen bleiben nach Umbenennen/Verschieben erhalten, keine „Verwerfen?“-Rückfrage, „Speichern“ schreibt an den neuen Pfad — implementiert, `mvn test` grün (416 Tests), vom Nutzer manuell abgenommen (2026-12-18) |
 | S20 | AT-SPI-Spike: Elemente in Firefox aus Java finden und auslösen (`docs/plan.md` §35) | ✅ | Durchstich gelungen unter Xorg **und Wayland**: aus Java Textfeld und Button einer Webseite in Firefox per Selektor gefunden, gefüllt, ausgelöst, Ergebnis gelesen; GTK4 ebenso. Spike-Code gelöscht (2026-12-18) |
 | S21 | `CLICK_ELEMENT`: Wiedergabe mit Koordinaten-Rückfall (`docs/plan.md` §36) | ✅ | Ein von Hand geschriebener Selektor löst in Firefox Button und Link per AT-SPI aus, unter Wayland und Xorg; fehlt das Element, wird auf die Koordinaten geklickt — `mvn test` grün (484 Tests), vom Nutzer manuell abgenommen inkl. `.deb` (2026-12-18) |
-| S22 | `CLICK_ELEMENT`: Aufnahme speichert den Selektor (`docs/plan.md` §36) | ⬜ | Aufgenommener Klick in Firefox wird zu `CLICK_ELEMENT` und läuft nach Fensterverschiebung weiter |
+| S22 | `CLICK_ELEMENT`: Aufnahme speichert den Selektor (`docs/plan.md` §36) | 🟡 | Aufgenommener Klick in Firefox wird zu `CLICK_ELEMENT` und läuft nach Fensterverschiebung weiter |
 | S23 | Bugfix: Dateirechte (KI-1) und Zeitplaner (KI-2) (`docs/plan.md` §37) | ✅ | `~/.repeato` ist nach dem Start nur für den Besitzer zugänglich; ein defekter Zeitplan-Eintrag stoppt die übrigen nicht — implementiert, `mvn test` grün (497 Tests), vom Nutzer manuell abgenommen (2026-12-21) |
 | S24 | Bugfix: unvollständige, von Hand bearbeitete Dateien (KI-11, KI-12) (`docs/plan.md` §38) | ✅ | Repeato startet auch mit leeren oder unvollständigen Makro- und Zeitplan-Dateien; die Zeitplan-Dialoge zeigen „unvollständig“ — implementiert, `mvn test` grün (514 Tests), vom Nutzer manuell abgenommen (2026-12-21) |
 | S25 | Bugfix: „Wiedergabe“ spielt immer das angezeigte Makro (KI-14) (`docs/plan.md` §39) | ✅ | Nach einem Ladefehler ist kein Makro mehr geladen; es startet das Makro, das die Countdown-Karte nennt — implementiert, vom Nutzer manuell abgenommen (2026-12-21) |
@@ -1094,6 +1094,24 @@ Spezifikation: `docs/plan.md` §36 (Entscheidungen vom Nutzer freigegeben 2026-1
 
 ---
 
+## S22 · `CLICK_ELEMENT`: Aufnahme speichert den Selektor 🟡
+
+Spezifikation: `docs/plan.md` §36, „Aufnahme (S22)“ samt Präzisierungen und Befunden.
+
+- [x] Kern (TDD): `ElementAtPoint`, `SelectorBuilder`, `SelectorCapture` (Gegenprobe),
+  `BackgroundElementProbe` (Budget 1 s ab Klick)
+- [x] `Recorder`: ein Eintrag je Ereignis statt paralleler Listen; `Compactor`: einfacher
+  Linksklick mit Selektor → `CLICK_ELEMENT`
+- [x] Bugfix aus S21: Der Adapter las übersetzte Aktionsnamen bzw. bei Firefox das
+  Tastenkürzel, jetzt `Action.GetName` — ändert auch die Aktionswahl bei der Wiedergabe
+- [x] Vorabtest in Firefox (Xorg): 6 von 6 Klickzielen einer Testseite richtig erkannt,
+  ≈ 200–260 ms je Klick; Textfeld wie gewollt ohne Selektor
+- [x] Manuelle Abnahme durch den Nutzer (Punkte 111–117) — abgenommen 2026-12-21
+- [x] Refactoring-Durchlauf
+- [ ] Commit, PR, CI grün
+
+---
+
 ## S23 · Bugfix: Dateirechte und Zeitplaner ✅
 
 - [x] `StoreTest`: Rechte trotz vorhandenem `logs/`, Korrektur bestehender Installationen, eigenes
@@ -1247,6 +1265,13 @@ Auf der Entwicklungsmaschine (Wayland) nicht prüfbar. Quelle: `docs/plan.md` §
 | 108 | Zeitplan-Eintrag ohne `time` in `schedule.json` → Zeitplan-Übersicht und Zeitplan-Dialog des Makros öffnen sich und zeigen „unvollständig“; Eintrag bearbeiten (Vorgabe 09:00) und speichern → nächster Lauf wird angezeigt | S24 | ✅ |
 | 109 | Ein gutes Makro anklicken, dann eine leere Makrodatei → Schrittliste leer, Wiedergabe-Knopf grau, Wiedergabe-Hotkey startet nichts; gutes Makro wieder anklicken → Schritte da, Wiedergabe funktioniert | S25 | ✅ |
 | 110 | Wiedergabe von Makro A starten und im Countdown Makro B anklicken → es läuft A, wie auf der Countdown-Karte angekündigt | S25 | ✅ |
+| 111 | Button und Link auf einer Webseite in Firefox aufnehmen → Schrittliste zeigt Element-Klicks; Fenster verschieben, abspielen → beide werden ausgelöst, keine Warnung | S22 | ✅ |
+| 112 | Textfeld anklicken und tippen, Doppelklick, Rechtsklick, Ziehen, Strg+Klick → gewöhnliche Schritte wie bisher, Wiedergabe wie bisher | S22 | ✅ |
+| 113 | In Firefox klicken, dann in ein Fenster, das Firefox verdeckt → der zweite Klick enthält kein Firefox-Element | S22 | ✅ |
+| 114 | Klicks in Nautilus → gewöhnliche Klicks. „Bedienelemente erkennen“ ausschalten → auch in Firefox nur gewöhnliche Klicks | S22 | ✅ |
+| 115 | Zügige Klickfolge aufnehmen → Pausen in der Schrittliste stimmen, „Stoppen“ reagiert spätestens nach etwa 1 s | S22 | ✅ |
+| 116 | Aufnahme über die eigene Leiste stoppen → der Stopp-Klick ist nicht enthalten | S22 | ✅ |
+| 117 | Makro „S21 Element-Klick“ erneut abspielen (geänderte Aktionswahl) → Verhalten wie in Punkt 101 | S22 | ✅ |
 
 Hinweis zu #9/#10: Die dortige Abnahme fand vermutlich bei 100 % Skalierung statt — der
 DPI-Bug (#23) trat erst bei 150 % zutage. Kein Widerspruch, aber #23/#24 sind die genauere
@@ -1302,6 +1327,11 @@ Pfade auf `src/main/java/org/repeato/`.
 - [ ] **KI-15 · Geplanter Lauf startet auch während einer laufenden Wiedergabe oder Aufnahme** (aus dem
   Code abgeleitet, nicht nachgestellt): `MainFrame.triggerScheduledRun` prüft nur auf ein offenes
   Vorwarnfenster, `playMacro` prüft gar nicht. Zwei Wiedergaben liefen dann über denselben `Player`.
+
+- [ ] **KI-16 · Kein Element-Klick aus der Aufnahme bei Skalierung ≠ 100 %** (S22): Umrechnung
+  zwischen AT-SPI- und Hook-Koordinaten ungeklärt, Klicks bleiben gewöhnliche `CLICK`-Schritte.
+- [ ] **KI-17 · „Neu laden“ in Firefox wird als gewöhnlicher Klick aufgenommen** (S22): gefunden, aber
+  bei der Gegenprobe verworfen; vermutlich, weil der Knopf beim Laden zu „Abbrechen“ wird.
 
 **Abweichungen: Fehler & Logging**
 

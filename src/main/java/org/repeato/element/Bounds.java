@@ -8,6 +8,18 @@ public record Bounds(int x, int y, int width, int height) {
         return width > 0 && height > 0 && x >= 0 && y >= 0;
     }
 
+    /**
+     * Anders als {@link #isValid()} zählt auch eine negative Lage: Gescrollte Bereiche beginnen
+     * oberhalb des Bildschirms.
+     */
+    public boolean isKnown() {
+        return width > 0 && height > 0 && !(x == -1 && y == -1);
+    }
+
+    public boolean contains(int px, int py) {
+        return px >= x && px < x + width && py >= y && py < y + height;
+    }
+
     public double centerX() {
         return x + width / 2.0;
     }

@@ -2516,6 +2516,25 @@ aber nicht aus, und protokolliert das Ergebnis.
   Drags, Rechts- und Doppelklicks bleiben unverändert.
 - Aufnahme läuft ohnehin nur unter Xorg (JNativeHook).
 
+**Präzisierungen vor der Umsetzung (vom Nutzer freigegeben 2026-12-21)** — sie gehen den
+Punkten oben vor:
+
+- **Suche im Hintergrund statt im Hook-Callback**, Budget 1 s je Klick ab dem Klick. 300 ms im
+  Callback verfälschten die Zeitstempel aller folgenden Ereignisse und damit Pausen und
+  Doppelklick-Erkennung. Beim Stoppen wird höchstens so lange auf offene Suchen gewartet.
+- **Textfelder bleiben `CLICK`:** Ob ein Auslösen per AT-SPI den Tastaturfokus setzt, ist nicht
+  gesichert — folgender Text könnte im falschen Fenster landen.
+- **Klicks mit gehaltener Taste bleiben `CLICK`** — die Wiedergabe fiele sonst jedes Mal mit
+  Warnung auf die Koordinaten zurück.
+- **Kein Selektor bei Skalierung ≠ 100 %:** Umrechnung AT-SPI ↔ physische Pixel ungeklärt.
+- **Gegenprobe:** Der fertige Selektor wird mit dem `SelectorMatcher` gesucht; findet er nicht
+  dasselbe Element, wird er verworfen. Ebenso, wenn das Fenster danach nicht mehr aktiv ist —
+  dann galt der Klick vermutlich einem anderen Fenster, das das aktive überdeckt.
+- **Überlappen sich Elemente**, gewinnt das letzte in Baumreihenfolge: Nachfahren stehen dort
+  nach ihren Vorfahren, und später Gezeichnetes (Dialoge) liegt oben.
+- **Der Seitentitel bleibt im Selektor.** Er schützt vor gleichnamigen Buttons auf der falschen
+  Seite; bei wechselnden Titeln („(3) Posteingang“) greift nach dem `timeout` der Rückfall.
+
 ### Bewusst nicht in Stufe 2
 
 - Text per `EditableText` setzen (`TYPE_TEXT` ins Element) — eigener Schritt später.
@@ -2565,6 +2584,17 @@ aber nicht aus, und protokolliert das Ergebnis.
   geschriebenen Selektoren sind das Platzhalter (in der Abnahme (5, 5) → GNOME-Aktivitäten-Ecke);
   ab S22 stammen sie aus der Aufnahme und treffen das Element. Die Position beim Umwandeln
   neu abzufragen gehört zu Stufe 3 (Element-Picker).
+
+### Befunde S22
+
+- **`Action.GetActions` liefert übersetzte Namen** („Klicken“ statt `click`), Firefox dort sogar
+  nur das Tastenkürzel (`;;`). Technische Namen gibt es nur über `Action.GetName(i)`. In S21
+  blieb das unbemerkt, weil die Wiedergabe ersatzweise Aktion 0 auslöst.
+- **Chromium/Electron** nennt die Aktion `doDefault` und meldet sie auch am Fenster selbst. Sie
+  taugt nicht als Merkmal für ein Klickziel; Klicks dort bleiben `CLICK`.
+- **Verdecktes Zielfenster bei der Wiedergabe** (aus der Abnahme): Element-Klicks treffen auch
+  dann, gewöhnliche Klicks und Tastatureingaben desselben Makros landen aber im Fenster, das
+  darüber liegt. Das Zielfenster vorher nach vorn zu holen, wäre ein eigener Slice.
 
 ---
 

@@ -1,12 +1,14 @@
 package org.repeato.recorder;
 
 import org.junit.jupiter.api.Test;
+import org.repeato.element.ElementLevel;
 import org.repeato.model.CoordinateMode;
 import org.repeato.model.KeyLocation;
 import org.repeato.model.MouseButton;
 import org.repeato.model.ScreenInfo;
 import org.repeato.model.action.Action;
 import org.repeato.model.action.ClickAction;
+import org.repeato.model.action.ClickElementAction;
 import org.repeato.model.action.DragAction;
 import org.repeato.model.action.HotkeyAction;
 import org.repeato.model.action.KeyDownAction;
@@ -24,6 +26,7 @@ import org.repeato.recorder.RawEvent.MouseMoveEvent;
 import org.repeato.recorder.RawEvent.MouseUpEvent;
 
 import java.awt.image.BufferedImage;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -480,7 +483,7 @@ class CompactorTest {
         BufferedImage thumbnail = image();
         List<BufferedImage> thumbnails = Arrays.asList(thumbnail, null);
 
-        List<Action> actions = Compactor.compact(events, thumbnails, CoordinateMode.ABSOLUTE, List.of(), true);
+        List<Action> actions = compactWithThumbnails(events, thumbnails);
 
         ClickAction click = assertInstanceOf(ClickAction.class, actions.get(0));
         assertSame(thumbnail, click.capturedThumbnail);
@@ -496,7 +499,7 @@ class CompactorTest {
         BufferedImage thumbnail = image();
         List<BufferedImage> thumbnails = Arrays.asList(thumbnail, null, null, null);
 
-        List<Action> actions = Compactor.compact(events, thumbnails, CoordinateMode.ABSOLUTE, List.of(), true);
+        List<Action> actions = compactWithThumbnails(events, thumbnails);
 
         DragAction drag = assertInstanceOf(DragAction.class, actions.get(0));
         assertSame(thumbnail, drag.capturedThumbnail);
@@ -508,7 +511,7 @@ class CompactorTest {
         BufferedImage thumbnail = image();
         List<BufferedImage> thumbnails = Arrays.asList(thumbnail);
 
-        List<Action> actions = Compactor.compact(events, thumbnails, CoordinateMode.ABSOLUTE, List.of(), true);
+        List<Action> actions = compactWithThumbnails(events, thumbnails);
 
         MouseDownAction down = assertInstanceOf(MouseDownAction.class, actions.get(0));
         assertSame(thumbnail, down.capturedThumbnail);
@@ -523,7 +526,7 @@ class CompactorTest {
         BufferedImage secondThumbnail = image();
         List<BufferedImage> thumbnails = Arrays.asList(firstThumbnail, null, secondThumbnail, null);
 
-        List<Action> actions = Compactor.compact(events, thumbnails, CoordinateMode.ABSOLUTE, List.of(), true);
+        List<Action> actions = compactWithThumbnails(events, thumbnails);
 
         ClickAction click = assertInstanceOf(ClickAction.class, actions.get(0));
         assertEquals(2, click.count);
@@ -535,5 +538,63 @@ class CompactorTest {
         List<Action> actions = compact(click(0, 10, 5, 5, MouseButton.LEFT));
 
         assertNull(actions.get(0).capturedThumbnail);
+    }
+
+    private static List<Action> compactWithThumbnails(List<RawEvent> events, List<BufferedImage> thumbnails) {
+        List<RecordedEvent> recording = new ArrayList<>();
+        for (int i = 0; i < events.size(); i++) {
+            recording.add(new RecordedEvent(events.get(i), thumbnails.get(i), null));
+        }
+        return Compactor.compactRecording(recording, CoordinateMode.ABSOLUTE, List.of(), true);
+    }
+
+    // ---------------------------------------------- Selektor → CLICK_ELEMENT (§36, S22)
+
+    private static final List<ElementLevel> SELECTOR = List.of(
+            new ElementLevel("application", "Firefox", null), new ElementLevel("push button", "OK", "b"));
+
+    /** Hängt den Selektor an jedes {@code MOUSE_DOWN}. */
+    private static List<Action> compactWithSelector(List<RawEvent> events) {
+        List<RecordedEvent> recording = events.stream().map(e ->
+                new RecordedEvent(e, null, e instanceof MouseDownEvent ? SELECTOR : null)).toList();
+        return Compactor.compactRecording(recording, CoordinateMode.ABSOLUTE, List.of(), true);
+    }
+
+    @Test
+    void linksklickMitSelektorWirdZuClickElement() {
+        List<Action> actions = compactWithSelector(click(0, 10, 5, 6, MouseButton.LEFT));
+
+        ClickElementAction click = assertInstanceOf(ClickElementAction.class, actions.get(0));
+        assertEquals(SELECTOR, click.element);
+        assertEquals(MouseButton.LEFT, click.button);
+        assertEquals(1, click.count);
+        assertEquals(5, click.x);
+        assertEquals(6, click.y);
+        assertNull(click.timeout);
+    }
+
+    @Test
+    void rechtsUndDoppelklickBleibenGewoehnlicheKlicks() {
+        assertEquals(ClickAction.class,
+                compactWithSelector(click(0, 10, 5, 5, MouseButton.RIGHT)).get(0).getClass());
+
+        List<RawEvent> twice = new ArrayList<>(click(0, 10, 5, 5, MouseButton.LEFT));
+        twice.addAll(click(100, 110, 5, 5, MouseButton.LEFT));
+        List<Action> actions = compactWithSelector(twice);
+        assertEquals(1, actions.size());
+        assertEquals(ClickAction.class, actions.get(0).getClass());
+    }
+
+    @Test
+    void klickMitGehaltenerTasteBleibtGewoehnlicherKlick() {
+        List<RawEvent> events = new ArrayList<>(List.of(kd(0, "CTRL")));
+        events.addAll(click(10, 20, 5, 5, MouseButton.LEFT));
+        events.add(ku(30, "CTRL"));
+        events.addAll(click(1000, 1010, 50, 50, MouseButton.LEFT));
+
+        List<Action> clicks = compactWithSelector(events).stream().filter(ClickAction.class::isInstance).toList();
+
+        assertEquals(ClickAction.class, clicks.get(0).getClass());
+        assertEquals(ClickElementAction.class, clicks.get(1).getClass());
     }
 }

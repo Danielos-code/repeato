@@ -5,7 +5,6 @@ import org.repeato.model.MouseButton;
 
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
@@ -33,8 +32,8 @@ public final class Recorder implements InputSource.Listener {
     private final Clock clock;
     private final ScreenCapture screenCapture;
     private final RecorderConfig config;
-    private final List<RawEvent> events = new ArrayList<>();
-    private final List<BufferedImage> thumbnails = new ArrayList<>();
+    private final ElementProbe elementProbe;
+    private final List<Entry> entries = new ArrayList<>();
     /** Maustasten, deren {@code MOUSE_DOWN} aufgezeichnet und noch nicht losgelassen wurde. */
     private final Set<MouseButton> pressedButtons = EnumSet.noneOf(MouseButton.class);
     private volatile boolean suspended;
@@ -59,29 +58,38 @@ public final class Recorder implements InputSource.Listener {
 
     /** Konfigurierbare Abtastschwelle und Ausschnittgröße aus {@code settings.json} (S9, `docs/plan.md` §15). */
     public Recorder(Clock clock, ScreenCapture screenCapture, RecorderConfig config) {
+        this(clock, screenCapture, config, ElementProbe.NONE);
+    }
+
+    /** Zusätzlich mit Suche nach dem angeklickten Bedienelement (`docs/plan.md` §36, S22). */
+    public Recorder(Clock clock, ScreenCapture screenCapture, RecorderConfig config, ElementProbe elementProbe) {
         this.clock = clock;
         this.screenCapture = screenCapture;
         this.config = config;
+        this.elementProbe = elementProbe;
     }
 
     public synchronized void reset() {
-        events.clear();
-        thumbnails.clear();
+        entries.clear();
         pressedButtons.clear();
         hasLastSample = false;
     }
 
     public synchronized List<RawEvent> events() {
-        return List.copyOf(events);
+        return entries.stream().map(Entry::event).toList();
     }
 
     /**
-     * Parallel zu {@link #events()}: das erfasste Bild an jedem Mouse-Down-Index, sonst
-     * {@code null} — {@code List.copyOf} verträgt keine {@code null}-Elemente, deshalb hier
-     * bewusst {@link Collections#unmodifiableList}.
+     * Die Aufnahme samt Screenshots und Selektoren. Wartet auf noch laufende Elementsuchen,
+     * höchstens bis zum Ende ihres Zeitbudgets — außerhalb der Sperre, damit der Hook-Thread
+     * weiterläuft.
      */
-    public synchronized List<BufferedImage> thumbnails() {
-        return Collections.unmodifiableList(new ArrayList<>(thumbnails));
+    public List<RecordedEvent> recording() {
+        List<Entry> snapshot;
+        synchronized (this) {
+            snapshot = List.copyOf(entries);
+        }
+        return snapshot.stream().map(Entry::resolve).toList();
     }
 
     /**
@@ -93,13 +101,10 @@ public final class Recorder implements InputSource.Listener {
      */
     public synchronized void removeKeyDownEvents(Set<String> keys) {
         Set<String> remaining = new HashSet<>(keys);
-        ListIterator<RawEvent> it = events.listIterator(events.size());
+        ListIterator<Entry> it = entries.listIterator(entries.size());
         while (it.hasPrevious() && !remaining.isEmpty()) {
-            int index = it.previousIndex();
-            RawEvent e = it.previous();
-            if (e instanceof RawEvent.KeyDownEvent kd && remaining.remove(kd.key())) {
+            if (it.previous().event() instanceof RawEvent.KeyDownEvent kd && remaining.remove(kd.key())) {
                 it.remove();
-                thumbnails.remove(index);
             }
         }
     }
@@ -121,13 +126,13 @@ public final class Recorder implements InputSource.Listener {
      * #TRAILING_CLICK_MAX_AGE_MS} alter Klick steht; im Zweifel bleibt alles unangetastet.
      */
     public synchronized void removeTrailingClick() {
-        int i = skipMovesBackwards(events.size() - 1);
+        int i = skipMovesBackwards(entries.size() - 1);
         MouseButton released = null;
-        if (i >= 0 && events.get(i) instanceof RawEvent.MouseUpEvent up) {
+        if (i >= 0 && entries.get(i).event() instanceof RawEvent.MouseUpEvent up) {
             released = up.button();
             i = skipMovesBackwards(i - 1);
         }
-        if (i < 0 || !(events.get(i) instanceof RawEvent.MouseDownEvent down)) {
+        if (i < 0 || !(entries.get(i).event() instanceof RawEvent.MouseDownEvent down)) {
             return;
         }
         if (released != null && released != down.button()) {
@@ -137,8 +142,7 @@ public final class Recorder implements InputSource.Listener {
             return;
         }
         int from = skipMovesBackwards(i - 1) + 1;
-        events.subList(from, events.size()).clear();
-        thumbnails.subList(from, thumbnails.size()).clear();
+        entries.subList(from, entries.size()).clear();
         pressedButtons.remove(down.button());
         hasLastSample = false;
     }
@@ -146,7 +150,7 @@ public final class Recorder implements InputSource.Listener {
     /** Index des letzten Nicht-Bewegungs-Ereignisses ab {@code index} rückwärts, sonst {@code -1}. */
     private int skipMovesBackwards(int index) {
         int i = index;
-        while (i >= 0 && events.get(i) instanceof RawEvent.MouseMoveEvent) {
+        while (i >= 0 && entries.get(i).event() instanceof RawEvent.MouseMoveEvent) {
             i--;
         }
         return i;
@@ -169,7 +173,7 @@ public final class Recorder implements InputSource.Listener {
         lastSampleTime = now;
         lastSampleX = x;
         lastSampleY = y;
-        addEvent(new RawEvent.MouseMoveEvent(now, x, y), null);
+        addEvent(new RawEvent.MouseMoveEvent(now, x, y));
     }
 
     @Override
@@ -177,6 +181,8 @@ public final class Recorder implements InputSource.Listener {
         if (suspended) {
             return;
         }
+        // Zuerst die Suche anstoßen: Sie muss das Element sehen, bevor die Oberfläche reagiert
+        ElementProbe.Pending element = button == MouseButton.LEFT ? elementProbe.start(x, y) : null;
         // Screenshot bewusst außerhalb der Sperre — er kann dauern, und der EDT soll beim
         // Auslesen nicht darauf warten
         BufferedImage thumbnail = screenCapture.capture(x, y, config.thumbWidth(), config.thumbHeight());
@@ -185,7 +191,7 @@ public final class Recorder implements InputSource.Listener {
                 return;
             }
             pressedButtons.add(button);
-            addEvent(new RawEvent.MouseDownEvent(clock.millis(), x, y, button), thumbnail);
+            entries.add(new Entry(new RawEvent.MouseDownEvent(clock.millis(), x, y, button), thumbnail, element));
             hasLastSample = false;
         }
     }
@@ -197,7 +203,7 @@ public final class Recorder implements InputSource.Listener {
         if (suspended || !pressedButtons.remove(button)) {
             return;
         }
-        addEvent(new RawEvent.MouseUpEvent(clock.millis(), x, y, button), null);
+        addEvent(new RawEvent.MouseUpEvent(clock.millis(), x, y, button));
         hasLastSample = false;
     }
 
@@ -224,12 +230,18 @@ public final class Recorder implements InputSource.Listener {
     /** Für Ereignisse ohne eigenen Zustand (Scroll, Tasten): während der Stummschaltung verworfen. */
     private void recordUnlessSuspended(RawEvent event) {
         if (!suspended) {
-            addEvent(event, null);
+            addEvent(event);
         }
     }
 
-    private void addEvent(RawEvent event, BufferedImage thumbnail) {
-        events.add(event);
-        thumbnails.add(thumbnail);
+    private void addEvent(RawEvent event) {
+        entries.add(new Entry(event, null, null));
+    }
+
+    /** Ein Ereignis mit seinen Beigaben — die Elementsuche kann noch laufen. */
+    private record Entry(RawEvent event, BufferedImage thumbnail, ElementProbe.Pending element) {
+        RecordedEvent resolve() {
+            return new RecordedEvent(event, thumbnail, element == null ? null : element.await());
+        }
     }
 }

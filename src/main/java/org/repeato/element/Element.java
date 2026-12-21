@@ -26,6 +26,9 @@ public interface Element {
     /** Zustand {@code showing}: Das Element ist gerade dargestellt. */
     boolean isShowing();
 
+    /** Zustand {@code active}: Das Fenster hat den Tastaturfokus. */
+    boolean isActive();
+
     /** Rechteck in Bildschirmkoordinaten, soweit das Toolkit sie kennt; sonst {@code null}. */
     Bounds bounds();
 

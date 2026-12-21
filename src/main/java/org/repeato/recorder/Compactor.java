@@ -2,12 +2,14 @@ package org.repeato.recorder;
 
 import org.repeato.coordinates.CoordinateConverter;
 import org.repeato.coordinates.RelativePoint;
+import org.repeato.element.ElementLevel;
 import org.repeato.model.CoordinateMode;
 import org.repeato.model.KeyLocation;
 import org.repeato.model.MouseButton;
 import org.repeato.model.ScreenInfo;
 import org.repeato.model.action.Action;
 import org.repeato.model.action.ClickAction;
+import org.repeato.model.action.ClickElementAction;
 import org.repeato.model.action.DragAction;
 import org.repeato.model.action.HotkeyAction;
 import org.repeato.model.action.KeyDownAction;
@@ -22,7 +24,7 @@ import org.repeato.model.action.TypeTextAction;
 
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -62,41 +64,46 @@ public final class Compactor {
 
     public static List<Action> compact(List<RawEvent> events, CoordinateMode mode,
                                         List<ScreenInfo> screens, boolean typeTextCompaction) {
-        return compact(events, Collections.emptyList(), mode, screens, typeTextCompaction);
+        List<RecordedEvent> recording = events.stream().map(e -> new RecordedEvent(e, null, null)).toList();
+        return compactRecording(recording, mode, screens, typeTextCompaction);
     }
 
     /**
-     * Wie {@link #compact(List, CoordinateMode, List, boolean)}, zusätzlich mit den während
-     * der Aufnahme erfassten Klick-Screenshots (`docs/plan.md` §11) — {@code thumbnails}
-     * läuft parallel zu {@code events} (siehe {@code Recorder#thumbnails()}). Bleibt trotzdem
-     * eine reine Funktion: dieselben Eingaben liefern dieselbe Ausgabe.
+     * Wie {@link #compact}, zusätzlich mit den während der Aufnahme erfassten Klick-Screenshots
+     * (`docs/plan.md` §11) und Element-Selektoren (§36). Bleibt trotzdem eine reine Funktion:
+     * dieselben Eingaben liefern dieselbe Ausgabe.
      */
-    public static List<Action> compact(List<RawEvent> events, List<BufferedImage> thumbnails, CoordinateMode mode,
-                                        List<ScreenInfo> screens, boolean typeTextCompaction) {
-        Map<RawEvent.MouseDownEvent, BufferedImage> thumbnailsByDown = indexThumbnailsByMouseDown(events, thumbnails);
-        List<Unit> units = foldHotkeys(events);
+    public static List<Action> compactRecording(List<RecordedEvent> recording, CoordinateMode mode,
+                                                List<ScreenInfo> screens, boolean typeTextCompaction) {
+        Map<RawEvent.MouseDownEvent, RecordedEvent> recordedDowns = indexByMouseDown(recording);
+        List<Unit> units = foldHotkeys(recording.stream().map(RecordedEvent::event).toList());
         units = foldTypeText(units, typeTextCompaction);
-        units = foldMouseGestures(units, thumbnailsByDown);
+        units = foldMouseGestures(units, recordedDowns);
         units = foldRemainingKeys(units);
         units = resolveMouseCoordinates(units, mode, screens);
         return assignDelaysAndCollect(units);
     }
 
     /**
-     * Ordnet jedem {@code MouseDownEvent} sein Screenshot-Bild über Objektidentität zu (nicht
+     * Ordnet jedem {@code MouseDownEvent} seine Beigaben über Objektidentität zu (nicht
      * Wertgleichheit) — vermeidet Kollisionen zwischen zwei wertgleichen Down-Events an
-     * derselben Position.
+     * derselben Position. Bei gehaltener Taste entfällt der Selektor: Strg+Klick ginge beim
+     * Auslösen per Aktion verloren (`docs/plan.md` §36).
      */
-    private static Map<RawEvent.MouseDownEvent, BufferedImage> indexThumbnailsByMouseDown(
-            List<RawEvent> events, List<BufferedImage> thumbnails) {
-        Map<RawEvent.MouseDownEvent, BufferedImage> map = new IdentityHashMap<>();
-        for (int i = 0; i < events.size(); i++) {
-            if (events.get(i) instanceof RawEvent.MouseDownEvent down && i < thumbnails.size()
-                    && thumbnails.get(i) != null) {
-                map.put(down, thumbnails.get(i));
+    private static Map<RawEvent.MouseDownEvent, RecordedEvent> indexByMouseDown(List<RecordedEvent> recording) {
+        Map<RawEvent.MouseDownEvent, RecordedEvent> recordedDowns = new IdentityHashMap<>();
+        Set<String> heldKeys = new HashSet<>();
+        for (RecordedEvent recorded : recording) {
+            switch (recorded.event()) {
+                case RawEvent.KeyDownEvent kd -> heldKeys.add(kd.key());
+                case RawEvent.KeyUpEvent ku -> heldKeys.remove(ku.key());
+                case RawEvent.MouseDownEvent down -> recordedDowns.put(down, heldKeys.isEmpty()
+                        ? recorded : new RecordedEvent(down, recorded.thumbnail(), null));
+                default -> {
+                }
             }
         }
-        return map;
+        return recordedDowns;
     }
 
     // ---------------------------------------------------------------- Stufe 1: Hotkeys
@@ -314,14 +321,16 @@ public final class Compactor {
 
     // ------------------------------------------------------------------ Stufe 3: Maus
 
-    private static List<Unit> foldMouseGestures(List<Unit> units, Map<RawEvent.MouseDownEvent, BufferedImage> thumbnailsByDown) {
+    private static List<Unit> foldMouseGestures(List<Unit> units,
+                                                Map<RawEvent.MouseDownEvent, RecordedEvent> recordedDowns) {
         List<Unit> result = new ArrayList<>();
         ClickGesture previousClick = null;
         int i = 0;
         while (i < units.size()) {
             Unit u = units.get(i);
             if (u instanceof RawUnit(RawEvent.MouseDownEvent down)) {
-                BufferedImage thumbnail = thumbnailsByDown.get(down);
+                RecordedEvent recorded = recordedDowns.get(down);
+                BufferedImage thumbnail = recorded.thumbnail();
                 int j = i + 1;
                 List<int[]> path = new ArrayList<>();
                 path.add(new int[]{down.x(), down.y()});
@@ -339,7 +348,8 @@ public final class Compactor {
                             previousClick = merged;
                         } else {
                             ClickGesture click = new ClickGesture(
-                                    down.timestamp(), up.timestamp(), down.x(), down.y(), down.button(), 1, thumbnail);
+                                    down.timestamp(), up.timestamp(), down.x(), down.y(), down.button(), 1, thumbnail,
+                                    recorded.selector());
                             result.add(new GestureUnit(click));
                             previousClick = click;
                         }
@@ -400,7 +410,8 @@ public final class Compactor {
         }
         // Bewusst das Bild des ERSTEN Klicks: der früheste Screenshot, bevor irgendeine
         // Reaktion auf der Oberfläche sichtbar wurde (`docs/plan.md` §11).
-        return new ClickGesture(previous.start, up.timestamp(), previous.x, previous.y, previous.button, 2, previous.thumbnail);
+        return new ClickGesture(previous.start, up.timestamp(), previous.x, previous.y, previous.button, 2,
+                previous.thumbnail, null);
     }
 
     private static double maxDistanceFromFirst(List<int[]> path) {
@@ -420,7 +431,7 @@ public final class Compactor {
     }
 
     private record ClickGesture(long start, long end, int x, int y, MouseButton button, int count,
-                                 BufferedImage thumbnail) implements Gesture {
+                                 BufferedImage thumbnail, List<ElementLevel> selector) implements Gesture {
     }
 
     private record DragGesture(long start, long end, int fromX, int fromY, int toX, int toY,
@@ -515,7 +526,7 @@ public final class Compactor {
     private static Unit resolveGesture(Gesture g, CoordinateMode mode, List<ScreenInfo> screens) {
         return switch (g) {
             case ClickGesture c -> {
-                ClickAction action = new ClickAction();
+                ClickAction action = newClickAction(c);
                 action.button = c.button();
                 action.count = c.count();
                 action.capturedThumbnail = c.thumbnail();
@@ -557,6 +568,19 @@ public final class Compactor {
                 yield new ActionUnit(action, mu.start(), mu.start());
             }
         };
+    }
+
+    /**
+     * Per Aktion auslösbar ist nur ein einfacher Linksklick (`docs/plan.md` §36); beim
+     * Verschmelzen zum Doppelklick entfällt der Selektor schon in {@link #tryMergeDoubleClick}.
+     */
+    private static ClickAction newClickAction(ClickGesture c) {
+        if (c.selector() == null || c.button() != MouseButton.LEFT) {
+            return new ClickAction();
+        }
+        ClickElementAction action = new ClickElementAction();
+        action.element = c.selector();
+        return action;
     }
 
     private static void assignPoint(PointerAction action, CoordinateMode mode, int x, int y, List<ScreenInfo> screens) {

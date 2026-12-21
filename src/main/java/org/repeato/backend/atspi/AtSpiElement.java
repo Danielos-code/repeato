@@ -22,7 +22,8 @@ import java.util.Objects;
 final class AtSpiElement implements Element {
 
     private static final String ACCESSIBLE = "org.a11y.atspi.Accessible";
-    /** {@code ATSPI_STATE_SHOWING} — Bit im ersten der beiden Zustandsfelder. */
+    /** {@code ATSPI_STATE_ACTIVE} und {@code …_SHOWING} — Bits im ersten der beiden Zustandsfelder. */
+    private static final int STATE_ACTIVE = 1;
     private static final int STATE_SHOWING = 25;
     private static final UInt32 COORD_TYPE_SCREEN = new UInt32(0);
 
@@ -62,8 +63,17 @@ final class AtSpiElement implements Element {
 
     @Override
     public boolean isShowing() {
+        return hasState(STATE_SHOWING);
+    }
+
+    @Override
+    public boolean isActive() {
+        return hasState(STATE_ACTIVE);
+    }
+
+    private boolean hasState(int bit) {
         List<UInt32> states = accessible().GetState();
-        return !states.isEmpty() && (states.get(0).longValue() & (1L << STATE_SHOWING)) != 0;
+        return !states.isEmpty() && (states.get(0).longValue() & (1L << bit)) != 0;
     }
 
     @Override
@@ -88,9 +98,11 @@ final class AtSpiElement implements Element {
     @Override
     public List<String> actions() {
         try {
-            List<String> names = new ArrayList<>();
-            for (AtSpiInterfaces.ActionInfo info : remote(AtSpiInterfaces.Action.class).GetActions()) {
-                names.add(info.name);
+            AtSpiInterfaces.Action action = remote(AtSpiInterfaces.Action.class);
+            int count = action.GetActions().size();
+            List<String> names = new ArrayList<>(count);
+            for (int i = 0; i < count; i++) {
+                names.add(action.GetName(i));
             }
             return names;
         } catch (RuntimeException e) {

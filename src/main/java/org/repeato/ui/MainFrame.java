@@ -27,8 +27,10 @@ import org.repeato.player.PlaybackOptions;
 import org.repeato.player.PlaybackResult;
 import org.repeato.player.Player;
 import org.repeato.player.SystemTimeSource;
+import org.repeato.recorder.BackgroundElementProbe;
 import org.repeato.recorder.Compactor;
-import org.repeato.recorder.RawEvent;
+import org.repeato.recorder.ElementProbe;
+import org.repeato.recorder.RecordedEvent;
 import org.repeato.recorder.Recorder;
 import org.repeato.recorder.RecorderConfig;
 import org.repeato.recorder.ScreenCapture;
@@ -103,6 +105,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Hauptfenster (`docs/plan.md` §14): Ordnerbaum links, Schrittliste mit Schritt-Editor
@@ -186,6 +190,12 @@ public class MainFrame extends JFrame {
     private final Optional<AutostartInstaller> autostartInstaller;
     /** Bedienelemente für {@code CLICK_ELEMENT} (`docs/plan.md` §36). */
     private final ElementTree elementTree;
+    /** Ein Thread genügt: Klicks folgen nacheinander, und jede Suche hat ihr Zeitbudget. */
+    private final ExecutorService elementProbeExecutor = Executors.newSingleThreadExecutor(r -> {
+        Thread thread = new Thread(r, "repeato-element-probe");
+        thread.setDaemon(true);
+        return thread;
+    });
     private Settings settings;
     private ScheduledStartWindow activeScheduledStartWindow;
     private CountdownOverlay activeCountdown;
@@ -1273,7 +1283,7 @@ public class MainFrame extends JFrame {
     private void startRecordingNow() {
         RecorderConfig config = new RecorderConfig(settings.mouseSampleIntervalMs, settings.mouseSampleDistancePx,
                 settings.screenshotWidth, settings.screenshotHeight);
-        recorder = new Recorder(new SystemClock(), screenCaptureForRecording(), config);
+        recorder = new Recorder(new SystemClock(), screenCaptureForRecording(), config, elementProbeForRecording());
         controlCenter.setRecorder(recorder);
         recording = true;
         recordButton.setEnabled(true);
@@ -1290,14 +1300,14 @@ public class MainFrame extends JFrame {
         if (source == StopSource.OWN_UI) {
             recorder.removeTrailingClick();
         }
-        List<RawEvent> events = recorder.events();
-        if (events.isEmpty()) {
+        List<RecordedEvent> recorded = recorder.recording();
+        if (recorded.isEmpty()) {
             setStatus("Aufnahme beendet — keine Ereignisse");
             return;
         }
         List<ScreenInfo> screens = AwtScreens.current();
-        List<Action> actions = Compactor.compact(
-                events, recorder.thumbnails(), settings.defaultCoordinateMode, screens, true);
+        List<Action> actions = Compactor.compactRecording(
+                recorded, settings.defaultCoordinateMode, screens, true);
         promptAndSaveNewMacro(actions, screens);
     }
 
@@ -1381,6 +1391,21 @@ public class MainFrame extends JFrame {
             log.warn("Klick-Screenshots nicht verfügbar (keine grafische Sitzung?)", e);
             return ScreenCapture.NONE;
         }
+    }
+
+    /**
+     * Nur bei eingeschalteter Barrierefreiheit und 100 % Skalierung — die Umrechnung zwischen
+     * AT-SPI- und Hook-Koordinaten ist sonst ungeklärt (`docs/plan.md` §36).
+     */
+    private ElementProbe elementProbeForRecording() {
+        if (!elementTree.isAvailable() || !elementTree.isAccessibilityEnabled()) {
+            return ElementProbe.NONE;
+        }
+        if (AwtScreens.query().stream().anyMatch(m -> m.scaleX() != 1.0 || m.scaleY() != 1.0)) {
+            log.info("Bedienelemente werden bei Bildschirmskalierung ungleich 100 % nicht aufgenommen");
+            return ElementProbe.NONE;
+        }
+        return new BackgroundElementProbe(elementTree, elementProbeExecutor, new SystemClock());
     }
 
     private void promptAndSaveNewMacro(List<Action> actions, List<ScreenInfo> screens) {

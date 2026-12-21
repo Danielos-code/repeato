@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /** Welche AT-SPI-Aktion einem Klick entspricht (`docs/plan.md` §36). */
@@ -46,5 +48,14 @@ class ElementActionsTest {
         names.add(null);
         names.add("press");
         assertEquals(1, ElementActions.clickActionIndex(names));
+    }
+
+    @Test
+    void klickartigIstNurEineBekannteAktion() {
+        assertTrue(ElementActions.hasClickAction(List.of("increment", "Press")));
+        assertFalse(ElementActions.hasClickAction(List.of("increment")));
+        assertFalse(ElementActions.hasClickAction(List.of()));
+        assertFalse(ElementActions.hasClickAction(null));
+        assertFalse(ElementActions.hasClickAction(java.util.Collections.singletonList(null)));
     }
 }
