@@ -275,7 +275,7 @@ public class MainFrame extends JFrame {
     /** Setzt Aufnahme-/Wiedergabe-Knöpfe zurück in den bereiten Zustand — an mehreren Stellen nötig, wenn weder Aufnahme noch Wiedergabe läuft. */
     private void enableRecordAndPlayButtons() {
         recordButton.setEnabled(true);
-        playButton.setEnabled(true);
+        playButton.setEnabled(currentLoaded != null);
     }
 
     private void registerHotkeyHandlers() {
@@ -816,6 +816,12 @@ public class MainFrame extends JFrame {
     }
 
     private void clearEditor() {
+        unloadMacro();
+        selectMacroSilently(null);
+    }
+
+    /** Nimmt das Makro aus dem Editor, ohne die Markierung im Baum anzutasten. */
+    private void unloadMacro() {
         currentLoaded = null;
         headerLabel.setText(" ");
         actionTableModel.setThumbsDir(null);
@@ -823,7 +829,6 @@ public class MainFrame extends JFrame {
         playButton.setEnabled(false);
         setDirty(false);
         updateStepButtons();
-        selectMacroSilently(null);
     }
 
 
@@ -1047,7 +1052,10 @@ public class MainFrame extends JFrame {
             updateStepButtons();
             setStatus("Geladen: " + entry.name());
         } catch (IOException e) {
-            setStatus("Makro konnte nicht geladen werden: " + e.getMessage());
+            // Sonst spielte „Wiedergabe" das vorherige Makro, obwohl ein anderes markiert ist (`docs/plan.md` §39)
+            unloadMacro();
+            log.warn("Makro {} konnte nicht geladen werden", entry.relativePath(), e);
+            setStatus("Makro konnte nicht geladen werden: ", e);
         }
     }
 
@@ -1423,15 +1431,24 @@ public class MainFrame extends JFrame {
 
     // --- Wiedergabe ---------------------------------------------------------------------
 
+    /**
+     * Makro, Pfad und Optionen stehen schon hier fest, nicht erst nach dem Countdown: Es startet
+     * genau das, was die Karte ankündigt, auch wenn inzwischen ein anderes Makro angeklickt wurde
+     * (`docs/plan.md` §39). Gespielt wird der Bearbeitungsstand inklusive ungespeicherter
+     * Änderungen (§27).
+     */
     private void startPlayback() {
-        if (currentLoaded == null || recording || playing) {
+        if (currentLoaded == null || recording || playing || activeCountdown != null) {
             return;
         }
+        Macro macro = actionTableModel.editedCopyOf(currentLoaded.macro());
+        String macroPath = MacroReference.of(currentLoaded.relativePath());
+        PlaybackOptions options = manualPlaybackOptions();
         countdownCancelled = false;
         playButton.setEnabled(false);
         recordButton.setEnabled(false);
         stopButton.setEnabled(true);
-        showCountdown(macroDisplayName(), playbackSummary(), this::startPlaybackNow, () -> {
+        showCountdown(macroDisplayName(), playbackSummary(), () -> playMacro(macro, macroPath, options), () -> {
             enableRecordAndPlayButtons();
             stopButton.setEnabled(false);
         });
@@ -1451,15 +1468,13 @@ public class MainFrame extends JFrame {
         return speed + " · " + repeats + (dryRunCheckBox.isSelected() ? " · Dry-Run" : "");
     }
 
-    /** Spielt den Bearbeitungsstand inklusive ungespeicherter Änderungen (`docs/plan.md` §27). */
-    private void startPlaybackNow() {
-        Macro macro = actionTableModel.editedCopyOf(currentLoaded.macro());
+    /** Wiedergabeparameter aus der Werkzeugleiste. */
+    private PlaybackOptions manualPlaybackOptions() {
         double speedFactor = (double) speedSpinner.getValue();
         boolean infiniteRepeat = infiniteCheckBox.isSelected();
         int repeatCount = (int) repeatSpinner.getValue();
-        PlaybackOptions options = new PlaybackOptions(dryRunCheckBox.isSelected(), settings.typeTextIntervalMs,
+        return new PlaybackOptions(dryRunCheckBox.isSelected(), settings.typeTextIntervalMs,
                 speedFactor, infiniteRepeat, repeatCount, settings.repeatPauseMs, effectiveDelayCapMs());
-        playMacro(macro, MacroReference.of(currentLoaded.relativePath()), options);
     }
 
     private boolean ensurePlayer() {
@@ -1480,7 +1495,7 @@ public class MainFrame extends JFrame {
 
     /**
      * Startet eine Wiedergabe unabhängig von der Baumauswahl (`docs/plan.md` §13) — vom
-     * Play-Knopf ({@link #startPlaybackNow()}) ebenso genutzt wie von einem fälligen
+     * Play-Knopf ({@link #startPlayback()}) ebenso genutzt wie von einem fälligen
      * Zeitplan-Lauf ({@link #triggerScheduledRun}), der ohne Baumauswahl startet.
      */
     void playMacro(Macro macro, String macroPath, PlaybackOptions options) {

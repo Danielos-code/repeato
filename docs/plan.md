@@ -530,6 +530,9 @@ Durchlauf 1.
 Kurzer Countdown (3–2–1) vor Aufnahme und manueller Wiedergabe, damit man ins Zielfenster
 wechseln kann. Beim geplanten Start eine längere, abbrechbare Variante (Abschnitt 13).
 
+Es startet das Makro, das die Countdown-Karte nennt, auch wenn währenddessen ein anderes
+angeklickt wird (§39).
+
 ### Not-Aus und Cleanup
 
 Bei Abbruch, in dieser Reihenfolge:
@@ -2631,3 +2634,26 @@ Verwendung. Zurückgeschrieben wird erst beim Speichern.
 ### Bewusst nicht enthalten
 
 - Einträge ohne `macroPath` oder `id` (KI-13): betreffen auch Umbenennen und Löschen.
+
+---
+
+## 39. Bugfix: „Wiedergabe“ spielt immer das angezeigte Makro (S25, umgesetzt 2026-12-21)
+
+Behebt KI-14 und zwei verwandte Fehler, die beim Planen und Prüfen auffielen.
+
+- **Ladefehler:** Lässt sich ein angeklicktes Makro nicht laden, wird der Editor geleert
+  (`MainFrame.unloadMacro`), die Markierung im Baum bleibt. Vorher blieb das zuvor geladene Makro
+  aktiv: Wiedergabe-Knopf und Hotkey spielten es ab, „Speichern“ schrieb hinein.
+- **Makrowechsel im Countdown:** Makro samt ungespeicherten Änderungen, Pfad und Optionen werden
+  beim Start des Countdowns festgehalten, nicht erst nach Ablauf gelesen.
+- **Zweiter Start im Countdown** wird ignoriert. Vorher liefen dann zwei Wiedergaben parallel.
+- Der Wiedergabe-Knopf wird nach Aufnahme oder Wiedergabe nur aktiv, wenn ein Makro geladen ist.
+
+**Prüfung:** `MainFrame` ist UI und in der CI ohne Bildschirm nicht testbar. Die Fehler wurden vor
+der Änderung mit einem Prüfskript im Dry-Run belegt, danach lief es ohne Abweichung.
+
+### Bewusst nicht enthalten
+
+- Ist eine Kategorie markiert, zeigt der Editor weiter das geladene Makro, und der Hotkey spielt es
+  ab — Anzeige und Wiedergabe stimmen überein.
+- Geplanter Lauf während einer laufenden Wiedergabe (KI-15).

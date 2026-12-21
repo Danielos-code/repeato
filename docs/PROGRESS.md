@@ -16,7 +16,7 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 | | |
 |---|---|
 | **Aktiver Slice** | keiner |
-| **Zuletzt abgeschlossen** | S24 · Bugfix unvollständige Dateien (abgenommen 2026-12-21); davor S23 · Bugfix Dateirechte und Zeitplaner (abgenommen 2026-12-21); davor S21 · `CLICK_ELEMENT` Wiedergabe (abgenommen 2026-12-18); davor S20 · AT-SPI-Spike und S19 · Bugfix Umbenennen (2026-12-18); davor S14, S18 und Zusammenführung mit dem GitHub-Stand (abgenommen 2026-12-18) |
+| **Zuletzt abgeschlossen** | S25 · Bugfix Wiedergabe des falschen Makros (abgenommen 2026-12-21); davor S24 · Bugfix unvollständige Dateien (abgenommen 2026-12-21); davor S23 · Bugfix Dateirechte und Zeitplaner (abgenommen 2026-12-21); davor S21 · `CLICK_ELEMENT` Wiedergabe (abgenommen 2026-12-18); davor S20 · AT-SPI-Spike und S19 · Bugfix Umbenennen (2026-12-18); davor S14, S18 und Zusammenführung mit dem GitHub-Stand (abgenommen 2026-12-18) |
 | **Nächster Schritt** | S22 planen/umsetzen: Aufnahme speichert den Selektor (`docs/plan.md` §36) |
 | **Blockiert durch** | nichts |
 | **CI** | `.github/workflows/test.yml` führt seit 2026-09-13 `mvn test` bei jedem Push/PR aus (`docs/plan.md` §25) — deckt nur die automatisiert testbare Kern-Logik ab, ersetzt nicht die manuelle Abnahme unten |
@@ -73,6 +73,7 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 | S22 | `CLICK_ELEMENT`: Aufnahme speichert den Selektor (`docs/plan.md` §36) | ⬜ | Aufgenommener Klick in Firefox wird zu `CLICK_ELEMENT` und läuft nach Fensterverschiebung weiter |
 | S23 | Bugfix: Dateirechte (KI-1) und Zeitplaner (KI-2) (`docs/plan.md` §37) | ✅ | `~/.repeato` ist nach dem Start nur für den Besitzer zugänglich; ein defekter Zeitplan-Eintrag stoppt die übrigen nicht — implementiert, `mvn test` grün (497 Tests), vom Nutzer manuell abgenommen (2026-12-21) |
 | S24 | Bugfix: unvollständige, von Hand bearbeitete Dateien (KI-11, KI-12) (`docs/plan.md` §38) | ✅ | Repeato startet auch mit leeren oder unvollständigen Makro- und Zeitplan-Dateien; die Zeitplan-Dialoge zeigen „unvollständig“ — implementiert, `mvn test` grün (514 Tests), vom Nutzer manuell abgenommen (2026-12-21) |
+| S25 | Bugfix: „Wiedergabe“ spielt immer das angezeigte Makro (KI-14) (`docs/plan.md` §39) | ✅ | Nach einem Ladefehler ist kein Makro mehr geladen; es startet das Makro, das die Countdown-Karte nennt — implementiert, vom Nutzer manuell abgenommen (2026-12-21) |
 
 Plan-Details: `~/.claude/plans/cryptic-juggling-lampson.md` sowie `docs/plan.md` §26.
 
@@ -1120,6 +1121,15 @@ Spezifikation: `docs/plan.md` §36 (Entscheidungen vom Nutzer freigegeben 2026-1
 
 ---
 
+## S25 · Bugfix: „Wiedergabe“ spielt immer das angezeigte Makro ✅
+
+- [x] Fehler vor der Änderung mit Prüfskript im Test-Home belegt (Dry-Run), danach ohne Abweichung:
+  Ladefehler, Makrowechsel im Countdown, zweiter Start, ungespeicherte Änderung, Countdown 0
+- [x] `mvn package` in sauberer Kopie grün (514 Tests, keine neuen — reine UI-Schicht)
+- [x] Manuelle Abnahme (Punkte 109 und 110, 2026-12-21)
+
+---
+
 ## Manuelle Abnahme
 
 Vom **Nutzer** auf Windows oder in einer Linux-Xorg-Sitzung durchzuführen.
@@ -1235,6 +1245,8 @@ Auf der Entwicklungsmaschine (Wayland) nicht prüfbar. Quelle: `docs/plan.md` §
 | 106 | In `~/.repeato/schedule.json` von Hand einen Wochenplan ohne Wochentage und einen Eintrag ohne `time` neben einen gültigen Eintrag in etwa 2 Minuten setzen, Repeato starten → Statuszeile meldet „Zeitplan-Eintrag fehlerhaft“, und das Vorwarnfenster des gültigen Eintrags erscheint trotzdem | S23 | ✅ |
 | 107 | Makrodateien mit Inhalt `{}` und ganz ohne Inhalt in `~/.repeato/macros/` legen, Repeato starten → Hauptfenster öffnet sich; die erste lädt mit 0 Schritten, die leere meldet beim Anklicken „Die Datei enthält kein Makro“ | S24 | ✅ |
 | 108 | Zeitplan-Eintrag ohne `time` in `schedule.json` → Zeitplan-Übersicht und Zeitplan-Dialog des Makros öffnen sich und zeigen „unvollständig“; Eintrag bearbeiten (Vorgabe 09:00) und speichern → nächster Lauf wird angezeigt | S24 | ✅ |
+| 109 | Ein gutes Makro anklicken, dann eine leere Makrodatei → Schrittliste leer, Wiedergabe-Knopf grau, Wiedergabe-Hotkey startet nichts; gutes Makro wieder anklicken → Schritte da, Wiedergabe funktioniert | S25 | ✅ |
+| 110 | Wiedergabe von Makro A starten und im Countdown Makro B anklicken → es läuft A, wie auf der Countdown-Karte angekündigt | S25 | ✅ |
 
 Hinweis zu #9/#10: Die dortige Abnahme fand vermutlich bei 100 % Skalierung statt — der
 DPI-Bug (#23) trat erst bei 150 % zutage. Kein Widerspruch, aber #23/#24 sind die genauere
@@ -1285,15 +1297,16 @@ Pfade auf `src/main/java/org/repeato/`.
 - [ ] **KI-13 · Zeitplan-Einträge ohne `macroPath` oder `id`** (aus dem Code abgeleitet, nur nach
   Bearbeitung von Hand möglich): `ScheduleStore.retarget`, `ScheduleDialog` und die Tabellenmodelle
   rechnen nicht mit `null`.
-- [ ] **KI-14 · „Wiedergabe“ spielt nach einem Ladefehler das vorherige Makro** (nachgestellt in S24):
-  Scheitert das Laden beim Anklicken, behält `MainFrame.onTreeSelectionChanged` das zuvor geladene
-  Makro, und der Wiedergabe-Knopf bleibt aktiv. Der Baum zeigt dann ein anderes Makro als das,
-  was abgespielt wird.
+- [x] **KI-14 · „Wiedergabe“ spielt nach einem Ladefehler das vorherige Makro** — behoben in S25
+  (ebenso Makrowechsel und zweiter Start im Countdown) (2026-12-21)
+- [ ] **KI-15 · Geplanter Lauf startet auch während einer laufenden Wiedergabe oder Aufnahme** (aus dem
+  Code abgeleitet, nicht nachgestellt): `MainFrame.triggerScheduledRun` prüft nur auf ein offenes
+  Vorwarnfenster, `playMacro` prüft gar nicht. Zwei Wiedergaben liefen dann über denselben `Player`.
 
 **Abweichungen: Fehler & Logging**
 
 - [ ] **KI-3 · UI-Fehler ohne Log-Eintrag:** `ui/MainFrame.java:729`, `:839`, `:887`, `:915`,
-  `:931`, `:972`, `:996`, `:1050`, `:1140`, `:1420`, `:1474`, `:1514`, `:1656`, `:1660`;
+  `:931`, `:972`, `:996`, ~~`:1050`~~ (S25), `:1140`, `:1420`, `:1474`, `:1514`, `:1656`, `:1660`;
   `ui/SettingsDialog.java:373`
 - [ ] **KI-4 · Nicht gespeicherte/ausgeführte Änderung ohne Dialog:** nur Statuszeile in
   `ui/MainFrame.java:746`, `:887`, `:915`, `:931`, `:1420`, `:1656`, `:1660`; gar keine Meldung
