@@ -133,9 +133,8 @@ class RecorderTest {
 
     /**
      * Screenshots (`docs/plan.md` §11) müssen vor der Klick-Reaktion aufgenommen werden —
-     * einzig möglicher Zeitpunkt ist synchron in {@code onMouseDown}. {@code thumbnails()}
-     * läuft parallel zu {@code events()}: an jedem Mouse-Down-Index steht das Ergebnis von
-     * {@link ScreenCapture#capture}, sonst {@code null}.
+     * einzig möglicher Zeitpunkt ist synchron in {@code onMouseDown}. An jedem
+     * Mouse-Down-Eintrag steht das Ergebnis von {@link ScreenCapture#capture}, sonst {@code null}.
      */
     @Test
     void erfasstScreenshotBeiMouseDownParallelZuDenEreignissen() {
@@ -155,9 +154,9 @@ class RecorderTest {
         recorder.onMouseUp(50, 60, MouseButton.LEFT);
 
         assertEquals(2, recorder.events().size());
-        assertEquals(2, recorder.thumbnails().size());
-        assertSame(image, recorder.thumbnails().get(0));
-        assertNull(recorder.thumbnails().get(1));
+        assertEquals(2, recorder.recording().size());
+        assertSame(image, recorder.recording().get(0).thumbnail());
+        assertNull(recorder.recording().get(1).thumbnail());
     }
 
     @Test
@@ -165,7 +164,7 @@ class RecorderTest {
         clock.set(0);
         recorder.onMouseDown(1, 1, MouseButton.LEFT);
 
-        assertEquals(java.util.Collections.singletonList(null), recorder.thumbnails());
+        assertNull(recorder.recording().get(0).thumbnail());
     }
 
     /** Konfigurierbare Abtastschwelle und Ausschnittgröße (S9, `docs/plan.md` §15). */
@@ -195,7 +194,7 @@ class RecorderTest {
 
         recorder.onMouseDown(50, 60, MouseButton.LEFT);
 
-        assertSame(image, recorder.thumbnails().get(0));
+        assertSame(image, recorder.recording().get(0).thumbnail());
     }
 
     // --- Stopp-Klick verwerfen (`docs/plan.md` §28) ----------------------------------------
@@ -272,9 +271,9 @@ class RecorderTest {
         recorder.removeTrailingClick();
 
         assertEquals(2, recorder.events().size());
-        assertEquals(2, recorder.thumbnails().size());
-        assertSame(echt, recorder.thumbnails().get(0));
-        assertNull(recorder.thumbnails().get(1));
+        assertEquals(2, recorder.recording().size());
+        assertSame(echt, recorder.recording().get(0).thumbnail());
+        assertNull(recorder.recording().get(1).thumbnail());
     }
 
     @Test

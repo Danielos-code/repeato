@@ -51,7 +51,11 @@ public final class AtSpiInterfaces {
 
     @DBusInterfaceName("org.a11y.atspi.Action")
     public interface Action extends DBusInterface {
+        /** Nur für die Anzahl: Der Name darin ist übersetzt („Klicken“), siehe {@link #GetName}. */
         List<ActionInfo> GetActions();
+
+        /** Technischer, sprachunabhängiger Name, z. B. {@code click}. */
+        String GetName(int index);
 
         boolean DoAction(int index);
     }

@@ -15,6 +15,12 @@ public final class ElementActions {
     private ElementActions() {
     }
 
+    /** Anders als bei {@link #clickActionIndex} zählt hier keine beliebige erste Aktion. */
+    public static boolean hasClickAction(List<String> actionNames) {
+        return actionNames != null && actionNames.stream()
+                .anyMatch(name -> name != null && PREFERRED.contains(name.toLowerCase(Locale.ROOT)));
+    }
+
     /**
      * @return Index der bevorzugten klickartigen Aktion; ohne solche die erste Aktion;
      *         {@code -1}, wenn das Element keine Aktion hat

@@ -86,7 +86,8 @@ final class HelpTexts {
     static final String SETTINGS_TYPE_TEXT_INTERVAL = "Pause zwischen zwei Zeichen, wenn ein Text-Schritt getippt wird. "
             + "Erhöhen, wenn die Zielanwendung Zeichen verschluckt.";
     static final String SETTINGS_ACCESSIBILITY = "Schaltet die Barrierefreiheits-Schnittstelle des Systems ein. "
-            + "Erst damit melden Programme wie Firefox ihre Bedienelemente, und Element-Klicks finden ihr Ziel "
+            + "Erst damit melden Programme wie Firefox ihre Bedienelemente, und Repeato kann sich "
+            + "bei der Aufnahme das angeklickte Element merken und es bei der Wiedergabe wiederfinden, "
             + "statt auf Koordinaten zurückzufallen.";
     static final String ACCESSIBILITY_RESTART_HINT = "Die Barrierefreiheit ist jetzt eingeschaltet.\n\n"
             + "Programme, die schon laufen (vor allem Firefox), melden ihre Bedienelemente erst nach einem "
