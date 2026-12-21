@@ -67,15 +67,17 @@ final class ScheduleEntryEditDialog extends JDialog {
         this.macroPath = macroPath;
         this.existingId = existing != null ? existing.id : UUID.randomUUID().toString();
 
-        LocalTime initialTime = existing != null ? existing.time : LocalTime.of(9, 0);
+        // Fehlende Angaben (von Hand bearbeitete schedule.json) bekommen die Vorgaben eines neuen Eintrags
+        LocalTime initialTime = existing != null && existing.time != null ? existing.time : LocalTime.of(9, 0);
         hourSpinner = new JSpinner(new SpinnerNumberModel(initialTime.getHour(), 0, 23, 1));
         minuteSpinner = new JSpinner(new SpinnerNumberModel(initialTime.getMinute(), 0, 59, 1));
 
-        LocalDate initialDate = existing instanceof OnceSchedule once ? once.date : LocalDate.now();
+        LocalDate initialDate = existing instanceof OnceSchedule once && once.date != null ? once.date : LocalDate.now();
         dateSpinner.setEditor(new JSpinner.DateEditor(dateSpinner, "dd.MM.yyyy"));
         dateSpinner.setValue(Date.from(initialDate.atStartOfDay(ZoneId.systemDefault()).toInstant()));
 
-        Set<DayOfWeek> initialDays = existing instanceof WeeklySchedule weekly ? weekly.daysOfWeek : Set.of();
+        Set<DayOfWeek> initialDays = existing instanceof WeeklySchedule weekly && weekly.daysOfWeek != null
+                ? weekly.daysOfWeek : Set.of();
         for (DayOfWeek day : DayOfWeek.values()) {
             JCheckBox checkBox = new JCheckBox(shortName(day));
             checkBox.setSelected(initialDays.contains(day));

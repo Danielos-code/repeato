@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ScheduleCalculatorTest {
@@ -118,5 +119,42 @@ class ScheduleCalculatorTest {
         schedule.daysOfWeek = null;
 
         assertTrue(calculator.nextOccurrence(schedule, at("2026-09-08T09:00:00")).isEmpty());
+    }
+
+    // --- Vollständigkeit (`docs/plan.md` §38) ----------------------------------------------------
+
+    @Test
+    void taeglicherEintragBrauchtNurEineUhrzeit() {
+        DailySchedule entry = new DailySchedule();
+        assertFalse(ScheduleCalculator.isComplete(entry));
+
+        entry.time = LocalTime.parse("09:00");
+        assertTrue(ScheduleCalculator.isComplete(entry));
+    }
+
+    @Test
+    void einmaligerEintragBrauchtUhrzeitUndDatum() {
+        OnceSchedule entry = new OnceSchedule();
+        entry.time = LocalTime.parse("09:00");
+        assertFalse(ScheduleCalculator.isComplete(entry));
+
+        entry.date = LocalDate.parse("2026-09-08");
+        assertTrue(ScheduleCalculator.isComplete(entry));
+
+        entry.time = null;
+        assertFalse(ScheduleCalculator.isComplete(entry));
+    }
+
+    @Test
+    void woechentlicherEintragBrauchtUhrzeitUndMindestensEinenTag() {
+        WeeklySchedule entry = new WeeklySchedule();
+        entry.time = LocalTime.parse("09:00");
+        assertFalse(ScheduleCalculator.isComplete(entry));
+
+        entry.daysOfWeek = Set.of();
+        assertFalse(ScheduleCalculator.isComplete(entry));
+
+        entry.daysOfWeek = Set.of(DayOfWeek.MONDAY);
+        assertTrue(ScheduleCalculator.isComplete(entry));
     }
 }

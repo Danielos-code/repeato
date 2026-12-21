@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ScheduleCodecTest {
@@ -85,5 +86,27 @@ class ScheduleCodecTest {
         assertTrue(org.junit.jupiter.api.Assertions.assertThrows(
                 org.repeato.io.UnsupportedFormatVersionException.class,
                 () -> codec.readFromString(json)).getMessage().contains("999"));
+    }
+
+    // --- Von Hand bearbeitete, unvollständige Dateien (`docs/plan.md` §38) --------------------
+
+    @Test
+    void leereDateiWirdVerstaendlichGemeldet() {
+        for (String content : List.of("", "null")) {
+            IOException ex = assertThrows(IOException.class, () -> codec.readFromString(content));
+            assertEquals("Die Datei enthält keinen Zeitplan", ex.getMessage());
+        }
+    }
+
+    @Test
+    void fehlendeEintragslisteWirdLeer() throws IOException {
+        assertEquals(List.of(), codec.readFromString("{\"entries\": null}").entries);
+    }
+
+    @Test
+    void leereEintraegeWerdenUebergangen() throws IOException {
+        Schedule read = codec.readFromString("{\"entries\": [null, {\"type\": \"DAILY\", \"id\": \"d1\"}]}");
+
+        assertEquals(List.of("d1"), read.entries.stream().map(entry -> entry.id).toList());
     }
 }

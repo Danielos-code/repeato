@@ -147,4 +147,35 @@ class ScheduleOverviewTableModelTest {
         assertEquals(1, snapshot.size());
         assertEquals("d1", snapshot.get(0).id);
     }
+
+    /** Nach Bearbeitung der {@code schedule.json} von Hand (`docs/plan.md` §38). */
+    @Test
+    void unvollstaendigeEintraegeWerdenAlsSolcheGezeigt() {
+        DailySchedule withoutTime = daily("d1", "Test.macro.json", "09:00", true);
+        withoutTime.time = null;
+        WeeklySchedule withoutDays = new WeeklySchedule();
+        withoutDays.id = "w1";
+        withoutDays.macroPath = "Test.macro.json";
+        withoutDays.time = LocalTime.parse("06:00");
+        withoutDays.daysOfWeek = Set.of();
+        ScheduleOverviewTableModel model = new ScheduleOverviewTableModel(() -> now);
+
+        model.setEntries(List.of(withoutTime, withoutDays));
+
+        assertEquals("unvollständig", model.getValueAt(0, 2));
+        assertEquals("unvollständig", model.getValueAt(1, 2));
+    }
+
+    @Test
+    void nurDieAktivSpalteIstAenderbar() {
+        ScheduleOverviewTableModel model = new ScheduleOverviewTableModel(() -> now);
+        model.setEntries(List.of(daily("d1", "Test.macro.json", "09:00", true)));
+
+        model.setValueAt("anders", 0, 0);
+
+        assertEquals("Test", model.getValueAt(0, 0));
+        assertEquals(5, model.getColumnCount());
+        assertEquals(String.class, model.getColumnClass(0));
+        assertEquals("", model.getValueAt(0, 99));
+    }
 }

@@ -102,6 +102,9 @@ public class ScheduleOverviewTableModel extends AbstractTableModel {
     }
 
     private String describeNextRun(ScheduleEntry entry) {
+        if (!ScheduleCalculator.isComplete(entry)) {
+            return ScheduleText.INCOMPLETE;
+        }
         ZonedDateTime now = clock.now();
         Optional<ZonedDateTime> next = calculator.nextOccurrence(entry, now);
         return next.map(occurrence -> ScheduleText.relativeDate(occurrence, now) + " " + entry.time)

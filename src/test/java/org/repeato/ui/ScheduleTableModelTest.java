@@ -104,4 +104,54 @@ class ScheduleTableModelTest {
 
         assertEquals("d1", entry.id);
     }
+
+    /** Nach Bearbeitung der {@code schedule.json} von Hand (`docs/plan.md` §38). */
+    @Test
+    void eintragOhneUhrzeitZeigtUnvollstaendig() {
+        DailySchedule daily = new DailySchedule();
+        daily.id = "d1";
+        daily.macroPath = "Test.macro.json";
+        ScheduleTableModel model = new ScheduleTableModel();
+
+        model.setEntries(List.of(daily));
+
+        assertEquals("—", model.getValueAt(0, 1));
+        assertEquals("unvollständig", model.getValueAt(0, 3));
+    }
+
+    @Test
+    void addOrUpdateErsetztGleicheIdUndHaengtNeueAn() {
+        ScheduleTableModel model = new ScheduleTableModel();
+        model.addOrUpdate(entry("d1", "09:00"));
+        model.addOrUpdate(entry("d2", "10:00"));
+
+        model.addOrUpdate(entry("d2", "11:30"));
+
+        assertEquals(2, model.getRowCount());
+        assertEquals("09:00", model.getValueAt(0, 1));
+        assertEquals("11:30", model.getValueAt(1, 1));
+    }
+
+    @Test
+    void uebrigeSpaltenOhneMakroverzeichnis() {
+        OnceSchedule once = new OnceSchedule();
+        once.macroPath = "Test.macro.json";
+        once.date = LocalDate.parse("2000-01-01");
+        once.time = LocalTime.parse("09:00");
+        ScheduleTableModel model = new ScheduleTableModel();
+        model.setEntries(List.of(once));
+
+        assertEquals(5, model.getColumnCount());
+        assertEquals("2000-01-01", model.getValueAt(0, 2));
+        assertEquals("", model.getValueAt(0, 4));
+        assertEquals("", model.getValueAt(0, 99));
+    }
+
+    private static DailySchedule entry(String id, String time) {
+        DailySchedule daily = new DailySchedule();
+        daily.id = id;
+        daily.macroPath = "Test.macro.json";
+        daily.time = LocalTime.parse(time);
+        return daily;
+    }
 }

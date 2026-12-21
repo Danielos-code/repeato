@@ -15,6 +15,8 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Objects;
 
 /**
  * Liest und schreibt {@code schedule.json} (`docs/plan.md` §13) — gleiches Muster wie
@@ -51,7 +53,16 @@ public class ScheduleCodec {
         if (found > CURRENT_FORMAT_VERSION) {
             throw new UnsupportedFormatVersionException(found, CURRENT_FORMAT_VERSION);
         }
-        return mapper.treeToValue(root, Schedule.class);
+        Schedule schedule = mapper.treeToValue(root, Schedule.class);
+        if (schedule == null) {
+            throw new IOException("Die Datei enthält keinen Zeitplan");
+        }
+        // Von Hand bearbeitete Dateien (`docs/plan.md` §38): kein Aufrufer soll mit null rechnen müssen
+        if (schedule.entries == null) {
+            schedule.entries = new ArrayList<>();
+        }
+        schedule.entries.removeIf(Objects::isNull);
+        return schedule;
     }
 
     public Schedule readFromString(String json) throws IOException {

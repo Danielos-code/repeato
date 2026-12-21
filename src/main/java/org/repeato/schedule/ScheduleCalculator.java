@@ -10,6 +10,18 @@ import java.util.Optional;
  */
 public class ScheduleCalculator {
 
+    /**
+     * Hat der Eintrag alles, was seine Wiederholungsart braucht? Der Dialog stellt das sicher,
+     * eine von Hand bearbeitete {@code schedule.json} nicht (`docs/plan.md` §38).
+     */
+    public static boolean isComplete(ScheduleEntry entry) {
+        return entry.time != null && switch (entry) {
+            case OnceSchedule once -> once.date != null;
+            case DailySchedule ignored -> true;
+            case WeeklySchedule weekly -> weekly.daysOfWeek != null && !weekly.daysOfWeek.isEmpty();
+        };
+    }
+
     public Optional<ZonedDateTime> nextOccurrence(ScheduleEntry entry, ZonedDateTime from) {
         return switch (entry) {
             case OnceSchedule once -> {

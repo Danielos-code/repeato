@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import org.repeato.model.CoordinateMode;
 import org.repeato.model.Macro;
 
 import java.io.ByteArrayInputStream;
@@ -15,6 +16,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 
 /**
  * Liest und schreibt Makrodateien (`docs/plan.md` §5). Prüft {@code formatVersion} vor der
@@ -55,7 +57,32 @@ public class MacroCodec {
         if (found > CURRENT_FORMAT_VERSION) {
             throw new UnsupportedFormatVersionException(found, CURRENT_FORMAT_VERSION);
         }
-        return mapper.treeToValue(root, Macro.class);
+        Macro macro = mapper.treeToValue(root, Macro.class);
+        if (macro == null) {
+            throw new IOException("Die Datei enthält kein Makro");
+        }
+        completeMissingFields(macro);
+        return macro;
+    }
+
+    /**
+     * Von Hand bearbeitete Dateien dürfen Felder auslassen (`docs/plan.md` §38). Ergänzt wird
+     * hier an einer Stelle, damit niemand sonst mit {@code null} rechnen muss.
+     */
+    private static void completeMissingFields(Macro macro) throws IOException {
+        if (macro.actions == null) {
+            macro.actions = new ArrayList<>();
+        }
+        if (macro.recordedScreens == null) {
+            macro.recordedScreens = new ArrayList<>();
+        }
+        if (macro.coordinateMode == null) {
+            macro.coordinateMode = CoordinateMode.SCREEN_RELATIVE;
+        }
+        int emptyStep = macro.actions.indexOf(null);
+        if (emptyStep >= 0) {
+            throw new IOException("Schritt " + (emptyStep + 1) + " ist leer");
+        }
     }
 
     public Macro readFromString(String json) throws IOException {
