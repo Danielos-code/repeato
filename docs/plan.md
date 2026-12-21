@@ -159,6 +159,8 @@ Releases zu prüfen.
 - Endung: `.macro.json`
 - `formatVersion` in jeder Datei. Beim Laden einer unbekannt hohen Version: verweigern
   mit klarer Meldung, nicht raten.
+- **Fehlende Felder werden beim Lesen ergänzt** (§38): keine `actions` = keine Schritte,
+  `coordinateMode` = `SCREEN_RELATIVE`. Leere Dateien und leere Schritte werden gemeldet.
 
 ### Aufbau
 
@@ -720,7 +722,8 @@ um drei Uhr nachts laufen sollte und stattdessen losläuft, während der Nutzer 
 arbeitet, ist genau das, was niemand will.
 
 **Ein fehlerhafter Eintrag** (z. B. nach Bearbeitung von Hand) wird übersprungen und einmal
-gemeldet; die übrigen Einträge laufen weiter (§37).
+gemeldet; die übrigen Einträge laufen weiter (§37). Die Zeitplan-Dialoge zeigen ihn als
+„unvollständig“, dort lässt er sich reparieren (§38).
 
 ### Vorwarnfenster — sicherheitsrelevant
 
@@ -2594,4 +2597,37 @@ Wochenplan ohne Wochentag in einer von Hand bearbeiteten `schedule.json` genügt
 ### Bewusst nicht enthalten
 
 - KI-3 bis KI-10, auch der globale `UncaughtExceptionHandler`.
-- Ein Wochenplan ohne Wochentag erscheint in den Tabellen als „abgelaufen“, ohne eigenen Hinweis.
+- Ein Wochenplan ohne Wochentag erscheint in den Tabellen als „abgelaufen“, ohne eigenen Hinweis
+  (seit S24 „unvollständig“, §38).
+
+---
+
+## 38. Bugfix: Unvollständige, von Hand bearbeitete Dateien (S24, umgesetzt 2026-12-21)
+
+Behebt KI-11 und KI-12. Die Editierbarkeit von Hand ist Kernanforderung (§5), also darf eine
+unvollständige Datei weder den Start noch einen Dialog verhindern.
+
+### Entscheidung: ergänzen beim Lesen
+
+Die Codecs liefern nie `null`-Listen. Das ist eine Stelle statt einer Prüfung an jeder
+Verwendung. Zurückgeschrieben wird erst beim Speichern.
+
+- **Makro:** fehlende `actions` und `recordedScreens` werden leere Listen, ein fehlender
+  `coordinateMode` wird `SCREEN_RELATIVE` (§6). Eine leere Datei oder ein leerer Schritt ergibt
+  eine `IOException` mit klarer Meldung — einen Schritt stillschweigend zu verwerfen, würde ihn
+  beim nächsten Speichern löschen.
+- **Zeitplan:** Eine leere `schedule.json` ergibt eine `IOException`, die `Main` und die Dialoge
+  schon behandeln; vorher verhinderte sie den Start. Fehlende `entries` werden eine leere Liste,
+  leere Einträge (`null`) werden übergangen, sie enthalten nichts.
+
+### Zeitplan-Dialoge
+
+- `ScheduleCalculator.isComplete` prüft, was die Wiederholungsart braucht: Uhrzeit, Datum
+  („einmalig“) oder mindestens ein Tag („wöchentlich“).
+- Die Tabellen zeigen sonst „unvollständig“ als nächsten Lauf. Der Bearbeiten-Dialog öffnet sich
+  mit den Vorgaben eines neuen Eintrags, dort lässt sich der Eintrag reparieren.
+- Der Zeitplaner meldet solche Einträge weiterhin wie in §37.
+
+### Bewusst nicht enthalten
+
+- Einträge ohne `macroPath` oder `id` (KI-13): betreffen auch Umbenennen und Löschen.

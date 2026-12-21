@@ -92,7 +92,7 @@ public class ScheduleTableModel extends AbstractTableModel {
         ScheduleEntry entry = entries.get(row);
         return switch (column) {
             case 0 -> ScheduleText.typeLabel(entry);
-            case 1 -> entry.time.toString();
+            case 1 -> entry.time == null ? "—" : entry.time.toString();
             case 2 -> ScheduleText.describeWhen(entry);
             case 3 -> describeNextRun(entry);
             case 4 -> isOrphaned(entry) ? "verwaist" : "";
@@ -101,6 +101,9 @@ public class ScheduleTableModel extends AbstractTableModel {
     }
 
     private String describeNextRun(ScheduleEntry entry) {
+        if (!ScheduleCalculator.isComplete(entry)) {
+            return ScheduleText.INCOMPLETE;
+        }
         Optional<ZonedDateTime> next = calculator.nextOccurrence(entry, clock.now());
         return next.map(TIME_FORMAT::format).orElse("abgelaufen");
     }

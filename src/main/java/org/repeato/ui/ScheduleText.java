@@ -25,6 +25,9 @@ import java.util.stream.Collectors;
  */
 final class ScheduleText {
 
+    /** „Nächster Lauf" für Einträge, denen eine Angabe fehlt (`docs/plan.md` §38). */
+    static final String INCOMPLETE = "unvollständig";
+
     /**
      * Für den Fließtext des Vorwarnfensters wird das Datum deutsch geschrieben — die
      * Tabellenspalte bleibt bei der ISO-Form aus {@link #describeWhen}, weil dort nach Datum

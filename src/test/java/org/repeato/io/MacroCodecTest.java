@@ -2,6 +2,8 @@ package org.repeato.io;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.repeato.model.CoordinateMode;
 import org.repeato.model.Macro;
 import org.repeato.model.ScreenInfo;
@@ -65,5 +67,34 @@ class MacroCodecTest {
                 UnsupportedFormatVersionException.class, () -> codec.readFromString(json));
         assertTrue(ex.getMessage().contains("999"));
         assertTrue(ex.getMessage().contains(String.valueOf(MacroCodec.CURRENT_FORMAT_VERSION)));
+    }
+
+    // --- Von Hand bearbeitete, unvollständige Dateien (`docs/plan.md` §38) --------------------
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "{\"actions\": null, \"recordedScreens\": null, \"coordinateMode\": null}"})
+    void ergaenztFehlendeKopfdatenUndSchritte(String json) throws IOException {
+        Macro macro = codec.readFromString(json);
+
+        assertEquals(List.of(), macro.actions);
+        assertEquals(List.of(), macro.recordedScreens);
+        assertEquals(CoordinateMode.SCREEN_RELATIVE, macro.coordinateMode);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "  \n", "null"})
+    void meldetLeereDateiVerstaendlich(String content) {
+        IOException ex = assertThrows(IOException.class, () -> codec.readFromString(content));
+
+        assertEquals("Die Datei enthält kein Makro", ex.getMessage());
+    }
+
+    @Test
+    void meldetLeerenSchrittMitNummer() {
+        String json = "{\"actions\": [{\"type\": \"WAIT\", \"delay\": 5}, null]}";
+
+        IOException ex = assertThrows(IOException.class, () -> codec.readFromString(json));
+
+        assertEquals("Schritt 2 ist leer", ex.getMessage());
     }
 }
