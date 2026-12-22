@@ -2728,7 +2728,7 @@ fragt sie an allen drei Startstellen auf dem EDT ab. Stoppen einer Aufnahme blei
 
 ---
 
-## 41. Bugfix: Aufnahme behält Pausen am Anfang und Ende (S27, ab 2026-12-22)
+## 41. Bugfix: Aufnahme behält Pausen am Anfang und Ende (S27, umgesetzt 2026-12-22)
 
 Behebt KI-19. Bisher kennt `Compactor.assignDelaysAndCollect` nur Zeiten zwischen zwei Schritten:
 Der erste Schritt bekommt immer `delay: 0`, die Zeit nach dem letzten Schritt bis zum Stopp fehlt
@@ -2786,3 +2786,46 @@ nach „Weiter aufnehmen“ gilt wieder der Stopp-Zeitpunkt.
   Pause am Ende (wenige hundert Millisekunden).
 - **Offene Verwerfen-Rückfrage:** Die Zeit, in der sie offen war, bleibt bei „Weiter aufnehmen“
   wie bisher als Wartezeit vor dem nächsten Schritt im Makro.
+
+---
+
+## 42. Bugfix: Rechtsklick wird als Rechtsklick aufgenommen (S28, ab 2026-12-22)
+
+Behebt KI-20. `JNativeHookMouseMapping.canonicalButton` ordnet `NativeMouseEvent.BUTTON2` der
+mittleren und `BUTTON3` der rechten Taste zu, so wie AWT (`InputEvent.BUTTON2/3`) und X11 zählen.
+JNativeHook (libuiohook) zählt aber auf allen Plattformen nach Windows-Art: `BUTTON2` ist die
+rechte, `BUTTON3` die mittlere Taste. Unter X11 tauscht libuiohook die X-Tasten 2 und 3 dafür
+selbst. Folge: Ein Rechtsklick wird als `"button": "MIDDLE"` gespeichert, ein Mittelklick als
+`"RIGHT"`. Beleg aus der S27-Abnahme: Im Testmakro mit Rechtsklick steht `MIDDLE`, in keinem Makro
+kommt `RIGHT` vor. Der bestehende Test `JNativeHookMouseMappingTest` hat die falsche Zuordnung
+festgeschrieben, deshalb fiel der Fehler bei `mvn test` nicht auf. Die Abnahme von Punkt 1 (§18)
+hat nur geprüft, dass Klicks aufgezeichnet werden, nicht mit welcher Taste.
+
+Die Wiedergabe ist nicht betroffen: `RobotInputSink` übersetzt `RIGHT` richtig in
+`InputEvent.BUTTON3_DOWN_MASK` (AWT-Zählung). Falsch ist nur die Aufnahme.
+
+### Entscheidungen
+
+- **Fix im Adapter:** `BUTTON2 → RIGHT`, `BUTTON3 → MIDDLE`. Ein Kommentar an der Methode nennt
+  die abweichende Zählung von JNativeHook gegenüber AWT, damit niemand sie „angleicht“.
+- **Keine Migration gespeicherter Makros.** Ob ein gespeichertes `MIDDLE` ein vertauschter
+  Rechtsklick ist oder von Hand eingetragen wurde, lässt sich aus der Datei nicht erkennen. Eine
+  automatische Umschreibung würde von Hand bearbeitete Dateien verfälschen (Editierbarkeit, §5).
+  Betroffene Makros nimmt der Nutzer neu auf oder ändert `"button"` von Hand.
+- Kein neues Feld, keine Formatänderung.
+
+### Tests (TDD)
+
+`JNativeHookMouseMappingTest.uebersetztDieDreiUnterstuetztenTasten` erwartet `BUTTON2 → RIGHT`
+und `BUTTON3 → MIDDLE`. Erst den Test ändern und das Fehlschlagen bestätigen, dann den Adapter.
+
+### Manuelle Abnahme
+
+In einer Xorg-Sitzung (und wenn möglich unter Windows): Rechtsklick aufnehmen, im JSON steht
+`"RIGHT"`; Mittelklick aufnehmen, im JSON steht `"MIDDLE"`; Wiedergabe des Rechtsklicks öffnet das
+Kontextmenü. Punkt 1 der Abnahmeliste gilt damit als nachgeprüft.
+
+### Bewusst nicht enthalten
+
+- **Bereits gespeicherte Makros** werden nicht umgeschrieben (siehe oben).
+- **Maustasten 4 und 5** bleiben wie bisher unberücksichtigt.

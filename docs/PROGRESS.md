@@ -15,9 +15,9 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 
 | | |
 |---|---|
-| **Aktiver Slice** | S27 · Bugfix Aufnahme behält Pausen am Anfang und Ende (abgenommen und refactored, wartet auf Commit, PR und CI) |
-| **Zuletzt abgeschlossen** | S26 · Bugfix geplanter Lauf nur, wenn Repeato frei ist (abgenommen 2026-12-21); davor S22 · `CLICK_ELEMENT` Aufnahme (abgenommen 2026-12-21); davor S25 · Bugfix Wiedergabe des falschen Makros (abgenommen 2026-12-21); davor S24 · Bugfix unvollständige Dateien (abgenommen 2026-12-21); davor S23 · Bugfix Dateirechte und Zeitplaner (abgenommen 2026-12-21); davor S21 · `CLICK_ELEMENT` Wiedergabe (abgenommen 2026-12-18); davor S20 · AT-SPI-Spike und S19 · Bugfix Umbenennen (2026-12-18); davor S14, S18 und Zusammenführung mit dem GitHub-Stand (abgenommen 2026-12-18) |
-| **Nächster Schritt** | S27: Refactoring-Durchlauf, Commit, PR, CI; danach KI-20 (Rechtsklick wird als Mittelklick aufgenommen) planen |
+| **Aktiver Slice** | S28 · Bugfix Rechtsklick wird als Rechtsklick aufgenommen (abgenommen, refactored; Commit, PR und CI offen) |
+| **Zuletzt abgeschlossen** | S27 · Bugfix Aufnahme behält Pausen am Anfang und Ende (abgenommen 2026-12-22); davor S26 · Bugfix geplanter Lauf nur, wenn Repeato frei ist (abgenommen 2026-12-21); davor S22 · `CLICK_ELEMENT` Aufnahme (abgenommen 2026-12-21); davor S25 · Bugfix Wiedergabe des falschen Makros (abgenommen 2026-12-21); davor S24 · Bugfix unvollständige Dateien (abgenommen 2026-12-21); davor S23 · Bugfix Dateirechte und Zeitplaner (abgenommen 2026-12-21); davor S21 · `CLICK_ELEMENT` Wiedergabe (abgenommen 2026-12-18); davor S20 · AT-SPI-Spike und S19 · Bugfix Umbenennen (2026-12-18); davor S14, S18 und Zusammenführung mit dem GitHub-Stand (abgenommen 2026-12-18) |
+| **Nächster Schritt** | S28: Commit, PR, CI |
 | **Blockiert durch** | nichts |
 | **CI** | `.github/workflows/test.yml` führt seit 2026-09-13 `mvn test` bei jedem Push/PR aus (`docs/plan.md` §25) — deckt nur die automatisiert testbare Kern-Logik ab, ersetzt nicht die manuelle Abnahme unten |
 
@@ -75,7 +75,8 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 | S24 | Bugfix: unvollständige, von Hand bearbeitete Dateien (KI-11, KI-12) (`docs/plan.md` §38) | ✅ | Repeato startet auch mit leeren oder unvollständigen Makro- und Zeitplan-Dateien; die Zeitplan-Dialoge zeigen „unvollständig“ — implementiert, `mvn test` grün (514 Tests), vom Nutzer manuell abgenommen (2026-12-21) |
 | S25 | Bugfix: „Wiedergabe“ spielt immer das angezeigte Makro (KI-14) (`docs/plan.md` §39) | ✅ | Nach einem Ladefehler ist kein Makro mehr geladen; es startet das Makro, das die Countdown-Karte nennt — implementiert, vom Nutzer manuell abgenommen (2026-12-21) |
 | S26 | Bugfix: geplanter Lauf nur, wenn Repeato frei ist (KI-15) (`docs/plan.md` §40) | ✅ | Ein fälliger Lauf wird während Aufnahme, Wiedergabe oder Countdown übersprungen und gemeldet; im Vorwarnfenster startet nichts anderes |
-| S27 | Bugfix: Aufnahme behält Pausen am Anfang und Ende (KI-19) (`docs/plan.md` §41) | 🟡 | Pause vor dem ersten Schritt wird `delay`, Pause vor dem Stopp ein `WAIT` am Ende; beim Stopp per Klick fällt nur die Anfahrt nach dem letzten Stillstand weg |
+| S27 | Bugfix: Aufnahme behält Pausen am Anfang und Ende (KI-19) (`docs/plan.md` §41) | ✅ | Pause vor dem ersten Schritt wird `delay`, Pause vor dem Stopp ein `WAIT` am Ende; beim Stopp per Klick fällt nur die Anfahrt nach dem letzten Stillstand weg |
+| S28 | Bugfix: Rechtsklick wird als Rechtsklick aufgenommen (KI-20) (`docs/plan.md` §42) | 🟡 | `NativeMouseEvent.BUTTON2` ist rechts, `BUTTON3` Mitte; gespeicherte Makros werden nicht umgeschrieben |
 
 Plan-Details: `~/.claude/plans/cryptic-juggling-lampson.md` sowie `docs/plan.md` §26.
 
@@ -1163,7 +1164,7 @@ Spezifikation: `docs/plan.md` §36, „Aufnahme (S22)“ samt Präzisierungen un
 
 ---
 
-## S27 · Bugfix: Aufnahme behält Pausen am Anfang und Ende 🟡
+## S27 · Bugfix: Aufnahme behält Pausen am Anfang und Ende ✅
 
 Spezifikation: `docs/plan.md` §41. Behebt KI-19.
 
@@ -1177,6 +1178,20 @@ Spezifikation: `docs/plan.md` §41. Behebt KI-19.
 - [x] Refactoring-Durchlauf: `Compactor.assignDelaysAndCollect` ohne Platzhalter `-1`, ohne
   `span` reicht die Aufnahme vom ersten bis zum letzten Schritt; Stillstand-Bedingung in
   `Recorder.approachStart` benannt — `mvn verify` grün (578 Tests)
+- [x] Commit, PR #7 gemergt, CI grün (2026-12-22)
+
+---
+
+## S28 · Bugfix: Rechtsklick wird als Rechtsklick aufgenommen 🟡
+
+Spezifikation: `docs/plan.md` §42. Behebt KI-20.
+
+- [x] Plan in `docs/plan.md` §42
+- [x] Freigabe des Plans (2026-12-22)
+- [x] TDD: Test auf richtige Zuordnung, Fehlschlag bestätigt, Adapter korrigiert — `mvn verify` grün (578 Tests)
+- [x] Branch-Coverage: `JNativeHookMouseMapping` 6/6 Zweige
+- [x] Manuelle Abnahme (Punkte 127–128, 2026-12-22)
+- [x] Refactoring-Durchlauf — Zuordnung bleibt minimal; nur Tippfehler im Testnamen korrigiert, `mvn verify` grün (578 Tests)
 - [ ] Commit, PR, CI grün
 
 ---
@@ -1314,6 +1329,8 @@ Auf der Entwicklungsmaschine (Wayland) nicht prüfbar. Quelle: `docs/plan.md` §
 | 124 | Aufnahme: Maus ein Stück bewegen, ca. 1 s stillhalten, dann zum Stopp-Knopf der Aufnahme-Leiste fahren und klicken → die erste Bewegung bleibt als `MOVE` im Makro, die Fahrt zum Knopf und der Klick fehlen, das `WAIT` am Ende reicht bis zum Beginn der Fahrt | S27 | ✅ |
 | 125 | Wie 124, aber kurz auf dem Stopp-Knopf verharren, bevor geklickt wird → Ergebnis wie 124 | S27 | ✅ |
 | 126 | Aufnahme: „Verwerfen“ → „Weiter aufnehmen“, danach eine Taste drücken und per Hotkey stoppen → das Makro endet mit der Taste und einem `WAIT`, nicht mit einem Klick | S27 | ✅ |
+| 127 | Rechtsklick aufnehmen → im JSON steht `"button": "RIGHT"`; Mittelklick aufnehmen → `"MIDDLE"` | S28 | ✅ |
+| 128 | Aufgenommenen Rechtsklick abspielen → das Kontextmenü öffnet sich | S28 | ✅ |
 
 Hinweis zu #9/#10: Die dortige Abnahme fand vermutlich bei 100 % Skalierung statt — der
 DPI-Bug (#23) trat erst bei 150 % zutage. Kein Widerspruch, aber #23/#24 sind die genauere
@@ -1379,11 +1396,11 @@ Pfade auf `src/main/java/org/repeato/`.
   Code bestätigt): `Compactor.assignDelaysAndCollect` kennt nur Zeiten zwischen Schritten. Die Zeit
   vor dem ersten und nach dem letzten Ereignis fehlt; beim Stoppen per Klick streicht
   `Recorder.removeTrailingClick` auch die gesamte Mausbewegung seit der letzten anderen Eingabe. — behoben in S27 (`docs/plan.md` §41)
-- [ ] **KI-20 · Rechtsklick wird als Mittelklick aufgenommen** (bei der S27-Abnahme gefunden
+- [x] **KI-20 · Rechtsklick wird als Mittelklick aufgenommen** (bei der S27-Abnahme gefunden
   2026-12-22): `JNativeHookMouseMapping` ordnet `NativeMouseEvent.BUTTON2` der mittleren und
   `BUTTON3` der rechten Taste zu. Nach JNativeHook-Konvention ist `BUTTON2` rechts. Beleg: im
   Testmakro mit Rechtsklick steht `"button": "MIDDLE"`, in keinem Makro kommt `RIGHT` vor. Bereits
-  aufgenommene Makros enthalten Mittelklicks statt Rechtsklicks.
+  aufgenommene Makros enthalten Mittelklicks statt Rechtsklicks. — behoben in S28 (`docs/plan.md` §42); gespeicherte Makros werden bewusst nicht umgeschrieben
 - *Kein Fehler, Hinweis zur Testumgebung:* In der VirtualBox-VM mit Mausintegration steht der
   sichtbare Mauszeiger beim Abspielen von `MOVE` still, Hover-Effekte entstehen trotzdem. Sichtbar ist
   dort der Zeiger des Host-Rechners. Zur Prüfung die Mausintegration abschalten (Host-Taste + I) oder
