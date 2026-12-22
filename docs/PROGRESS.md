@@ -15,9 +15,9 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 
 | | |
 |---|---|
-| **Aktiver Slice** | S28 · Bugfix Rechtsklick wird als Rechtsklick aufgenommen (abgenommen, refactored; Commit, PR und CI offen) |
-| **Zuletzt abgeschlossen** | S27 · Bugfix Aufnahme behält Pausen am Anfang und Ende (abgenommen 2026-12-22); davor S26 · Bugfix geplanter Lauf nur, wenn Repeato frei ist (abgenommen 2026-12-21); davor S22 · `CLICK_ELEMENT` Aufnahme (abgenommen 2026-12-21); davor S25 · Bugfix Wiedergabe des falschen Makros (abgenommen 2026-12-21); davor S24 · Bugfix unvollständige Dateien (abgenommen 2026-12-21); davor S23 · Bugfix Dateirechte und Zeitplaner (abgenommen 2026-12-21); davor S21 · `CLICK_ELEMENT` Wiedergabe (abgenommen 2026-12-18); davor S20 · AT-SPI-Spike und S19 · Bugfix Umbenennen (2026-12-18); davor S14, S18 und Zusammenführung mit dem GitHub-Stand (abgenommen 2026-12-18) |
-| **Nächster Schritt** | S28: Commit, PR, CI |
+| **Aktiver Slice** | S29 · Fehler & Logging nachziehen, Teil Kern (KI-6 bis KI-9) — abgenommen, refactored; Commit, PR und CI offen |
+| **Zuletzt abgeschlossen** | S28 · Bugfix Rechtsklick wird als Rechtsklick aufgenommen (abgenommen 2026-12-22, PR #8); davor S27 · Bugfix Aufnahme behält Pausen am Anfang und Ende (abgenommen 2026-12-22); davor S26 · Bugfix geplanter Lauf nur, wenn Repeato frei ist (abgenommen 2026-12-21); davor S22 · `CLICK_ELEMENT` Aufnahme (abgenommen 2026-12-21); davor S25 · Bugfix Wiedergabe des falschen Makros (abgenommen 2026-12-21); davor S24 · Bugfix unvollständige Dateien (abgenommen 2026-12-21); davor S23 · Bugfix Dateirechte und Zeitplaner (abgenommen 2026-12-21); davor S21 · `CLICK_ELEMENT` Wiedergabe (abgenommen 2026-12-18); davor S20 · AT-SPI-Spike und S19 · Bugfix Umbenennen (2026-12-18); davor S14, S18 und Zusammenführung mit dem GitHub-Stand (abgenommen 2026-12-18) |
+| **Nächster Schritt** | S29: Commit, PR, CI; danach S30 (KI-3 bis KI-5, UI-Meldungen) planen |
 | **Blockiert durch** | nichts |
 | **CI** | `.github/workflows/test.yml` führt seit 2026-09-13 `mvn test` bei jedem Push/PR aus (`docs/plan.md` §25) — deckt nur die automatisiert testbare Kern-Logik ab, ersetzt nicht die manuelle Abnahme unten |
 
@@ -76,7 +76,8 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 | S25 | Bugfix: „Wiedergabe“ spielt immer das angezeigte Makro (KI-14) (`docs/plan.md` §39) | ✅ | Nach einem Ladefehler ist kein Makro mehr geladen; es startet das Makro, das die Countdown-Karte nennt — implementiert, vom Nutzer manuell abgenommen (2026-12-21) |
 | S26 | Bugfix: geplanter Lauf nur, wenn Repeato frei ist (KI-15) (`docs/plan.md` §40) | ✅ | Ein fälliger Lauf wird während Aufnahme, Wiedergabe oder Countdown übersprungen und gemeldet; im Vorwarnfenster startet nichts anderes |
 | S27 | Bugfix: Aufnahme behält Pausen am Anfang und Ende (KI-19) (`docs/plan.md` §41) | ✅ | Pause vor dem ersten Schritt wird `delay`, Pause vor dem Stopp ein `WAIT` am Ende; beim Stopp per Klick fällt nur die Anfahrt nach dem letzten Stillstand weg |
-| S28 | Bugfix: Rechtsklick wird als Rechtsklick aufgenommen (KI-20) (`docs/plan.md` §42) | 🟡 | `NativeMouseEvent.BUTTON2` ist rechts, `BUTTON3` Mitte; gespeicherte Makros werden nicht umgeschrieben |
+| S28 | Bugfix: Rechtsklick wird als Rechtsklick aufgenommen (KI-20) (`docs/plan.md` §42) | ✅ | `NativeMouseEvent.BUTTON2` ist rechts, `BUTTON3` Mitte; gespeicherte Makros werden nicht umgeschrieben |
+| S29 | Fehler & Logging nachziehen, Teil Kern (KI-6 bis KI-9) (`docs/plan.md` §43) | 🟡 | Player-Fehler mit Stacktrace im Log, `MacroLinkException` mit `cause`, verschluckte Fehler begründet, globaler `UncaughtExceptionHandler` |
 
 Plan-Details: `~/.claude/plans/cryptic-juggling-lampson.md` sowie `docs/plan.md` §26.
 
@@ -1182,7 +1183,7 @@ Spezifikation: `docs/plan.md` §41. Behebt KI-19.
 
 ---
 
-## S28 · Bugfix: Rechtsklick wird als Rechtsklick aufgenommen 🟡
+## S28 · Bugfix: Rechtsklick wird als Rechtsklick aufgenommen ✅
 
 Spezifikation: `docs/plan.md` §42. Behebt KI-20.
 
@@ -1192,6 +1193,21 @@ Spezifikation: `docs/plan.md` §42. Behebt KI-20.
 - [x] Branch-Coverage: `JNativeHookMouseMapping` 6/6 Zweige
 - [x] Manuelle Abnahme (Punkte 127–128, 2026-12-22)
 - [x] Refactoring-Durchlauf — Zuordnung bleibt minimal; nur Tippfehler im Testnamen korrigiert, `mvn verify` grün (578 Tests)
+- [x] Commit, PR, CI grün (PR #8, gemerged 2026-12-22)
+
+---
+
+## S29 · Fehler & Logging nachziehen, Teil Kern 🟡
+
+Spezifikation: `docs/plan.md` §43. Behebt KI-6 bis KI-9. Teil UI (KI-3 bis KI-5) folgt als S30.
+
+- [x] Plan in `docs/plan.md` §43
+- [x] Freigabe durch den Nutzer (2026-12-22)
+- [x] Tests zuerst (7 neue, failing bestätigt): `PlayerTest`, `MacroLinkerTest`, `UncaughtExceptionLoggerTest`; Hilfsklasse `LogCapture`
+- [x] Implementierung KI-6, KI-7, KI-8, KI-9 — `mvn verify` grün (585 Tests)
+- [x] Branch-Coverage: neue Zweige in `Player` und `MacroLinker` abgedeckt; Rückfall in `AutostartInstallers.runningJarPath` bewusst ungetestet (§43)
+- [x] Manuelle Abnahme (§43, „Manuelle Abnahme“, 2026-12-22)
+- [x] Refactoring-Durchlauf — Diff bleibt minimal; nur eine überflüssige Variable in `PlayerTest` entfernt, `mvn verify` grün (585 Tests)
 - [ ] Commit, PR, CI grün
 
 ---
@@ -1416,13 +1432,13 @@ Pfade auf `src/main/java/org/repeato/`.
   beim Speichern der Einstellungen (`ui/MainFrame.java:1769`, `Main.java:176`)
 - [ ] **KI-5 · Weitere Fehler nur im Log, ohne Meldung:** `Main.java:75`, `:93`, `:210`,
   `ui/ScheduleOverviewDialog.java:251`, `ui/MainFrame.java:1373`, `:1709`
-- [ ] **KI-6 · Stacktrace fehlt im Player:** `player/Player.java:139` und `:180-182` behalten nur
-  `getMessage()` (kann `null` sein)
-- [ ] **KI-7 · Ursache geht verloren:** `MacroLinkException` nimmt keine `cause` an
-  (`player/MacroLinkException.java`, geworfen in `player/MacroLinker.java:80-84`)
-- [ ] **KI-8 · Verschluckte Fehler ohne Begründung:** `backend/robot/RobotInputSink.java:94`,
-  `autostart/AutostartInstallers.java:45`, `player/Player.java:152`
-- [ ] **KI-9 · Kein globaler `UncaughtExceptionHandler`**
+- [x] **KI-6 · Stacktrace fehlt im Player:** `player/Player.java:139` und `:180-182` behalten nur
+  `getMessage()` (kann `null` sein) — behoben in S29 (`docs/plan.md` §43)
+- [x] **KI-7 · Ursache geht verloren:** `MacroLinkException` nimmt keine `cause` an
+  (`player/MacroLinkException.java`, geworfen in `player/MacroLinker.java:80-84`) — behoben in S29 (`docs/plan.md` §43)
+- [x] **KI-8 · Verschluckte Fehler ohne Begründung:** `backend/robot/RobotInputSink.java:94`,
+  `autostart/AutostartInstallers.java:45`, `player/Player.java:152` — behoben in S29 (`docs/plan.md` §43)
+- [x] **KI-9 · Kein globaler `UncaughtExceptionHandler`** — behoben in S29 (`docs/plan.md` §43)
 
 **Abweichungen: Secrets**
 

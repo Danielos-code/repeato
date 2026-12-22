@@ -12,6 +12,7 @@ import org.repeato.control.HotkeyDispatcher;
 import org.repeato.element.ElementTree;
 import org.repeato.model.Macro;
 import org.repeato.platform.NativeLibraryDir;
+import org.repeato.platform.UncaughtExceptionLogger;
 import org.repeato.platform.WaylandHint;
 import org.repeato.schedule.ScheduleEntry;
 import org.repeato.schedule.ScheduleStore;
@@ -51,6 +52,7 @@ public final class Main {
     }
 
     public static void main(String[] args) {
+        Thread.setDefaultUncaughtExceptionHandler(new UncaughtExceptionLogger()); // `docs/plan.md` §43
         configureNativeLibraryDir();
 
         // Einstellungen zuerst laden (S9, `docs/plan.md` §15) — Arbeitsverzeichnis und

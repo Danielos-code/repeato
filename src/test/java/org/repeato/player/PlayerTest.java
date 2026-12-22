@@ -1,6 +1,9 @@
 package org.repeato.player;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
 import org.junit.jupiter.api.Test;
+import org.repeato.LogCapture;
 import org.repeato.model.CoordinateMode;
 import org.repeato.model.KeyLocation;
 import org.repeato.model.Macro;
@@ -30,6 +33,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -340,6 +344,52 @@ class PlayerTest {
         assertEquals("Robot kaputt", result.errorMessage());
         assertEquals(1, result.actionsExecuted());
         assertTrue(sink.calls.contains("keyUp(" + KeyEvent.VK_CONTROL + ")"), "Cleanup muss trotz Exception laufen");
+    }
+
+    // --- Fehler im Log mit Stacktrace (`docs/plan.md` §43, KI-6) ---------------------------
+
+    @Test
+    void fehlerDerSenkeLandetMitStacktraceImLog() {
+        sink.throwOnCall(1, new RuntimeException("Robot kaputt"));
+
+        try (LogCapture logs = LogCapture.of(Player.class)) {
+            player.play(macro(CoordinateMode.ABSOLUTE, absoluteClick(1, 1)), PlaybackOptions.defaults());
+
+            ILoggingEvent error = singleError(logs);
+            assertTrue(error.getFormattedMessage().contains("Robot kaputt"), error.getFormattedMessage());
+            assertNotNull(error.getThrowableProxy(), "Stacktrace muss im Log stehen");
+            assertEquals(RuntimeException.class.getName(), error.getThrowableProxy().getClassName());
+        }
+    }
+
+    @Test
+    void fehlerOhneNachrichtMeldetDenNamenDerException() {
+        sink.throwOnCall(1, new NullPointerException());
+
+        PlaybackResult result = player.play(macro(CoordinateMode.ABSOLUTE, absoluteClick(1, 1)), PlaybackOptions.defaults());
+
+        assertEquals(PlaybackStatus.ERROR, result.status());
+        assertEquals("NullPointerException", result.errorMessage());
+    }
+
+    @Test
+    void gescheiterteVorpruefungLandetMitExceptionImLog() {
+        try (LogCapture logs = LogCapture.of(Player.class)) {
+            PlaybackResult result = callingPlayer.play(macro(CoordinateMode.ABSOLUTE, runMacro("weg.macro.json")),
+                    "haupt.macro.json", PlaybackOptions.defaults());
+
+            assertEquals(PlaybackStatus.ERROR, result.status());
+            ILoggingEvent error = singleError(logs);
+            assertNotNull(error.getThrowableProxy(), "Exception muss im Log stehen");
+            assertEquals(MacroLinkException.class.getName(), error.getThrowableProxy().getClassName());
+            assertEquals(NoSuchFileException.class.getName(), error.getThrowableProxy().getCause().getClassName());
+        }
+    }
+
+    private static ILoggingEvent singleError(LogCapture logs) {
+        List<ILoggingEvent> errors = logs.events().stream().filter(e -> e.getLevel() == Level.ERROR).toList();
+        assertEquals(1, errors.size(), "genau ein error-Eintrag erwartet: " + errors);
+        return errors.get(0);
     }
 
     @Test

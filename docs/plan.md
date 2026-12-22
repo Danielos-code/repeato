@@ -2789,7 +2789,7 @@ nach „Weiter aufnehmen“ gilt wieder der Stopp-Zeitpunkt.
 
 ---
 
-## 42. Bugfix: Rechtsklick wird als Rechtsklick aufgenommen (S28, ab 2026-12-22)
+## 42. Bugfix: Rechtsklick wird als Rechtsklick aufgenommen (S28, umgesetzt 2026-12-22)
 
 Behebt KI-20. `JNativeHookMouseMapping.canonicalButton` ordnet `NativeMouseEvent.BUTTON2` der
 mittleren und `BUTTON3` der rechten Taste zu, so wie AWT (`InputEvent.BUTTON2/3`) und X11 zählen.
@@ -2829,3 +2829,90 @@ Kontextmenü. Punkt 1 der Abnahmeliste gilt damit als nachgeprüft.
 
 - **Bereits gespeicherte Makros** werden nicht umgeschrieben (siehe oben).
 - **Maustasten 4 und 5** bleiben wie bisher unberücksichtigt.
+
+---
+
+## 43. Fehler & Logging nachziehen, Teil Kern (S29, ab 2026-12-22)
+
+Behebt KI-6 bis KI-9: Abweichungen des Kerns vom Fehler- und Logging-Konzept in
+`docs/VISION.md`. Teil UI (KI-3 bis KI-5, Meldungen in `MainFrame`, `Main` und den Dialogen)
+folgt als eigener Slice S30 mit eigenem Plan. Grund für die Teilung: Der Kern-Teil ist vollständig
+automatisiert testbar, der UI-Teil hat rund 20 Meldestellen und braucht eine lange manuelle
+Abnahme. Getrennt bleiben beide PRs klein und für sich revertierbar (mit dem Nutzer entschieden
+2026-12-22).
+
+Bestandsaufnahme neu auf `ede4277` gemacht, die Zeilennummern in den Known Issues stammen von
+`dc0fcbf`. Pfade relativ zu `src/main/java/org/repeato/`.
+
+### KI-6 · Stacktrace im Player
+
+- `Player.play`, `catch (RuntimeException e)`: Die Exception wird behalten und im abschließenden
+  `log.error("Wiedergabe beendet mit Fehler: …")` als letztes Argument übergeben. Eine Zeile mit
+  Stacktrace, kein zweiter Log-Eintrag.
+- `errorMessage` ist nie `null`: Hat die Exception keine Nachricht, steht dort ihr einfacher
+  Klassenname (etwa `NullPointerException`). Das `PlaybackResult` geht in die Statuszeile, und
+  „Fehler: null“ hilft dort niemandem.
+- Vorprüfung `MacroLinkException`: `log.error("Wiedergabe nicht gestartet: {}", macroLabel, e)`
+  statt nur `e.getMessage()`. Mit KI-7 enthält der Stacktrace dann auch die Ursache, etwa die
+  `IOException` beim Lesen des aufgerufenen Makros.
+
+### KI-7 · Ursache in `MacroLinkException`
+
+- Zusätzlicher Konstruktor `MacroLinkException(String message, Throwable cause)`.
+- `MacroLinker.load` gibt in allen drei `catch`-Zweigen (`NoSuchFileException`, `IOException`,
+  `IllegalArgumentException`) das Original als `cause` mit. Die Nachrichten bleiben gleich.
+- Zyklen und fehlende Ziele ohne Exception als Auslöser bleiben beim Konstruktor ohne `cause`.
+
+### KI-8 · Verschluckte Fehler begründen
+
+| Stelle | Änderung |
+|---|---|
+| `backend/robot/RobotInputSink.getClipboardText` | Kommentar: Inhalt ist kein Text → wie leer behandeln, Sichern der Zwischenablage ist best-effort (§17). Kein Log, der Inhalt darf ohnehin nicht hinein. |
+| `autostart/AutostartInstallers.runningJarPath` | Das ist ein Rückfall, also `log.warn` mit Exception (VISION: „Rückfall genutzt“) plus Kommentar. Die Klasse bekommt dafür einen Logger. |
+| `player/Player.play`, `addShutdownHook` | Kommentar: JVM fährt bereits herunter, das Aufräumen läuft ohnehin im `finally`. |
+| `ui/ActionTableModel.loadScaledIcon` | Neu gefunden. Kommentar: Vorschaubild ist entbehrlich (§11), die Zeile bleibt ohne Bild. |
+
+Geprüft und schon konform, weil der Grund im Javadoc der Methode oder Klasse steht:
+`Player.readClipboard`, `SelectorMatcher`, `DeletionImpact.referencePath`. Die Parser-Rückfälle in
+`HotkeyText` und `ControlCenter` verschlucken keinen Fehler. Sie übersetzen eine ungültige Eingabe
+in einen dokumentierten Rückgabewert.
+
+### KI-9 · Globaler `UncaughtExceptionHandler`
+
+- Neue Klasse `platform/UncaughtExceptionLogger implements Thread.UncaughtExceptionHandler`:
+  `log.error("Unbehandelter Fehler im Thread {}", thread.getName(), e)`. Ohne Swing, damit testbar.
+  Eine eigene Klasse statt eines Lambdas in `Main`, weil `Main` nicht unter Test steht.
+- `Main.main` setzt sie als erste Anweisung per `Thread.setDefaultUncaughtExceptionHandler`. Das
+  deckt auch den EDT ab: Seit Java 7 landen dort unbehandelte Exceptions beim Handler des Threads.
+- **Nur loggen, keine Meldung an den Nutzer.** Ein Dialog aus dem Handler heraus kann bei einem
+  Fehler im Zeichnen eine Dialogflut auslösen. Meldungen sind Sache der Stellen, die fangen (S30).
+
+### Tests (TDD)
+
+Hilfsklasse `LogCapture` im Testcode: hängt einen Logback-`ListAppender` an einen Logger und
+entfernt ihn wieder (`AutoCloseable`). Logback ist schon Abhängigkeit, es kommt nichts Neues dazu.
+
+- `PlayerTest`: Wirft die Senke eine `RuntimeException`, enthält der `error`-Eintrag die Exception
+  (Stacktrace). Wirft sie eine Exception ohne Nachricht, ist `errorMessage` deren Klassenname. Bei
+  gescheiterter Vorprüfung enthält der Log-Eintrag die `MacroLinkException`.
+- `MacroLinkerTest`: Bei nicht lesbarem Ziel (`IOException`), fehlendem Ziel
+  (`NoSuchFileException`) und ungültigem Verweis ist die Original-Exception die `cause`.
+- `UncaughtExceptionLoggerTest`: Ein Aufruf erzeugt einen `error`-Eintrag mit Threadname und
+  Exception.
+
+`AutostartInstallers.runningJarPath` und die Kommentare sind nicht sinnvoll automatisiert testbar,
+weil der Rückfall nur bei einer fehlenden `CodeSource` greift.
+
+### Manuelle Abnahme
+
+Kurz, weil keine Oberfläche betroffen ist: Ein Makro mit `RUN_MACRO` auf ein nicht vorhandenes Ziel
+starten. In der Statuszeile steht die gewohnte Meldung, im Log
+(`~/.repeato/logs/repeato.log`) steht der Eintrag mit Stacktrace. Der Start der App bleibt unverändert.
+
+### Bewusst nicht enthalten
+
+- **KI-3 bis KI-5** (Meldungen in der UI und beim Start): S30.
+- **Keine Meldung an den Nutzer aus dem `UncaughtExceptionHandler`** (siehe oben).
+- Exceptions, die ein `SwingWorker` oder ein `ScheduledExecutorService` im `Future` festhält,
+  erreichen den Handler nicht. Der Scheduler fängt seit S23 selbst. Die Wiedergabe-`SwingWorker`
+  in `MainFrame` gehört zu S30.
