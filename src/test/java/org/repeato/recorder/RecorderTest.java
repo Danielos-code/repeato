@@ -373,6 +373,145 @@ class RecorderTest {
         assertEquals(vorher, recorder.events());
     }
 
+    // --- Anfahrt nur ab Stillstand, Grenzen der Aufnahme (`docs/plan.md` §41) --------------
+
+    /** Echte Bewegung bei t=0 und t=100, dann 800 ms Stillstand, Anfahrt ab t=900, Klick bei t=1100. */
+    private List<RawEvent> echteBewegungStillstandUndStoppKlick() {
+        clock.set(0);
+        recorder.onMouseMove(100, 100);
+        clock.advance(100);
+        recorder.onMouseMove(200, 100);
+        List<RawEvent> echt = recorder.events();
+        clock.advance(800);
+        recorder.onMouseMove(300, 70);
+        clock.advance(100);
+        recorder.onMouseMove(500, 40);
+        clock.advance(100);
+        return echt;
+    }
+
+    @Test
+    void stoppPerKlickBehaeltBewegungVorDemLetztenStillstand() {
+        List<RawEvent> echt = echteBewegungStillstandUndStoppKlick();
+        recorder.onMouseDown(500, 40, MouseButton.LEFT);
+        recorder.stop();
+
+        recorder.removeTrailingClick();
+
+        assertEquals(echt, recorder.events());
+        assertEquals(900, recorder.endedAt());
+    }
+
+    @Test
+    void verharrenAufDemKnopfStreichtTrotzdemDieAnfahrt() {
+        List<RawEvent> echt = echteBewegungStillstandUndStoppKlick();
+        clock.advance(1500);
+        recorder.onMouseDown(500, 40, MouseButton.LEFT);
+
+        recorder.removeTrailingClick();
+
+        assertEquals(echt, recorder.events());
+    }
+
+    @Test
+    void bewegungOhneStillstandFaelltMitDerAnfahrtWeg() {
+        clock.set(0);
+        recorder.onKeyDown("A", KeyLocation.STANDARD);
+        clock.advance(100);
+        List<RawEvent> vorher = recorder.events();
+        anfahrtZumKnopf();
+        recorder.onMouseDown(500, 40, MouseButton.LEFT);
+
+        recorder.removeTrailingClick();
+
+        assertEquals(vorher, recorder.events());
+    }
+
+    @Test
+    void nurBewegungenSeitDemStartFallenMitDerAnfahrtWeg() {
+        clock.set(0);
+        anfahrtZumKnopf();
+        recorder.onMouseDown(500, 40, MouseButton.LEFT);
+
+        recorder.removeTrailingClick();
+
+        assertEquals(List.of(), recorder.events());
+        assertEquals(0, recorder.endedAt());
+    }
+
+    @Test
+    void startIstDerZeitpunktDesAnlegensUndDesZuruecksetzens() {
+        clock.set(1000);
+        Recorder recorder = new Recorder(clock);
+        assertEquals(1000, recorder.startedAt());
+
+        clock.set(4000);
+        recorder.reset();
+        assertEquals(4000, recorder.startedAt());
+    }
+
+    @Test
+    void endeIstDerStoppZeitpunkt() {
+        clock.set(0);
+        echterKlickUndTaste();
+        clock.advance(2000);
+        recorder.stop();
+        long gestoppt = clock.millis();
+        clock.advance(5000);
+
+        recorder.removeTrailingClick(); // nichts zu entfernen
+
+        assertEquals(gestoppt, recorder.endedAt());
+    }
+
+    @Test
+    void endeOhneStoppIstJetzt() {
+        clock.set(700);
+
+        assertEquals(700, recorder.endedAt());
+    }
+
+    @Test
+    void endeBeiKlickOhneAnfahrtIstDerKlick() {
+        clock.set(0);
+        echterKlickUndTaste();
+        long klick = clock.millis();
+        recorder.onMouseDown(500, 40, MouseButton.LEFT);
+        clock.advance(80);
+        recorder.stop();
+
+        recorder.removeTrailingClick();
+
+        assertEquals(klick, recorder.endedAt());
+    }
+
+    @Test
+    void nachWeiterAufnehmenGiltWiederDerStoppZeitpunkt() {
+        clock.set(0);
+        echterKlickUndTaste();
+        recorder.onMouseDown(500, 40, MouseButton.LEFT); // Verwerfen-Klick
+        recorder.removeTrailingClick();
+        clock.advance(3000);
+        recorder.onKeyDown("B", KeyLocation.STANDARD); // weiter aufgenommen
+        clock.advance(1000);
+        recorder.stop();
+
+        assertEquals(clock.millis(), recorder.endedAt());
+    }
+
+    @Test
+    void zuruecksetzenVergisstStoppUndGestricheneAnfahrt() {
+        clock.set(0);
+        recorder.onMouseDown(500, 40, MouseButton.LEFT);
+        recorder.removeTrailingClick();
+        recorder.stop();
+        clock.set(9000);
+
+        recorder.reset();
+
+        assertEquals(9000, recorder.endedAt());
+    }
+
     // --- verwaistes Loslassen und Stummschaltung (`docs/plan.md` §28) ----------------------
 
     @Test

@@ -1334,8 +1334,8 @@ public class MainFrame extends JFrame {
             return;
         }
         List<ScreenInfo> screens = AwtScreens.current();
-        List<Action> actions = Compactor.compactRecording(
-                recorded, settings.defaultCoordinateMode, screens, true);
+        List<Action> actions = Compactor.compactRecording(recorded, recorder.startedAt(), recorder.endedAt(),
+                settings.defaultCoordinateMode, screens, true);
         promptAndSaveNewMacro(actions, screens);
     }
 
@@ -1390,6 +1390,7 @@ public class MainFrame extends JFrame {
      */
     private void endRecording() {
         controlCenter.setRecorder(null);
+        recorder.stop();
         recording = false;
         recordButton.setText("● Aufnahme");
         updateStartButtons();

@@ -18,6 +18,7 @@ import org.repeato.model.action.MouseDownAction;
 import org.repeato.model.action.MouseUpAction;
 import org.repeato.model.action.MoveAction;
 import org.repeato.model.action.TypeTextAction;
+import org.repeato.model.action.WaitAction;
 import org.repeato.recorder.RawEvent.KeyDownEvent;
 import org.repeato.recorder.RawEvent.KeyTypedEvent;
 import org.repeato.recorder.RawEvent.KeyUpEvent;
@@ -596,5 +597,62 @@ class CompactorTest {
 
         assertEquals(ClickAction.class, clicks.get(0).getClass());
         assertEquals(ClickElementAction.class, clicks.get(1).getClass());
+    }
+
+    // ----------------------------------------- Pausen am Anfang und Ende (§41, S27)
+
+    /** Aufnahme von {@code startedAt} bis {@code endedAt}, ohne Beigaben. */
+    private static List<Action> compactBetween(long startedAt, long endedAt, List<RawEvent> events) {
+        List<RecordedEvent> recording = events.stream().map(e -> new RecordedEvent(e, null, null)).toList();
+        return Compactor.compactRecording(recording, startedAt, endedAt, CoordinateMode.ABSOLUTE, List.of(), true);
+    }
+
+    @Test
+    void pauseVorDemErstenSchrittWirdDessenDelay() {
+        List<Action> actions = compactBetween(1000, 3010, click(3000, 3010, 5, 5, MouseButton.LEFT));
+
+        assertEquals(1, actions.size());
+        assertEquals(2000, actions.get(0).delay);
+    }
+
+    @Test
+    void pauseNachDemLetztenSchrittWirdWaitAmEnde() {
+        List<Action> actions = compactBetween(0, 5010, click(0, 10, 5, 5, MouseButton.LEFT));
+
+        assertEquals(2, actions.size());
+        WaitAction wait = assertInstanceOf(WaitAction.class, actions.get(1));
+        assertEquals(5000, wait.delay);
+    }
+
+    @Test
+    void ohnePauseAmEndeKeinWait() {
+        List<Action> actions = compactBetween(0, 10, click(0, 10, 5, 5, MouseButton.LEFT));
+
+        assertEquals(List.of(ClickAction.class), actions.stream().map(Object::getClass).toList());
+    }
+
+    @Test
+    void pauseAmEndeZaehltAbDemLetztenPfadpunkt() {
+        List<RawEvent> moves = List.of(new MouseMoveEvent(100, 0, 0), new MouseMoveEvent(200, 50, 0),
+                new MouseMoveEvent(300, 100, 0));
+
+        List<Action> actions = compactBetween(0, 1300, moves);
+
+        assertInstanceOf(MoveAction.class, actions.get(0));
+        assertEquals(100, actions.get(0).delay);
+        assertEquals(1000, assertInstanceOf(WaitAction.class, actions.get(1)).delay);
+    }
+
+    @Test
+    void ohneSchritteAuchKeinWait() {
+        assertEquals(List.of(), compactBetween(0, 5000, List.of()));
+    }
+
+    @Test
+    void ohneGrenzenBleibtEsBeiZeitenZwischenSchritten() {
+        List<Action> actions = compact(click(3000, 3010, 5, 5, MouseButton.LEFT));
+
+        assertEquals(1, actions.size());
+        assertEquals(0, actions.get(0).delay);
     }
 }

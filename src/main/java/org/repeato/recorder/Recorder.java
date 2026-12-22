@@ -29,6 +29,15 @@ public final class Recorder implements InputSource.Listener {
      */
     static final long TRAILING_CLICK_MAX_AGE_MS = 2000;
 
+    /**
+     * Mindestdauer eines Stillstands der Maus, ab dem {@link #removeTrailingClick()} die
+     * Bewegung als Anfahrt zum Stopp-Knopf ansieht (`docs/plan.md` §41).
+     */
+    static final long APPROACH_STANDSTILL_MS = 500;
+
+    /** Marke für „nicht gesetzt" bei {@link #stoppedAt} und {@link #trailingCutAt}. */
+    private static final long UNSET = -1;
+
     private final Clock clock;
     private final ScreenCapture screenCapture;
     private final RecorderConfig config;
@@ -37,6 +46,10 @@ public final class Recorder implements InputSource.Listener {
     /** Maustasten, deren {@code MOUSE_DOWN} aufgezeichnet und noch nicht losgelassen wurde. */
     private final Set<MouseButton> pressedButtons = EnumSet.noneOf(MouseButton.class);
     private volatile boolean suspended;
+    private long startedAt;
+    private long stoppedAt = UNSET;
+    /** Zeitpunkt des ersten von {@link #removeTrailingClick()} gestrichenen Ereignisses. */
+    private long trailingCutAt = UNSET;
 
     private boolean hasLastSample;
     private long lastSampleTime;
@@ -67,12 +80,37 @@ public final class Recorder implements InputSource.Listener {
         this.screenCapture = screenCapture;
         this.config = config;
         this.elementProbe = elementProbe;
+        this.startedAt = clock.millis();
     }
 
     public synchronized void reset() {
         entries.clear();
         pressedButtons.clear();
         hasLastSample = false;
+        startedAt = clock.millis();
+        stoppedAt = UNSET;
+        trailingCutAt = UNSET;
+    }
+
+    /** Hält den Stopp-Zeitpunkt fest, das Ende der Pause nach dem letzten Schritt (`docs/plan.md` §41). */
+    public synchronized void stop() {
+        stoppedAt = clock.millis();
+    }
+
+    /** Beginn der Aufnahme: Anlegen oder letztes {@link #reset()}. */
+    public synchronized long startedAt() {
+        return startedAt;
+    }
+
+    /**
+     * Ende der Aufnahme (`docs/plan.md` §41): der Beginn der gestrichenen Stopp-Geste, sonst
+     * der Zeitpunkt von {@link #stop()}, vor dem Stopp die aktuelle Zeit.
+     */
+    public synchronized long endedAt() {
+        if (trailingCutAt != UNSET) {
+            return trailingCutAt;
+        }
+        return stoppedAt != UNSET ? stoppedAt : clock.millis();
     }
 
     public synchronized List<RawEvent> events() {
@@ -124,6 +162,7 @@ public final class Recorder implements InputSource.Listener {
      * mit einem {@code MOUSE_DOWN} ohne Gegenstück auf dem Stopp-Knopf. Entfernt nur, wenn
      * zuletzt (von Bewegungen abgesehen) wirklich ein höchstens {@link
      * #TRAILING_CLICK_MAX_AGE_MS} alter Klick steht; im Zweifel bleibt alles unangetastet.
+     * Als Anfahrt gilt nur die Bewegung seit dem letzten Stillstand (§41).
      */
     public synchronized void removeTrailingClick() {
         int i = skipMovesBackwards(entries.size() - 1);
@@ -141,10 +180,30 @@ public final class Recorder implements InputSource.Listener {
         if (clock.millis() - down.timestamp() > TRAILING_CLICK_MAX_AGE_MS) {
             return;
         }
-        int from = skipMovesBackwards(i - 1) + 1;
+        int from = approachStart(i);
+        trailingCutAt = entries.get(from).event().timestamp();
         entries.subList(from, entries.size()).clear();
         pressedButtons.remove(down.button());
         hasLastSample = false;
+    }
+
+    /**
+     * Index, ab dem vor dem Klick bei {@code clickIndex} gestrichen wird: die Bewegungen davor
+     * bis einschließlich der ersten nach einem Stillstand von {@link #APPROACH_STANDSTILL_MS}.
+     * Der Abstand zwischen letzter Bewegung und Klick zählt nicht — wer auf dem Knopf
+     * verharrt, behielte sonst die Anfahrt (`docs/plan.md` §41).
+     */
+    private int approachStart(int clickIndex) {
+        int from = clickIndex;
+        while (from > 0 && entries.get(from - 1).event() instanceof RawEvent.MouseMoveEvent move) {
+            from--;
+            boolean afterStandstill = from == 0
+                    || move.timestamp() - entries.get(from - 1).event().timestamp() >= APPROACH_STANDSTILL_MS;
+            if (afterStandstill) {
+                break;
+            }
+        }
+        return from;
     }
 
     /** Index des letzten Nicht-Bewegungs-Ereignisses ab {@code index} rückwärts, sonst {@code -1}. */
@@ -191,6 +250,7 @@ public final class Recorder implements InputSource.Listener {
                 return;
             }
             pressedButtons.add(button);
+            trailingCutAt = UNSET;
             entries.add(new Entry(new RawEvent.MouseDownEvent(clock.millis(), x, y, button), thumbnail, element));
             hasLastSample = false;
         }
@@ -234,7 +294,9 @@ public final class Recorder implements InputSource.Listener {
         }
     }
 
+    /** Jedes neue Ereignis hebt eine frühere gestrichene Stopp-Geste als Ende auf („Weiter aufnehmen", §28). */
     private void addEvent(RawEvent event) {
+        trailingCutAt = UNSET;
         entries.add(new Entry(event, null, null));
     }
 
