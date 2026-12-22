@@ -205,6 +205,7 @@ public class ActionTableModel extends AbstractTableModel {
             Image scaled = image.getScaledInstance(PREVIEW_WIDTH, PREVIEW_HEIGHT, Image.SCALE_SMOOTH);
             return new ImageIcon(scaled);
         } catch (IOException e) {
+            // Vorschaubild ist entbehrlich (`docs/plan.md` §11) — die Zeile bleibt dann ohne Bild
             return null;
         }
     }

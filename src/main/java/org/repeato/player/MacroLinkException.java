@@ -6,4 +6,9 @@ public class MacroLinkException extends Exception {
     public MacroLinkException(String message) {
         super(message);
     }
+
+    /** Mit der Exception, die das Laden des Ziels scheitern ließ (`docs/plan.md` §43). */
+    public MacroLinkException(String message, Throwable cause) {
+        super(message, cause);
+    }
 }

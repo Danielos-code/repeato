@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -134,6 +135,33 @@ class MacroLinkerTest {
                 macro(run("ungültig/../x.macro.json")), "haupt.macro.json", resolver));
 
         assertTrue(ex.getMessage().contains("kaputter Pfad"), ex.getMessage());
+    }
+
+    // --- Ursache bleibt erhalten (`docs/plan.md` §43, KI-7) ---------------------------------
+
+    @Test
+    void fehlendesZielBehaeltNoSuchFileExceptionAlsUrsache() {
+        MacroLinkException ex = assertThrows(MacroLinkException.class, () -> MacroLinker.link(
+                macro(run("weg.macro.json")), "haupt.macro.json", resolver));
+
+        assertInstanceOf(NoSuchFileException.class, ex.getCause());
+    }
+
+    @Test
+    void unlesbaresZielBehaeltIOExceptionAlsUrsache() {
+        MacroLinkException ex = assertThrows(MacroLinkException.class, () -> MacroLinker.link(
+                macro(run("defekt.macro.json")), "haupt.macro.json", resolver));
+
+        assertInstanceOf(IOException.class, ex.getCause());
+        assertEquals("JSON kaputt", ex.getCause().getMessage());
+    }
+
+    @Test
+    void ungueltigerVerweisBehaeltIllegalArgumentExceptionAlsUrsache() {
+        MacroLinkException ex = assertThrows(MacroLinkException.class, () -> MacroLinker.link(
+                macro(run("ungültig/../x.macro.json")), "haupt.macro.json", resolver));
+
+        assertInstanceOf(IllegalArgumentException.class, ex.getCause());
     }
 
     @Test

@@ -92,6 +92,8 @@ public final class RobotInputSink implements InputSink {
             Object content = clipboard.getData(DataFlavor.stringFlavor);
             return content instanceof String s ? s : "";
         } catch (UnsupportedFlavorException | IOException e) {
+            // Inhalt ist kein Text oder gerade nicht lesbar: wie leer behandeln. Das Sichern der
+            // Zwischenablage ist best-effort (`docs/plan.md` §17); ihr Inhalt gehört nicht ins Log.
             return "";
         }
     }

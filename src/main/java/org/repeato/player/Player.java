@@ -136,7 +136,7 @@ public final class Player {
             subMacros = MacroLinker.link(macro, selfPath, resolver);
         } catch (MacroLinkException e) {
             // Vorprüfung vor der ersten Eingabe (`docs/plan.md` §27) — nichts gesendet, nichts aufzuräumen
-            log.error("Wiedergabe nicht gestartet: {} — {}", macroLabel, e.getMessage());
+            log.error("Wiedergabe nicht gestartet: {} — {}", macroLabel, e.getMessage(), e);
             return new PlaybackResult(PlaybackStatus.ERROR, 0, 0, List.of(), List.of(), e.getMessage());
         }
         runningThread = Thread.currentThread();
@@ -150,6 +150,7 @@ public final class Player {
             try {
                 Runtime.getRuntime().addShutdownHook(shutdownHook);
             } catch (IllegalStateException ignored) {
+                // JVM fährt bereits herunter — kein Hook nötig, das Aufräumen läuft ohnehin im finally
                 shutdownHook = null;
             }
         }
@@ -157,6 +158,7 @@ public final class Player {
         int runsCompleted = 0;
         PlaybackStatus status = PlaybackStatus.COMPLETED;
         String errorMessage = null;
+        RuntimeException failure = null;
         try {
             runs:
             for (int run = 0; options.infiniteRepeat() || run < options.repeatCount(); run++) {
@@ -179,7 +181,9 @@ public final class Player {
             status = PlaybackStatus.ABORTED;
         } catch (RuntimeException e) {
             status = PlaybackStatus.ERROR;
-            errorMessage = e.getMessage();
+            failure = e;
+            // Ohne Nachricht stünde sonst „null“ in der Statuszeile (`docs/plan.md` §43)
+            errorMessage = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
         } finally {
             cleanup(ctx);
             if (shutdownHook != null) {
@@ -196,7 +200,7 @@ public final class Player {
         }
         if (status == PlaybackStatus.ERROR) {
             log.error("Wiedergabe beendet mit Fehler: {} — {} Schritte, {} Durchläufe, Fehler: {}",
-                    macroLabel, executed, runsCompleted, errorMessage);
+                    macroLabel, executed, runsCompleted, errorMessage, failure);
         } else {
             log.info("Wiedergabe beendet: {} — Status {}, {} Schritte, {} Durchläufe",
                     macroLabel, status, executed, runsCompleted);

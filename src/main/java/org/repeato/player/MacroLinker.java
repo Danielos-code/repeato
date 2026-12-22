@@ -77,11 +77,11 @@ public final class MacroLinker {
         try {
             return resolver.resolve(target);
         } catch (NoSuchFileException e) {
-            throw new MacroLinkException(where + ": " + target + " nicht gefunden");
+            throw new MacroLinkException(where + ": " + target + " nicht gefunden", e);
         } catch (IOException e) {
-            throw new MacroLinkException(where + ": " + target + " nicht lesbar — " + e.getMessage());
+            throw new MacroLinkException(where + ": " + target + " nicht lesbar — " + e.getMessage(), e);
         } catch (IllegalArgumentException e) {
-            throw new MacroLinkException(where + ": ungültiger Verweis — " + e.getMessage());
+            throw new MacroLinkException(where + ": ungültiger Verweis — " + e.getMessage(), e);
         }
     }
 

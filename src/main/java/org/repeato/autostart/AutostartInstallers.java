@@ -1,5 +1,8 @@
 package org.repeato.autostart;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.net.URISyntaxException;
 import java.nio.file.Path;
 import java.util.Locale;
@@ -11,6 +14,8 @@ import java.util.Optional;
  * das §13 keinen Autostart-Weg vorsieht).
  */
 public final class AutostartInstallers {
+
+    private static final Logger log = LoggerFactory.getLogger(AutostartInstallers.class);
 
     private AutostartInstallers() {
     }
@@ -43,6 +48,9 @@ public final class AutostartInstallers {
             return Path.of(AutostartInstallers.class.getProtectionDomain().getCodeSource()
                     .getLocation().toURI()).toString();
         } catch (URISyntaxException | NullPointerException e) {
+            // Rückfall: Ohne CodeSource bleibt nur der Jar-Name, der im Arbeitsverzeichnis des
+            // Autostarts liegen muss. Der Start der App scheitert daran nicht.
+            log.warn("Pfad des laufenden Jars nicht ermittelbar, Autostart nutzt \"repeato.jar\"", e);
             return "repeato.jar";
         }
     }
