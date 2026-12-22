@@ -1746,6 +1746,9 @@ Rückwärts vom Ende der Ereignisliste:
 Ein reiner Mausbewegungs-Makro, das per Klick gestoppt wird, verliert so seine letzte
 Bewegungsstrecke — hingenommen, der Stopp-Hotkey nimmt alles auf.
 
+*Geändert durch §41 (S27):* Schritt 4 streicht nur noch die Bewegung nach dem letzten Stillstand
+der Maus von mindestens 500 ms.
+
 ### Verdrahtung (UI, nur Übersetzung)
 
 `MainFrame.stopRecording` bekommt die Quelle des Stopps mit. Hotkey (`toggleRecording` über
@@ -2693,7 +2696,7 @@ der Änderung mit einem Prüfskript im Dry-Run belegt, danach lief es ohne Abwei
 
 ---
 
-## 40. Bugfix: Geplanter Lauf nur, wenn Repeato frei ist (S26, ab 2026-12-21)
+## 40. Bugfix: Geplanter Lauf nur, wenn Repeato frei ist (S26, umgesetzt 2026-12-21)
 
 Behebt KI-15. Vorher prüfte `MainFrame.triggerScheduledRun` nur auf ein offenes Vorwarnfenster: Ein
 fälliger Lauf startete auch während einer Wiedergabe (zwei Läufe über denselben `Player`) oder
@@ -2722,3 +2725,64 @@ fragt sie an allen drei Startstellen auf dem EDT ab. Stoppen einer Aufnahme blei
 - „Letzter Lauf“ in der Zeitplan-Übersicht zählt auch übersprungene Läufe, wie schon abgebrochene:
   Der `Scheduler` setzt `lastRunAt` vor dem Start.
 - Offene modale Dialoge halten einen geplanten Lauf nicht auf (KI-18).
+
+---
+
+## 41. Bugfix: Aufnahme behält Pausen am Anfang und Ende (S27, ab 2026-12-22)
+
+Behebt KI-19. Bisher kennt `Compactor.assignDelaysAndCollect` nur Zeiten zwischen zwei Schritten:
+Der erste Schritt bekommt immer `delay: 0`, die Zeit nach dem letzten Schritt bis zum Stopp fehlt
+ganz. Wer bewusst wartet, bevor er loslegt oder bevor er stoppt (etwa bis eine Anwendung geladen
+hat), bekommt ein Makro, das diese Wartezeit nicht mehr kennt. Bei `RUN_MACRO` (§27) fehlt sie dann
+mitten im Ablauf. Dazu streicht `Recorder.removeTrailingClick` (§28) beim Stopp per Klick die
+gesamte Mausbewegung seit der letzten anderen Eingabe, also auch echte Bewegungen.
+
+### Entscheidungen (mit dem Nutzer entschieden 2026-12-22)
+
+- **Pause am Anfang:** Zeit vom Start der Aufnahme (Ende des Countdowns) bis zum ersten Schritt
+  wird zum `delay` des ersten Schritts. Kein neues Feld, der Player wartet dieses `delay` schon ab.
+- **Pause am Ende:** Zeit vom Ende des letzten Schritts bis zum Stopp wird ein `WAIT`-Schritt am
+  Makroende, **immer**, sobald sie größer als 0 ms ist. Kein Schwellwert: Delay-Kappung und
+  Geschwindigkeitsfaktor greifen beim Abspielen auch hier, und der Schritt lässt sich im Editor
+  löschen. Ein Feld auf Makro-Ebene wäre eine Formatänderung (§5) und weniger sichtbar.
+- **Ende der Aufnahme** ist
+  - beim Stopp per Hotkey oder Not-Aus der Zeitpunkt des Stopps,
+  - beim Stopp per Klick der Zeitpunkt des ersten gestrichenen Ereignisses, also der Beginn der
+    Anfahrt zum Stopp-Knopf. Die Anfahrt selbst ist keine Wartezeit des Makros.
+- **Anfahrt zum Stopp-Knopf (ändert §28, Schritt 4):** Gestrichen wird nur die Bewegung nach dem
+  letzten **Stillstand der Maus von mindestens 500 ms** (`Recorder.APPROACH_STANDSTILL_MS`).
+  Maßgeblich sind die Abstände zwischen aufeinanderfolgenden Ereignissen vor der Anfahrt; der
+  Abstand zwischen letzter Bewegung und dem Stopp-Klick zählt nicht (wer kurz auf dem Knopf
+  verharrt, behält sonst die Anfahrt im Makro). Geht eine echte Bewegung ohne Halt in die Anfahrt
+  über, fällt sie wie bisher ganz weg.
+- **Leere Aufnahme bleibt leer:** Ohne Ereignisse wird wie bisher nichts gespeichert, auch nicht
+  ein einzelnes `WAIT`.
+
+### Umsetzung
+
+- `Recorder` merkt sich den Startzeitpunkt (`Clock` beim Anlegen und bei `reset()`) und bekommt
+  `stop()`, das den Stopp-Zeitpunkt festhält. `removeTrailingClick()` merkt sich den Zeitpunkt des
+  ersten gestrichenen Ereignisses; jedes später aufgezeichnete Ereignis hebt diese Marke wieder auf
+  (Fall „Verwerfen“ → „Weiter aufnehmen“, §28). `startedAt()` und `endedAt()` liefern die Grenzen.
+- `Compactor.compactRecording` bekommt Start und Ende mit. Die erste Aktion erhält
+  `start − startedAt` als `delay`, am Ende folgt bei `endedAt − Ende des letzten Schritts > 0` ein
+  `WAIT`. `Compactor.compact` (ohne Grenzen) bleibt wie bisher.
+- `MainFrame.endRecording` ruft `recorder.stop()` auf, `stopRecording` reicht die Grenzen an den
+  Compactor weiter. Nur Übersetzung, keine Logik.
+
+### Tests (TDD)
+
+`CompactorTest`: Pause am Anfang wird `delay` des ersten Schritts; Pause am Ende wird `WAIT` mit
+richtigem `delay`; Ende gleich letztem Schritt erzeugt kein `WAIT`; Ende einer `MOVE`-Bewegung
+zählt ab dem letzten Pfadpunkt. `RecorderTest`: `startedAt`/`endedAt` bei Stopp per Hotkey; Stopp
+per Klick nach Stillstand behält die Bewegung davor; ohne Stillstand wie bisher alles gestrichen;
+Verharren auf dem Knopf streicht trotzdem die Anfahrt; `endedAt` ist der Beginn der Anfahrt;
+nach „Weiter aufnehmen“ gilt wieder der Stopp-Zeitpunkt.
+
+### Bewusst nicht enthalten
+
+- **Bereits gespeicherte Makros** bekommen keine Pausen nachträglich.
+- **Hotkey-Stopp:** Die Zeit, in der die Tasten des Stopp-Hotkeys gedrückt werden, zählt mit zur
+  Pause am Ende (wenige hundert Millisekunden).
+- **Offene Verwerfen-Rückfrage:** Die Zeit, in der sie offen war, bleibt bei „Weiter aufnehmen“
+  wie bisher als Wartezeit vor dem nächsten Schritt im Makro.

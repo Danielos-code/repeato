@@ -21,6 +21,7 @@ import org.repeato.model.action.MoveAction;
 import org.repeato.model.action.PointerAction;
 import org.repeato.model.action.ScrollAction;
 import org.repeato.model.action.TypeTextAction;
+import org.repeato.model.action.WaitAction;
 
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
@@ -75,13 +76,29 @@ public final class Compactor {
      */
     public static List<Action> compactRecording(List<RecordedEvent> recording, CoordinateMode mode,
                                                 List<ScreenInfo> screens, boolean typeTextCompaction) {
+        return compactUnits(recording, mode, screens, typeTextCompaction, null);
+    }
+
+    /**
+     * Wie {@link #compactRecording(List, CoordinateMode, List, boolean)}, zusätzlich mit den
+     * Grenzen der Aufnahme (`docs/plan.md` §41): Die Zeit vor dem ersten Schritt wird dessen
+     * {@code delay}, die Zeit nach dem letzten Schritt ein {@code WAIT} am Ende.
+     */
+    public static List<Action> compactRecording(List<RecordedEvent> recording, long startedAt, long endedAt,
+                                                CoordinateMode mode, List<ScreenInfo> screens,
+                                                boolean typeTextCompaction) {
+        return compactUnits(recording, mode, screens, typeTextCompaction, new Span(startedAt, endedAt));
+    }
+
+    private static List<Action> compactUnits(List<RecordedEvent> recording, CoordinateMode mode,
+                                             List<ScreenInfo> screens, boolean typeTextCompaction, Span span) {
         Map<RawEvent.MouseDownEvent, RecordedEvent> recordedDowns = indexByMouseDown(recording);
         List<Unit> units = foldHotkeys(recording.stream().map(RecordedEvent::event).toList());
         units = foldTypeText(units, typeTextCompaction);
         units = foldMouseGestures(units, recordedDowns);
         units = foldRemainingKeys(units);
         units = resolveMouseCoordinates(units, mode, screens);
-        return assignDelaysAndCollect(units);
+        return assignDelaysAndCollect(units, span);
     }
 
     /**
@@ -599,17 +616,36 @@ public final class Compactor {
         return result;
     }
 
-    private static List<Action> assignDelaysAndCollect(List<Unit> units) {
+    /**
+     * Wartezeiten ab Beginn der Aufnahme, zwischen den Schritten und bis zu ihrem Ende als {@code
+     * WAIT} (`docs/plan.md` §41). Ohne {@code span} reicht die Aufnahme vom ersten bis zum letzten
+     * Schritt — dann zählen nur die Zeiten dazwischen.
+     */
+    private static List<Action> assignDelaysAndCollect(List<Unit> units, Span span) {
+        List<ActionUnit> steps = units.stream()
+                .filter(ActionUnit.class::isInstance).map(ActionUnit.class::cast).toList();
         List<Action> actions = new ArrayList<>();
-        long prevEnd = -1;
-        for (Unit u : units) {
-            if (u instanceof ActionUnit(Action action, long start, long end)) {
-                action.delay = prevEnd < 0 ? 0 : (int) Math.max(0, start - prevEnd);
-                actions.add(action);
-                prevEnd = end;
-            }
+        if (steps.isEmpty()) {
+            return actions;
+        }
+        long prevEnd = span == null ? steps.getFirst().start() : span.startedAt();
+        for (ActionUnit step : steps) {
+            step.action().delay = gap(prevEnd, step.start());
+            actions.add(step.action());
+            prevEnd = step.end();
+        }
+        int trailingPause = gap(prevEnd, span == null ? prevEnd : span.endedAt());
+        if (trailingPause > 0) {
+            WaitAction wait = new WaitAction();
+            wait.delay = trailingPause;
+            actions.add(wait);
         }
         return actions;
+    }
+
+    /** Wartezeit von {@code from} bis {@code to} in ms, nie negativ und höchstens {@link Integer#MAX_VALUE}. */
+    private static int gap(long from, long to) {
+        return Math.clamp(to - from, 0, Integer.MAX_VALUE);
     }
 
     // ------------------------------------------------------------------- Interne Einheiten
@@ -621,6 +657,10 @@ public final class Compactor {
     }
 
     private record ActionUnit(Action action, long start, long end) implements Unit {
+    }
+
+    /** Beginn und Ende der Aufnahme (`docs/plan.md` §41). */
+    private record Span(long startedAt, long endedAt) {
     }
 
     private record GestureUnit(Gesture gesture) implements Unit {
