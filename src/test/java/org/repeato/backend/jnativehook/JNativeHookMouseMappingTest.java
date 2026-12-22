@@ -14,12 +14,12 @@ class JNativeHookMouseMappingTest {
     @Test
     void uebersetztDieDreiUnterstuetztenTasten() {
         assertEquals(MouseButton.LEFT, JNativeHookMouseMapping.canonicalButton(NativeMouseEvent.BUTTON1).orElseThrow());
-        assertEquals(MouseButton.MIDDLE, JNativeHookMouseMapping.canonicalButton(NativeMouseEvent.BUTTON2).orElseThrow());
-        assertEquals(MouseButton.RIGHT, JNativeHookMouseMapping.canonicalButton(NativeMouseEvent.BUTTON3).orElseThrow());
+        assertEquals(MouseButton.RIGHT, JNativeHookMouseMapping.canonicalButton(NativeMouseEvent.BUTTON2).orElseThrow());
+        assertEquals(MouseButton.MIDDLE, JNativeHookMouseMapping.canonicalButton(NativeMouseEvent.BUTTON3).orElseThrow());
     }
 
     @Test
-    void liefertLeerBeiViertOderFuenfterTaste() {
+    void liefertLeerBeiVierterOderFuenfterTaste() {
         assertTrue(JNativeHookMouseMapping.canonicalButton(NativeMouseEvent.BUTTON4).isEmpty());
         assertTrue(JNativeHookMouseMapping.canonicalButton(NativeMouseEvent.BUTTON5).isEmpty());
     }

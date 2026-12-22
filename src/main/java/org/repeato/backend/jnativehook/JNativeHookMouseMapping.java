@@ -17,11 +17,17 @@ public final class JNativeHookMouseMapping {
     private JNativeHookMouseMapping() {
     }
 
+    /**
+     * JNativeHook zählt die Maustasten auf allen Plattformen nach Windows-Art: {@code BUTTON2}
+     * ist die rechte, {@code BUTTON3} die mittlere Taste. AWT ({@code InputEvent.BUTTON2/3}) und
+     * X11 zählen umgekehrt — die Zuordnung hier deshalb nicht daran „angleichen“
+     * (`docs/plan.md` §42).
+     */
     public static Optional<MouseButton> canonicalButton(int nativeButton) {
         return switch (nativeButton) {
             case NativeMouseEvent.BUTTON1 -> Optional.of(MouseButton.LEFT);
-            case NativeMouseEvent.BUTTON2 -> Optional.of(MouseButton.MIDDLE);
-            case NativeMouseEvent.BUTTON3 -> Optional.of(MouseButton.RIGHT);
+            case NativeMouseEvent.BUTTON2 -> Optional.of(MouseButton.RIGHT);
+            case NativeMouseEvent.BUTTON3 -> Optional.of(MouseButton.MIDDLE);
             default -> Optional.empty();
         };
     }
