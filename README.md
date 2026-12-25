@@ -162,6 +162,7 @@ A few decisions that keep the core correct and testable:
 mvn test                                   # all tests
 mvn test -Dtest=CompactorTest              # a single test class
 mvn package                                # build the executable fat JAR
+mvn verify                                 # tests, JAR and PMD lint (same as CI)
 ```
 
 Development follows TDD with branch-coverage tracking (`target/site/jacoco/index.html` after

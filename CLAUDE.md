@@ -24,8 +24,12 @@ Plan → Freigabe → Implementierung → Testen (automatisiert und manuell)
   sie nach jedem abgeschlossenen Slice
 - Vertikale Slices: ein Feature komplett (Frontend+Backend)
   fertigstellen, testen, refactoren, bevor das nächste beginnt
-- Nach jedem Edit: Linter läuft automatisch per Hook –
-  Fehler müssen behoben sein, bevor der nächste Schritt beginnt
+- Nach jedem Edit einer Java-Datei: Ein Hook prüft automatisch, ob der Code kompiliert –
+  Fehler müssen behoben sein, bevor der nächste Schritt beginnt. Er läuft nur bei Claudes
+  Edit- und Write-Werkzeugen, nicht bei Änderungen per Shell oder von Hand
+- Linter ist PMD (`config/pmd.xml`: toter Code, leere `catch`-Blöcke, `System.out`,
+  `printStackTrace`). Er läuft in `mvn verify` und in der CI, deshalb vor jedem Commit
+  `mvn verify` ausführen
 - Tests: TDD – erst Test schreiben, failing bestätigen,
   dann implementieren
 - Testphase pro Slice: nach der TDD-Implementierung die
@@ -70,7 +74,7 @@ Plan → Freigabe → Implementierung → Testen (automatisiert und manuell)
 Ein Slice gilt erst als abgeschlossen, wenn alle Punkte erfüllt sind:
 
 - [ ] Tests grün, Branch-Coverage im testbaren Kern geschlossen
-- [ ] Linter und Typecheck ohne Fehler
+- [ ] `mvn verify` ohne Fehler (Kompilieren, Tests, Linter PMD)
 - [ ] Keine Secrets im Diff, Logging folgt dem Konzept
 - [ ] Manuelle Abnahme durch mich erfolgt
 - [ ] Refactoring-Durchlauf gemacht
@@ -113,33 +117,39 @@ Kommunikation mit dem Nutzer und Dokumentation auf **Deutsch**.
 
 ## Entwicklungsumgebung — kritische Einschränkung
 
-Die Maschine läuft **Ubuntu 24.04 mit GNOME auf Wayland**. Daraus folgt:
+Es wird auf **zwei Maschinen** gearbeitet. Welche gerade läuft, zeigt `/etc/os-release`
+(bzw. ob `http_proxy` gesetzt ist):
+
+| | Rechner A | Rechner B (VirtualBox-VM) |
+|---|---|---|
+| System | Ubuntu 24.04, GNOME auf Wayland | Ubuntu 26.04, GNOME 50 auf Wayland |
+| Xorg-Sitzung für manuelle Tests | `ubuntu-xorg.desktop` (GNOME unter Xorg) | nur **XFCE** (`xfce.desktop`, nachinstalliert) — GNOME 50 kann kein Xorg mehr |
+| Proxy | `proxy.itm.bfw:3128` (`http(s)_proxy` gesetzt); für Maven `<proxies>`-Eintrag in `~/.m2/settings.xml` | keiner |
+| Java/Maven | Temurin JDK 21 + Maven via SDKMAN (Slice S0) | Temurin 21.0.13 + Maven 3.10.3 via SDKMAN (eingerichtet 2026-12-19) |
+
+Für beide gilt:
 
 - **Globale Input-Hooks (JNativeHook), `java.awt.Robot` und `Robot.createScreenCapture`
-  lassen sich hier nicht verifizieren.** Unter Wayland sind globale Eingaben abgeriegelt;
+  lassen sich unter Wayland nicht verifizieren.** Dort sind globale Eingaben abgeriegelt;
   über XWayland erreicht man weder systemweite Aufzeichnung noch native Wayland-Anwendungen,
   und Screenshots liefern oft schwarze Bilder.
 - **Niemals behaupten, Aufnahme oder Wiedergabe funktioniere, weil der Code kompiliert.**
   Alles jenseits der Unit-Tests muss der Nutzer manuell abnehmen — die Abnahmeliste steht
   in `plan.md`, Abschnitt 18.
-- Der Nutzer meldet sich für manuelle Tests in einer **Xorg-Sitzung** an
-  (`ubuntu-xorg.desktop` ist vorhanden), oder testet auf Windows. Vor Aussagen über die
-  aktuelle Sitzung `XDG_SESSION_TYPE` prüfen.
+- Der Nutzer meldet sich für manuelle Tests in der **Xorg-Sitzung** des jeweiligen Rechners
+  an (siehe Tabelle), oder testet auf Windows. Vor Aussagen über die aktuelle Sitzung
+  `XDG_SESSION_TYPE` prüfen.
 - **Linux ist die Hauptplattform, Windows wird ebenfalls unterstützt** (`plan.md` §2).
-- **Die Barrierefreiheits-Schnittstelle AT-SPI ist dagegen hier testbar** — sie läuft über
-  einen eigenen D-Bus, unabhängig von X11/Wayland (`plan.md` §35).
+- **Die Barrierefreiheits-Schnittstelle AT-SPI ist dagegen auch unter Wayland testbar** — sie
+  läuft über einen eigenen D-Bus, unabhängig von X11/Wayland (`plan.md` §35).
 
-**Temurin JDK 21 und Maven sind installiert** (via SDKMAN, `~/.sdkman/`, Slice S0). In
+**Java und Maven kommen auf beiden Rechnern aus SDKMAN** (`~/.sdkman/`). In
 nicht-interaktiven Shells (z. B. Claude Codes Bash-Tool) wird `~/.bashrc` nicht gesourced,
 PATH enthält `java`/`mvn` also nicht automatisch. Vor jedem `mvn`/`java`-Aufruf:
 
 ```bash
 source "$HOME/.sdkman/bin/sdkman-init.sh"
 ```
-
-**Proxy:** Die Maschine sitzt hinter `proxy.itm.bfw:3128` (Umgebungsvariablen
-`http(s)_proxy` gesetzt). `curl`/`apt` lesen die automatisch, Maven nicht — dafür liegt ein
-`<proxies>`-Eintrag in `~/.m2/settings.xml`.
 
 ## Befehle
 
@@ -148,6 +158,7 @@ mvn test                                  # alle Tests
 mvn test -Dtest=CompactorTest             # eine Testklasse
 mvn test -Dtest=CompactorTest#erkenntHotkey  # eine einzelne Testmethode
 mvn package                               # ausführbares JAR bauen
+mvn verify                                # Tests, JAR und Linter (PMD) – vor jedem Commit
 java -jar target/repeato-*.jar       # starten (braucht grafische Sitzung)
 ```
 

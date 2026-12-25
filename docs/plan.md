@@ -1230,6 +1230,7 @@ Bildschirm läuft.
   `ubuntu-latest` mit Temurin 21 (`actions/setup-java@v4`, Maven-Dependency-Cache eingebaut).
   **Seit 2026-12-16 (§34):** `mvn -B package` statt `test`, danach
   `packaging/check-modules.sh` gegen das Fat-JAR. Ein Installer wird weiterhin nicht gebaut.
+  **Seit S31 (§45):** `mvn -B verify`, damit auch PMD läuft.
 - Kein Installer-Build, kein Release-Automatismus — das bleibt bewusst Handarbeit
   (Begründung siehe §24, „Bewusst nicht enthalten").
 - README trägt seither den Live-Badge
@@ -3062,3 +3063,35 @@ In Repeato ein kurzes Makro aufnehmen (zwei Klicks genügen), als `test` speiche
 - KI-10 (`.env` in `.gitignore`), KI-13, KI-16 bis KI-18.
 - Kein Meldungsverlauf: Die Statuszeile zeigt weiter nur den letzten Stand, ältere Meldungen stehen im Log.
 - Keine Meldung aus dem `UncaughtExceptionHandler` (§43).
+
+## 45. Echter Linter statt reiner Kompilierprüfung (S31, ab 2026-12-25)
+
+`CLAUDE.md` verlangte „Linter ohne Fehler“, der Hook führte aber nur `mvn compile` aus, und die CI
+prüfte keinen Linter. Ziel: ein kleiner, fester Regelsatz, der den Build rot macht. Das Verhalten der
+App ändert sich nicht.
+
+### Entscheidungen
+
+- **PMD** über das `maven-pmd-plugin` (3.28.0, bringt PMD 7.17.0 mit). Es findet toten Code und leere
+  `catch`-Blöcke, passt also zu `docs/VISION.md` („kein stilles Verschlucken“). Nur ein Build-Plugin,
+  nichts davon landet im JAR.
+- Nicht gewählt: Checkstyle (vor allem Stil), SpotBugs (prüft Bytecode, langsamer; später möglich).
+- **Regelsatz `config/pmd.xml`:** ungenutzte Importe, lokale Variablen, private Felder und Methoden;
+  leere `catch`-Blöcke (ein begründender Kommentar genügt); `System.out`; `printStackTrace`.
+  PMD übergeht Variablen, deren Name mit `unused` oder `ignored` beginnt.
+- **PMD läuft in `mvn verify` und in der CI, nicht im Hook.** Vereinbart war: höchstens 20 Sekunden je
+  Edit. Gemessen (zehn Läufe, Rechner B): 20 bis 59 Sekunden mit vollständigem Kompilieren, auch mit
+  `-o` nie darunter. Der Hook bricht nach 60 Sekunden ab.
+- **Hook** prüft weiter nur das Kompilieren, jetzt aber zuverlässig: Das `maven-compiler-plugin`
+  übersah eine neu angelegte Datei („Nothing to compile“), ein Fehler darin blieb unbemerkt. Der Hook
+  löscht deshalb vorher dessen Merkdatei und erzwingt so vollständiges Kompilieren. Bei Dateien
+  außer `.java` und `pom.xml` läuft er nicht mehr.
+
+### Bewusst nicht enthalten
+
+- Formatierungsregeln, Coverage-Mindestwert in der CI, Linter für den Testcode.
+
+### Manuelle Abnahme
+
+`mvn verify`, dann `java -jar target/repeato-*.jar` in der Xorg-Sitzung: ein Makro aufnehmen und
+abspielen. Erwartet: alles wie bisher.
