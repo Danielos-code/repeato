@@ -26,7 +26,6 @@ import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JList;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
@@ -248,7 +247,8 @@ final class ScheduleOverviewDialog extends JDialog {
                 macroCombo.addItem(macroEntry);
             }
         } catch (IOException e) {
-            log.warn("Makrobaum konnte für die Zeitplan-Übersicht nicht gelesen werden", e);
+            // Die Übersicht hat keine Statuszeile, daher ein Dialog (`docs/plan.md` §44, KI-5).
+            ErrorDialog.show(this, log, "Makroliste konnte nicht gelesen werden: ", e);
         }
     }
 
@@ -350,9 +350,7 @@ final class ScheduleOverviewDialog extends JDialog {
             model.setEntries(scheduleStore.load());
             refreshHeaderCount();
         } catch (IOException e) {
-            log.warn("Zeitplan konnte nicht geladen werden", e);
-            JOptionPane.showMessageDialog(this, "Zeitplan konnte nicht geladen werden: " + e.getMessage(),
-                    "Fehler", JOptionPane.ERROR_MESSAGE);
+            ErrorDialog.show(this, log, "Zeitplan konnte nicht geladen werden: ", e);
         }
     }
 
@@ -363,9 +361,7 @@ final class ScheduleOverviewDialog extends JDialog {
             model.setEntries(combined);
             refreshHeaderCount();
         } catch (IOException e) {
-            log.warn("Zeitplan konnte nicht gespeichert werden", e);
-            JOptionPane.showMessageDialog(this, "Zeitplan konnte nicht gespeichert werden: " + e.getMessage(),
-                    "Fehler", JOptionPane.ERROR_MESSAGE);
+            ErrorDialog.show(this, log, "Zeitplan konnte nicht gespeichert werden: ", e);
         }
     }
 }
