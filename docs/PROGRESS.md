@@ -15,9 +15,9 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 
 | | |
 |---|---|
-| **Aktiver Slice** | keiner |
+| **Aktiver Slice** | S31 · Echter Linter (PMD) statt reiner Kompilierprüfung — abgenommen 2026-12-25, refactored; PR und CI offen |
 | **Zuletzt abgeschlossen** | S30 · Fehler & Logging nachziehen, Teil UI (abgenommen 2026-12-25, PR #10, CI grün); davor S29 · Fehler & Logging nachziehen, Teil Kern (abgenommen 2026-12-22, PR #9, CI grün); davor S28 · Bugfix Rechtsklick wird als Rechtsklick aufgenommen (abgenommen 2026-12-22, PR #8); davor S27 · Bugfix Aufnahme behält Pausen am Anfang und Ende (abgenommen 2026-12-22); davor S26 · Bugfix geplanter Lauf nur, wenn Repeato frei ist (abgenommen 2026-12-21); davor S22 · `CLICK_ELEMENT` Aufnahme (abgenommen 2026-12-21); davor S25 · Bugfix Wiedergabe des falschen Makros (abgenommen 2026-12-21); davor S24 · Bugfix unvollständige Dateien (abgenommen 2026-12-21); davor S23 · Bugfix Dateirechte und Zeitplaner (abgenommen 2026-12-21); davor S21 · `CLICK_ELEMENT` Wiedergabe (abgenommen 2026-12-18); davor S20 · AT-SPI-Spike und S19 · Bugfix Umbenennen (2026-12-18); davor S14, S18 und Zusammenführung mit dem GitHub-Stand (abgenommen 2026-12-18) |
-| **Nächster Schritt** | KI-21 (Zielkategorie beim Verschieben) planen |
+| **Nächster Schritt** | S31: PR, CI; danach S32 (CD, Teil Linux: Release-Entwurf mit `.deb` per Tag) planen, KI-21 später |
 | **Blockiert durch** | nichts |
 | **CI** | `.github/workflows/test.yml` führt seit 2026-09-13 `mvn test` bei jedem Push/PR aus (`docs/plan.md` §25) — deckt nur die automatisiert testbare Kern-Logik ab, ersetzt nicht die manuelle Abnahme unten |
 
@@ -79,6 +79,7 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 | S28 | Bugfix: Rechtsklick wird als Rechtsklick aufgenommen (KI-20) (`docs/plan.md` §42) | ✅ | `NativeMouseEvent.BUTTON2` ist rechts, `BUTTON3` Mitte; gespeicherte Makros werden nicht umgeschrieben |
 | S29 | Fehler & Logging nachziehen, Teil Kern (KI-6 bis KI-9) (`docs/plan.md` §43) | ✅ | Player-Fehler mit Stacktrace im Log, `MacroLinkException` mit `cause`, verschluckte Fehler begründet, globaler `UncaughtExceptionHandler` |
 | S30 | Fehler & Logging nachziehen, Teil UI (KI-3 bis KI-5) (`docs/plan.md` §44) | ✅ | Jeder in der UI gefangene Fehler wird geloggt und per Dialog oder Statuszeile gemeldet; Startfehler erscheinen in der Statuszeile |
+| S31 | Echter Linter statt reiner Kompilierprüfung (`docs/plan.md` §45) | 🟡 | PMD mit kleinem Regelsatz lässt `mvn verify` und die CI bei Funden scheitern; der Hook erkennt Kompilierfehler auch in neuen Dateien |
 
 Plan-Details: `~/.claude/plans/cryptic-juggling-lampson.md` sowie `docs/plan.md` §26.
 
@@ -1220,12 +1221,27 @@ Spezifikation: `docs/plan.md` §44. Behebt KI-3 bis KI-5.
 - [x] Plan in `docs/plan.md` §44
 - [x] Freigabe durch den Nutzer (2026-12-23)
 - [x] Tests zuerst (`ErrorTextTest`, 5 Tests), failing bestätigt
-- [x] Implementierung KI-3, KI-4, KI-5 — `mvn verify` grün (600 Tests)
+- [x] Implementierung KI-3, KI-4, KI-5 — `mvn verify` grün (590 Tests)
 - [x] Branch-Coverage für `ErrorText` geschlossen (8/8); übrige Änderungen sind Swing-Verdrahtung, nur manuell abnehmbar
 - [x] Manuelle Abnahme (§44, „Manuelle Abnahme“, 2026-12-25). Punkte 1–6 bestanden, alle Fehlerfälle mit Stacktrace im Log. Bei 6.3 schlugen nur die Aufräumbefehle der Anleitung fehl, weil es vorher keine `schedule.json` gab; die Anleitung ist korrigiert. Dabei gefunden, nicht Teil von S30: KI-21
-- [x] Refactoring-Durchlauf (2026-12-25) — gemeinsamer `ErrorDialog` statt sechs Kopien, `screenshotsUnavailable` lokal statt als Feld, Hook-Fehler über `reportStatusFailure`; `mvn verify` grün (600 Tests). Dabei gefunden, nicht Teil von S30: KI-22
+- [x] Refactoring-Durchlauf (2026-12-25) — gemeinsamer `ErrorDialog` statt sechs Kopien, `screenshotsUnavailable` lokal statt als Feld, Hook-Fehler über `reportStatusFailure`; `mvn verify` grün (590 Tests). Dabei gefunden, nicht Teil von S30: KI-22
 - [x] Kurze Nachprüfung durch den Nutzer: Fehlerdialog im Zeitplan, Aufnahmestart (2026-12-25)
 - [x] Commit, PR #10, CI grün (vom Nutzer bestätigt 2026-12-25)
+
+---
+
+## S31 · Echter Linter statt reiner Kompilierprüfung 🟡
+
+Spezifikation: `docs/plan.md` §45.
+
+- [x] Plan freigegeben (2026-12-25), in `docs/plan.md` §45 eingetragen
+- [x] PMD mit `config/pmd.xml` an `mvn verify` gebunden, CI auf `mvn -B verify` umgestellt; kein Fund im bestehenden Code
+- [x] Gegenprobe mit absichtlich fehlerhaftem Code: alle sieben Regeln greifen, `mvn verify` wird rot
+- [x] Hook: Kompilierfehler in neuen Dateien werden erkannt (vorher übersehen), Nicht-Java-Dateien übersprungen. PMD wegen der Laufzeit nicht im Hook (§45)
+- [x] `mvn clean verify` grün (590 Tests). Die früher für S30 genannte Zahl 600 war falsch gezählt (vermutlich veraltete Berichte in `target/`) und ist korrigiert
+- [x] Manuelle Abnahme (§45, 2026-12-25)
+- [x] Refactoring-Durchlauf (2026-12-25) — ungenutzten Checkstyle-Zweig aus dem Hook entfernt, `mvn verify` in der README ergänzt
+- [ ] Commit, PR, CI grün
 
 ---
 

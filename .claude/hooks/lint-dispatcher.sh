@@ -18,15 +18,27 @@ run() {
   exit 0
 }
 
+# Path of the edited file from the hook's JSON input; empty if there is none.
+edited_file() {
+  [ -t 0 ] && return
+  sed -nE 's/.*"file_path"[[:space:]]*:[[:space:]]*"([^"]*)".*/\1/p' | head -n 1
+}
+
 if [ -f "$PROJECT_DIR/pom.xml" ]; then
+  # Docs, scripts etc. cannot break the Java build. Unknown path: check to be safe.
+  file=$(edited_file)
+  case "$file" in
+    "" | *.java | */pom.xml) ;;
+    *) exit 0 ;;
+  esac
   set +u
   source "$HOME/.sdkman/bin/sdkman-init.sh" >/dev/null 2>&1
   set -u
-  if grep -qi "checkstyle" "$PROJECT_DIR/pom.xml"; then
-    run mvn -q checkstyle:check
-  else
-    run mvn -q compile
-  fi
+  # Maven's change detection misses a newly added file ("Nothing to compile"),
+  # so drop its state to force a full compile. PMD runs in `mvn verify` and CI
+  # only: too slow per edit (docs/plan.md §45).
+  rm -rf "$PROJECT_DIR/target/maven-status/maven-compiler-plugin/compile"
+  run mvn -q compile
 elif [ -f "$PROJECT_DIR/package.json" ]; then
   run npm run lint --silent
 elif [ -f "$PROJECT_DIR/pyproject.toml" ] || [ -f "$PROJECT_DIR/requirements.txt" ]; then

@@ -125,6 +125,29 @@
           </execution>
         </executions>
       </plugin>
+      <!-- Linter (`docs/plan.md` §45): Funde aus config/pmd.xml lassen `mvn verify` scheitern.
+           Nur Produktivcode, Testcode bleibt außen vor. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-pmd-plugin</artifactId>
+        <version>3.28.0</version>
+        <configuration>
+          <rulesets>
+            <ruleset>${project.basedir}/config/pmd.xml</ruleset>
+          </rulesets>
+          <printFailingErrors>true</printFailingErrors>
+          <linkXRef>false</linkXRef>
+        </configuration>
+        <executions>
+          <execution>
+            <id>pmd-check</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>check</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
       <!-- Baut ein ausführbares Fat-JAR (`docs/plan.md` §19 "Paketierung", S9) — alle
            Abhängigkeiten (Jackson, JNativeHook, FlatLaf, SLF4J/Logback) gebündelt, Main-Class
            gesetzt, damit `java -jar target/repeato-*.jar` (`CLAUDE.md`) ohne Classpath-Angabe

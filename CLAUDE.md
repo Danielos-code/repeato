@@ -24,8 +24,12 @@ Plan → Freigabe → Implementierung → Testen (automatisiert und manuell)
   sie nach jedem abgeschlossenen Slice
 - Vertikale Slices: ein Feature komplett (Frontend+Backend)
   fertigstellen, testen, refactoren, bevor das nächste beginnt
-- Nach jedem Edit: Linter läuft automatisch per Hook –
-  Fehler müssen behoben sein, bevor der nächste Schritt beginnt
+- Nach jedem Edit einer Java-Datei: Ein Hook prüft automatisch, ob der Code kompiliert –
+  Fehler müssen behoben sein, bevor der nächste Schritt beginnt. Er läuft nur bei Claudes
+  Edit- und Write-Werkzeugen, nicht bei Änderungen per Shell oder von Hand
+- Linter ist PMD (`config/pmd.xml`: toter Code, leere `catch`-Blöcke, `System.out`,
+  `printStackTrace`). Er läuft in `mvn verify` und in der CI, deshalb vor jedem Commit
+  `mvn verify` ausführen
 - Tests: TDD – erst Test schreiben, failing bestätigen,
   dann implementieren
 - Testphase pro Slice: nach der TDD-Implementierung die
@@ -70,7 +74,7 @@ Plan → Freigabe → Implementierung → Testen (automatisiert und manuell)
 Ein Slice gilt erst als abgeschlossen, wenn alle Punkte erfüllt sind:
 
 - [ ] Tests grün, Branch-Coverage im testbaren Kern geschlossen
-- [ ] Linter und Typecheck ohne Fehler
+- [ ] `mvn verify` ohne Fehler (Kompilieren, Tests, Linter PMD)
 - [ ] Keine Secrets im Diff, Logging folgt dem Konzept
 - [ ] Manuelle Abnahme durch mich erfolgt
 - [ ] Refactoring-Durchlauf gemacht
@@ -154,6 +158,7 @@ mvn test                                  # alle Tests
 mvn test -Dtest=CompactorTest             # eine Testklasse
 mvn test -Dtest=CompactorTest#erkenntHotkey  # eine einzelne Testmethode
 mvn package                               # ausführbares JAR bauen
+mvn verify                                # Tests, JAR und Linter (PMD) – vor jedem Commit
 java -jar target/repeato-*.jar       # starten (braucht grafische Sitzung)
 ```
 
