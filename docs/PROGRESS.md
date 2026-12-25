@@ -15,9 +15,9 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 
 | | |
 |---|---|
-| **Aktiver Slice** | S29 · Fehler & Logging nachziehen, Teil Kern (KI-6 bis KI-9) — abgenommen, refactored; Commit, PR und CI offen |
-| **Zuletzt abgeschlossen** | S28 · Bugfix Rechtsklick wird als Rechtsklick aufgenommen (abgenommen 2026-12-22, PR #8); davor S27 · Bugfix Aufnahme behält Pausen am Anfang und Ende (abgenommen 2026-12-22); davor S26 · Bugfix geplanter Lauf nur, wenn Repeato frei ist (abgenommen 2026-12-21); davor S22 · `CLICK_ELEMENT` Aufnahme (abgenommen 2026-12-21); davor S25 · Bugfix Wiedergabe des falschen Makros (abgenommen 2026-12-21); davor S24 · Bugfix unvollständige Dateien (abgenommen 2026-12-21); davor S23 · Bugfix Dateirechte und Zeitplaner (abgenommen 2026-12-21); davor S21 · `CLICK_ELEMENT` Wiedergabe (abgenommen 2026-12-18); davor S20 · AT-SPI-Spike und S19 · Bugfix Umbenennen (2026-12-18); davor S14, S18 und Zusammenführung mit dem GitHub-Stand (abgenommen 2026-12-18) |
-| **Nächster Schritt** | S29: Commit, PR, CI; danach S30 (KI-3 bis KI-5, UI-Meldungen) planen |
+| **Aktiver Slice** | S30 · Fehler & Logging nachziehen, Teil UI (KI-3 bis KI-5) — abgenommen 2026-12-25, refactored und nachgeprüft; Commit, PR und CI offen |
+| **Zuletzt abgeschlossen** | S29 · Fehler & Logging nachziehen, Teil Kern (abgenommen 2026-12-22, PR #9, CI grün); davor S28 · Bugfix Rechtsklick wird als Rechtsklick aufgenommen (abgenommen 2026-12-22, PR #8); davor S27 · Bugfix Aufnahme behält Pausen am Anfang und Ende (abgenommen 2026-12-22); davor S26 · Bugfix geplanter Lauf nur, wenn Repeato frei ist (abgenommen 2026-12-21); davor S22 · `CLICK_ELEMENT` Aufnahme (abgenommen 2026-12-21); davor S25 · Bugfix Wiedergabe des falschen Makros (abgenommen 2026-12-21); davor S24 · Bugfix unvollständige Dateien (abgenommen 2026-12-21); davor S23 · Bugfix Dateirechte und Zeitplaner (abgenommen 2026-12-21); davor S21 · `CLICK_ELEMENT` Wiedergabe (abgenommen 2026-12-18); davor S20 · AT-SPI-Spike und S19 · Bugfix Umbenennen (2026-12-18); davor S14, S18 und Zusammenführung mit dem GitHub-Stand (abgenommen 2026-12-18) |
+| **Nächster Schritt** | S30: Commit, PR, CI; danach KI-21 (Zielkategorie beim Verschieben) planen |
 | **Blockiert durch** | nichts |
 | **CI** | `.github/workflows/test.yml` führt seit 2026-09-13 `mvn test` bei jedem Push/PR aus (`docs/plan.md` §25) — deckt nur die automatisiert testbare Kern-Logik ab, ersetzt nicht die manuelle Abnahme unten |
 
@@ -77,7 +77,8 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 | S26 | Bugfix: geplanter Lauf nur, wenn Repeato frei ist (KI-15) (`docs/plan.md` §40) | ✅ | Ein fälliger Lauf wird während Aufnahme, Wiedergabe oder Countdown übersprungen und gemeldet; im Vorwarnfenster startet nichts anderes |
 | S27 | Bugfix: Aufnahme behält Pausen am Anfang und Ende (KI-19) (`docs/plan.md` §41) | ✅ | Pause vor dem ersten Schritt wird `delay`, Pause vor dem Stopp ein `WAIT` am Ende; beim Stopp per Klick fällt nur die Anfahrt nach dem letzten Stillstand weg |
 | S28 | Bugfix: Rechtsklick wird als Rechtsklick aufgenommen (KI-20) (`docs/plan.md` §42) | ✅ | `NativeMouseEvent.BUTTON2` ist rechts, `BUTTON3` Mitte; gespeicherte Makros werden nicht umgeschrieben |
-| S29 | Fehler & Logging nachziehen, Teil Kern (KI-6 bis KI-9) (`docs/plan.md` §43) | 🟡 | Player-Fehler mit Stacktrace im Log, `MacroLinkException` mit `cause`, verschluckte Fehler begründet, globaler `UncaughtExceptionHandler` |
+| S29 | Fehler & Logging nachziehen, Teil Kern (KI-6 bis KI-9) (`docs/plan.md` §43) | ✅ | Player-Fehler mit Stacktrace im Log, `MacroLinkException` mit `cause`, verschluckte Fehler begründet, globaler `UncaughtExceptionHandler` |
+| S30 | Fehler & Logging nachziehen, Teil UI (KI-3 bis KI-5) (`docs/plan.md` §44) | 🟡 | Jeder in der UI gefangene Fehler wird geloggt und per Dialog oder Statuszeile gemeldet; Startfehler erscheinen in der Statuszeile |
 
 Plan-Details: `~/.claude/plans/cryptic-juggling-lampson.md` sowie `docs/plan.md` §26.
 
@@ -1197,7 +1198,7 @@ Spezifikation: `docs/plan.md` §42. Behebt KI-20.
 
 ---
 
-## S29 · Fehler & Logging nachziehen, Teil Kern 🟡
+## S29 · Fehler & Logging nachziehen, Teil Kern ✅
 
 Spezifikation: `docs/plan.md` §43. Behebt KI-6 bis KI-9. Teil UI (KI-3 bis KI-5) folgt als S30.
 
@@ -1208,6 +1209,22 @@ Spezifikation: `docs/plan.md` §43. Behebt KI-6 bis KI-9. Teil UI (KI-3 bis KI-5
 - [x] Branch-Coverage: neue Zweige in `Player` und `MacroLinker` abgedeckt; Rückfall in `AutostartInstallers.runningJarPath` bewusst ungetestet (§43)
 - [x] Manuelle Abnahme (§43, „Manuelle Abnahme“, 2026-12-22)
 - [x] Refactoring-Durchlauf — Diff bleibt minimal; nur eine überflüssige Variable in `PlayerTest` entfernt, `mvn verify` grün (585 Tests)
+- [x] Commit, PR #9, CI grün (vom Nutzer bestätigt 2026-12-23)
+
+---
+
+## S30 · Fehler & Logging nachziehen, Teil UI 🟡
+
+Spezifikation: `docs/plan.md` §44. Behebt KI-3 bis KI-5.
+
+- [x] Plan in `docs/plan.md` §44
+- [x] Freigabe durch den Nutzer (2026-12-23)
+- [x] Tests zuerst (`ErrorTextTest`, 5 Tests), failing bestätigt
+- [x] Implementierung KI-3, KI-4, KI-5 — `mvn verify` grün (600 Tests)
+- [x] Branch-Coverage für `ErrorText` geschlossen (8/8); übrige Änderungen sind Swing-Verdrahtung, nur manuell abnehmbar
+- [x] Manuelle Abnahme (§44, „Manuelle Abnahme“, 2026-12-25). Punkte 1–6 bestanden, alle Fehlerfälle mit Stacktrace im Log. Bei 6.3 schlugen nur die Aufräumbefehle der Anleitung fehl, weil es vorher keine `schedule.json` gab; die Anleitung ist korrigiert. Dabei gefunden, nicht Teil von S30: KI-21
+- [x] Refactoring-Durchlauf (2026-12-25) — gemeinsamer `ErrorDialog` statt sechs Kopien, `screenshotsUnavailable` lokal statt als Feld, Hook-Fehler über `reportStatusFailure`; `mvn verify` grün (600 Tests). Dabei gefunden, nicht Teil von S30: KI-22
+- [x] Kurze Nachprüfung durch den Nutzer: Fehlerdialog im Zeitplan, Aufnahmestart (2026-12-25)
 - [ ] Commit, PR, CI grün
 
 ---
@@ -1417,6 +1434,17 @@ Pfade auf `src/main/java/org/repeato/`.
   `BUTTON3` der rechten Taste zu. Nach JNativeHook-Konvention ist `BUTTON2` rechts. Beleg: im
   Testmakro mit Rechtsklick steht `"button": "MIDDLE"`, in keinem Makro kommt `RIGHT` vor. Bereits
   aufgenommene Makros enthalten Mittelklicks statt Rechtsklicks. — behoben in S28 (`docs/plan.md` §42); gespeicherte Makros werden bewusst nicht umgeschrieben
+- [ ] **KI-21 · Zielkategorie beim Verschieben wird frei eingetippt** (bei der S30-Abnahme gefunden,
+  2026-12-25): „Verschieben…“ fragt per Textfeld. Unter Linux legt `abnahme` einen neuen Ordner neben
+  `Abnahme` an, statt den vorhandenen zu treffen; Tippfehler erzeugen ebenso neue Kategorien. Ideen:
+  Auswahlliste der vorhandenen Kategorien (editierbar, damit neue weiter möglich sind) oder Treffer
+  ohne Rücksicht auf Groß-/Kleinschreibung auf den vorhandenen Ordner abbilden. Entscheidung im eigenen Plan.
+- [ ] **KI-22 · Statusmeldungen über Fehler werden sofort überschrieben** (beim S30-Refactoring aus dem
+  Code abgeleitet, 2026-12-25, nicht nachgestellt): Die Meldung steht dann nur noch im Log. Betrifft
+  „Globale Hotkeys/Aufnahme nicht verfügbar“ (durch `reportStartupNotices`, wenn es zusätzlich einen
+  Startfehler gibt), „Theme konnte nicht gesetzt werden“ (durch „Einstellungen gespeichert“) und
+  „Makrobaum konnte nicht gelesen werden“ (durch die Erfolgsmeldung nach Umbenennen, Verschieben
+  oder Löschen).
 - *Kein Fehler, Hinweis zur Testumgebung:* In der VirtualBox-VM mit Mausintegration steht der
   sichtbare Mauszeiger beim Abspielen von `MOVE` still, Hover-Effekte entstehen trotzdem. Sichtbar ist
   dort der Zeiger des Host-Rechners. Zur Prüfung die Mausintegration abschalten (Host-Taste + I) oder
@@ -1424,14 +1452,14 @@ Pfade auf `src/main/java/org/repeato/`.
 
 **Abweichungen: Fehler & Logging**
 
-- [ ] **KI-3 · UI-Fehler ohne Log-Eintrag:** `ui/MainFrame.java:729`, `:839`, `:887`, `:915`,
+- [x] **KI-3 · UI-Fehler ohne Log-Eintrag:** `ui/MainFrame.java:729`, `:839`, `:887`, `:915`,
   `:931`, `:972`, `:996`, ~~`:1050`~~ (S25), `:1140`, `:1420`, `:1474`, `:1514`, `:1656`, `:1660`;
-  `ui/SettingsDialog.java:373`
-- [ ] **KI-4 · Nicht gespeicherte/ausgeführte Änderung ohne Dialog:** nur Statuszeile in
+  `ui/SettingsDialog.java:373` — behoben in S30 (`docs/plan.md` §44)
+- [x] **KI-4 · Nicht gespeicherte/ausgeführte Änderung ohne Dialog:** nur Statuszeile in
   `ui/MainFrame.java:746`, `:887`, `:915`, `:931`, `:1420`, `:1656`, `:1660`; gar keine Meldung
-  beim Speichern der Einstellungen (`ui/MainFrame.java:1769`, `Main.java:176`)
-- [ ] **KI-5 · Weitere Fehler nur im Log, ohne Meldung:** `Main.java:75`, `:93`, `:210`,
-  `ui/ScheduleOverviewDialog.java:251`, `ui/MainFrame.java:1373`, `:1709`
+  beim Speichern der Einstellungen (`ui/MainFrame.java:1769`, `Main.java:176`) — behoben in S30 (`docs/plan.md` §44)
+- [x] **KI-5 · Weitere Fehler nur im Log, ohne Meldung:** `Main.java:75`, `:93`, `:210`,
+  `ui/ScheduleOverviewDialog.java:251`, `ui/MainFrame.java:1373`, `:1709` — behoben in S30 (`docs/plan.md` §44)
 - [x] **KI-6 · Stacktrace fehlt im Player:** `player/Player.java:139` und `:180-182` behalten nur
   `getMessage()` (kann `null` sein) — behoben in S29 (`docs/plan.md` §43)
 - [x] **KI-7 · Ursache geht verloren:** `MacroLinkException` nimmt keine `cause` an

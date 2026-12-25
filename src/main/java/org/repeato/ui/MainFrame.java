@@ -278,8 +278,7 @@ public class MainFrame extends JFrame {
             globalHook.start(controlCenter);
             globalHookActive = true;
         } catch (IllegalStateException e) {
-            log.warn("Globaler Eingabe-Hook konnte nicht registriert werden", e);
-            setStatus("Globale Hotkeys/Aufnahme nicht verfügbar: " + e.getMessage());
+            reportStatusFailure("Globale Hotkeys/Aufnahme nicht verfügbar: ", e);
         }
     }
 
@@ -330,7 +329,7 @@ public class MainFrame extends JFrame {
         if (!SettingsDialog.edit(this, settings, elementTree)) {
             return;
         }
-        trySaveSettings();
+        boolean saved = trySaveSettings();
         screenshotsCheckBox.setSelected(settings.screenshotsEnabled);
         hotkeys.rebind(settings.hotkeyBindings());
         updateHotkeyTooltips();
@@ -345,7 +344,9 @@ public class MainFrame extends JFrame {
         }
         compactModeMenuItem.setSelected(settings.compactMode);
 
-        setStatus("Einstellungen gespeichert");
+        if (saved) {
+            setStatus("Einstellungen gespeichert");
+        }
     }
 
     /** Autostart/Tray-Häkchen (`docs/plan.md` §13, §15) — beide standardmäßig aus. */
@@ -407,9 +408,7 @@ public class MainFrame extends JFrame {
             }
             return true;
         } catch (IOException e) {
-            log.warn("Autostart konnte nicht {} werden", enable ? "eingerichtet" : "entfernt", e);
-            JOptionPane.showMessageDialog(this, "Autostart konnte nicht geändert werden: " + e.getMessage(),
-                    "Fehler", JOptionPane.ERROR_MESSAGE);
+            reportFailure("Autostart konnte nicht geändert werden: ", e);
             return false;
         }
     }
@@ -731,7 +730,7 @@ public class MainFrame extends JFrame {
             schedules = scheduleStore.load();
             impact = DeletionImpact.of(target, store.listTree(), p -> store.load(p).macro(), schedules);
         } catch (IOException e) {
-            setStatus("Löschen nicht möglich: ", e);
+            reportFailure("Löschen nicht möglich: ", e);
             return;
         }
         boolean openMacroAffected = currentLoaded != null && impact.affects(currentLoaded.relativePath());
@@ -747,8 +746,7 @@ public class MainFrame extends JFrame {
         try {
             warning = removeFromDisk(target, permanent);
         } catch (IOException e) {
-            log.warn("Löschen von {} fehlgeschlagen", target.relativePath(), e);
-            setStatus("Löschen fehlgeschlagen: ", e);
+            reportFailure("Löschen von " + target.relativePath() + " fehlgeschlagen: ", e);
             return;
         }
         warning += removeSchedules(impact, schedules);
@@ -783,7 +781,7 @@ public class MainFrame extends JFrame {
             return "";
         } catch (IOException e) {
             log.warn("Zeitpläne konnten nach dem Löschen nicht bereinigt werden", e);
-            return " — Zeitpläne konnten nicht bereinigt werden: " + e.getMessage();
+            return ErrorText.describe(" — Zeitpläne konnten nicht bereinigt werden: ", e);
         }
     }
 
@@ -846,7 +844,7 @@ public class MainFrame extends JFrame {
         try {
             oldDescription = currentDescription(entry.relativePath());
         } catch (IOException e) {
-            setStatus("Makro konnte nicht geladen werden: ", e);
+            reportFailure("Makro konnte nicht geladen werden: ", e);
             return;
         }
         JTextField nameField = new JTextField(entry.name(), 24);
@@ -894,7 +892,7 @@ public class MainFrame extends JFrame {
             showRelocated(entry.relativePath(), newPath, "Umbenannt: " + newPath);
             return newPath;
         } catch (IOException e) {
-            setStatus("Umbenennen fehlgeschlagen: ", e);
+            reportFailure("Umbenennen fehlgeschlagen: ", e);
             return null;
         }
     }
@@ -922,7 +920,7 @@ public class MainFrame extends JFrame {
         } catch (ExternalChangeException e) {
             setStatus("Beschreibung nicht gespeichert — Datei wurde extern geändert, bitte Makro neu laden");
         } catch (IOException e) {
-            setStatus("Beschreibung konnte nicht gespeichert werden: ", e);
+            reportFailure("Beschreibung konnte nicht gespeichert werden: ", e);
         }
     }
 
@@ -938,7 +936,7 @@ public class MainFrame extends JFrame {
             Path newPath = store.move(entry.relativePath(), targetDir);
             showRelocated(entry.relativePath(), newPath, "Verschoben nach: " + newPath);
         } catch (IOException e) {
-            setStatus("Verschieben fehlgeschlagen: ", e);
+            reportFailure("Verschieben fehlgeschlagen: ", e);
         }
     }
 
@@ -979,7 +977,7 @@ public class MainFrame extends JFrame {
                 scheduler.reload();
             }
         } catch (IOException e) {
-            setStatus("Zeitplan-Einträge konnten nicht nachgezogen werden: ", e);
+            reportFailure("Zeitplan-Einträge konnten nicht nachgezogen werden: ", e);
         }
     }
 
@@ -1003,7 +1001,7 @@ public class MainFrame extends JFrame {
             reloadMacroStepCounts(roots);
             treeModel.setRoots(roots);
         } catch (IOException e) {
-            setStatus("Makrobaum konnte nicht gelesen werden: ", e);
+            reportStatusFailure("Makrobaum konnte nicht gelesen werden: ", e);
         }
     }
 
@@ -1059,8 +1057,7 @@ public class MainFrame extends JFrame {
         } catch (IOException e) {
             // Sonst spielte „Wiedergabe" das vorherige Makro, obwohl ein anderes markiert ist (`docs/plan.md` §39)
             unloadMacro();
-            log.warn("Makro {} konnte nicht geladen werden", entry.relativePath(), e);
-            setStatus("Makro konnte nicht geladen werden: ", e);
+            reportStatusFailure("Makro " + entry.relativePath() + " konnte nicht geladen werden: ", e);
         }
     }
 
@@ -1150,7 +1147,7 @@ public class MainFrame extends JFrame {
                     .filter(ref -> !ref.equals(self))
                     .toList();
         } catch (IOException e) {
-            setStatus("Makroliste konnte nicht gelesen werden: " + e.getMessage());
+            reportStatusFailure("Makroliste konnte nicht gelesen werden: ", e);
             return List.of();
         }
     }
@@ -1312,13 +1309,16 @@ public class MainFrame extends JFrame {
     private void startRecordingNow() {
         RecorderConfig config = new RecorderConfig(settings.mouseSampleIntervalMs, settings.mouseSampleDistancePx,
                 settings.screenshotWidth, settings.screenshotHeight);
-        recorder = new Recorder(new SystemClock(), screenCaptureForRecording(), config, elementProbeForRecording());
+        ScreenCapture screenCapture = screenCaptureForRecording();
+        // Eingeschaltet, aber nicht verfügbar (`docs/plan.md` §44) — abgeschaltet ist kein Hinweis wert
+        boolean screenshotsUnavailable = screenshotsCheckBox.isSelected() && screenCapture == ScreenCapture.NONE;
+        recorder = new Recorder(new SystemClock(), screenCapture, config, elementProbeForRecording());
         controlCenter.setRecorder(recorder);
         recording = true;
         recordButton.setText("■ Stopp Aufnahme");
         updateStartButtons();
         setState(TrayIconController.State.RECORDING);
-        setStatus("Aufnahme läuft …");
+        setStatus(screenshotsUnavailable ? "Aufnahme läuft … (ohne Klick-Screenshots)" : "Aufnahme läuft …");
         recordingBar = RecordingBar.show(stopRecordingHotkeyText(),
                 () -> stopRecording(StopSource.OWN_UI), this::discardRecording);
     }
@@ -1479,7 +1479,7 @@ public class MainFrame extends JFrame {
             selectMacro(relativePath);
             setStatus("Gespeichert: " + relativePath);
         } catch (IOException e) {
-            setStatus("Speichern fehlgeschlagen: ", e);
+            reportFailure("Speichern fehlgeschlagen: ", e);
         }
     }
 
@@ -1539,7 +1539,7 @@ public class MainFrame extends JFrame {
                     store::loadReference, elementTree);
             return true;
         } catch (AWTException e) {
-            setStatus("Wiedergabe nicht möglich (keine grafische Sitzung?): " + e.getMessage());
+            reportStatusFailure("Wiedergabe nicht möglich (keine grafische Sitzung?): ", e);
             updateStartButtons();
             stopButton.setEnabled(false);
             return false;
@@ -1580,7 +1580,8 @@ public class MainFrame extends JFrame {
                 try {
                     setStatus(describe(get()));
                 } catch (Exception e) {
-                    setStatus("Wiedergabe fehlgeschlagen: " + e.getMessage());
+                    log.error("Wiedergabe fehlgeschlagen", e);
+                    setStatus(ErrorText.describe("Wiedergabe fehlgeschlagen: ", e));
                 }
             }
         }.execute();
@@ -1734,11 +1735,11 @@ public class MainFrame extends JFrame {
                 setStatus("Überschrieben: " + currentLoaded.relativePath());
                 return true;
             } catch (IOException ex) {
-                setStatus("Speichern fehlgeschlagen: ", ex);
+                reportFailure("Speichern fehlgeschlagen: ", ex);
                 return false;
             }
         } catch (IOException e) {
-            setStatus("Speichern fehlgeschlagen: ", e);
+            reportFailure("Speichern fehlgeschlagen: ", e);
             return false;
         }
     }
@@ -1773,8 +1774,26 @@ public class MainFrame extends JFrame {
         statusLabel.setText(text);
     }
 
-    private void setStatus(String prefix, IOException e) {
-        setStatus(prefix + e.getMessage());
+    /**
+     * Eine Änderung wurde nicht gespeichert oder ausgeführt: Log und Dialog (`docs/VISION.md`,
+     * „Dem Nutzer melden", `docs/plan.md` §44).
+     */
+    private void reportFailure(String prefix, Exception e) {
+        ErrorDialog.show(this, log, prefix, e);
+    }
+
+    /** Laden, Anzeigen oder Nebenschritt gescheitert: Log und Statuszeile (`docs/plan.md` §44). */
+    private void reportStatusFailure(String prefix, Exception e) {
+        String text = ErrorText.describe(prefix, e);
+        log.warn("{}", text, e);
+        setStatus(text);
+    }
+
+    /** Hinweise aus dem Programmstart (`docs/plan.md` §44, KI-5), gemeinsam in einer Statuszeile. */
+    public void reportStartupNotices(List<String> notices) {
+        if (!notices.isEmpty()) {
+            setStatus(String.join(" · ", notices));
+        }
     }
 
     private void onThemeToggled(boolean dark) {
@@ -1787,7 +1806,7 @@ public class MainFrame extends JFrame {
         try {
             UIManager.setLookAndFeel(dark ? new FlatDarkLaf() : new FlatLightLaf());
         } catch (javax.swing.UnsupportedLookAndFeelException e) {
-            log.warn("Theme konnte nicht gesetzt werden", e);
+            reportStatusFailure("Theme konnte nicht gesetzt werden: ", e);
             return;
         }
         RepeatoTheme.apply(dark);
@@ -1842,12 +1861,17 @@ public class MainFrame extends JFrame {
                 });
     }
 
-    /** Bündelt das wiederkehrende Speichern-mit-Logging (`docs/plan.md` §15) für die einfachen Ansicht-/Verhalten-Umschalter. */
-    private void trySaveSettings() {
+    /**
+     * Bündelt das wiederkehrende Speichern (`docs/plan.md` §15, §44) für Einstellungen-Dialog und
+     * Umschalter. Liefert {@code false}, wenn nicht gespeichert wurde; der Fehler ist dann schon gemeldet.
+     */
+    private boolean trySaveSettings() {
         try {
             settingsStore.save(settings);
+            return true;
         } catch (IOException e) {
-            log.warn("Einstellungen konnten nicht gespeichert werden", e);
+            reportFailure("Einstellungen konnten nicht gespeichert werden: ", e);
+            return false;
         }
     }
 }

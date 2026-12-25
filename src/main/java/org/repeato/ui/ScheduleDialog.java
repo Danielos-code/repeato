@@ -16,7 +16,6 @@ import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
@@ -123,9 +122,7 @@ final class ScheduleDialog extends JDialog {
         try {
             return scheduleStore.load();
         } catch (IOException e) {
-            log.warn("Zeitplan konnte nicht geladen werden", e);
-            JOptionPane.showMessageDialog(this, "Zeitplan konnte nicht geladen werden: " + e.getMessage(),
-                    "Fehler", JOptionPane.ERROR_MESSAGE);
+            ErrorDialog.show(this, log, "Zeitplan konnte nicht geladen werden: ", e);
             return new ArrayList<>();
         }
     }
@@ -166,9 +163,7 @@ final class ScheduleDialog extends JDialog {
             scheduleStore.save(combined);
             scheduler.reload();
         } catch (IOException e) {
-            log.warn("Zeitplan konnte nicht gespeichert werden", e);
-            JOptionPane.showMessageDialog(this, "Zeitplan konnte nicht gespeichert werden: " + e.getMessage(),
-                    "Fehler", JOptionPane.ERROR_MESSAGE);
+            ErrorDialog.show(this, log, "Zeitplan konnte nicht gespeichert werden: ", e);
         }
     }
 }

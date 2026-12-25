@@ -22,6 +22,7 @@ import org.repeato.settings.Settings;
 import org.repeato.settings.SettingsStore;
 import org.repeato.store.LoadedMacro;
 import org.repeato.store.Store;
+import org.repeato.ui.ErrorText;
 import org.repeato.ui.MainFrame;
 import org.repeato.ui.Tooltips;
 import org.repeato.ui.theme.RepeatoTheme;
@@ -36,6 +37,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.Executors;
@@ -57,8 +60,10 @@ public final class Main {
 
         // Einstellungen zuerst laden (S9, `docs/plan.md` §15) — Arbeitsverzeichnis und
         // Hotkey-Belegung müssen feststehen, bevor Store bzw. HotkeyDispatcher gebaut werden.
+        // Startfehler erscheinen nach dem Aufbau in der Statuszeile (`docs/plan.md` §44, KI-5).
+        List<String> startupNotices = new ArrayList<>();
         SettingsStore settingsStore = new SettingsStore(Store.defaultRoot());
-        Settings settings = loadSettingsForStartup(settingsStore);
+        Settings settings = loadSettingsForStartup(settingsStore, startupNotices);
 
         boolean dark = settings.isDarkTheme();
         try {
@@ -75,6 +80,7 @@ public final class Main {
             store.ensureInitialized();
         } catch (IOException e) {
             log.error("Makroverzeichnis konnte nicht angelegt werden", e);
+            startupNotices.add(ErrorText.describe("Makroverzeichnis konnte nicht angelegt werden: ", e));
         }
 
         HotkeyDispatcher hotkeys = new HotkeyDispatcher(settings.hotkeyBindings());
@@ -93,6 +99,7 @@ public final class Main {
             scheduler.reload();
         } catch (IOException e) {
             log.error("Zeitplan konnte nicht geladen werden", e);
+            startupNotices.add(ErrorText.describe("Zeitplan konnte nicht geladen werden: ", e));
         }
         startSchedulerTicking(scheduler);
 
@@ -102,8 +109,9 @@ public final class Main {
             frameRef.set(frame);
             frame.installGlobalHook();
             frame.installTray();
-            showFirstRunHintIfNeeded(frame, settingsStore, settings);
-            showWaylandHintIfNeeded(frame, settingsStore, settings);
+            showFirstRunHintIfNeeded(frame, settingsStore, settings, startupNotices);
+            showWaylandHintIfNeeded(frame, settingsStore, settings, startupNotices);
+            frame.reportStartupNotices(startupNotices);
             if (!settings.startMinimizedToTray) {
                 frame.openPrimaryWindow();
             }
@@ -133,7 +141,8 @@ public final class Main {
      * Passwörter im Klartext als auch Klick-Screenshots ab, statt zwei separate Dialoge zu
      * zeigen. Läuft auf dem EDT, nachdem der Frame gebaut, aber bevor er sichtbar ist.
      */
-    private static void showFirstRunHintIfNeeded(MainFrame frame, SettingsStore settingsStore, Settings settings) {
+    private static void showFirstRunHintIfNeeded(MainFrame frame, SettingsStore settingsStore, Settings settings,
+                                                 List<String> startupNotices) {
         if (settings.firstRunHintShown) {
             return;
         }
@@ -143,14 +152,15 @@ public final class Main {
                         + "Klick-Screenshots (abschaltbar) legen Bildschirminhalt als Bilddatei ab.",
                 "Hinweis zu Repeato", JOptionPane.INFORMATION_MESSAGE);
         settings.firstRunHintShown = true;
-        saveSettings(settingsStore, settings);
+        saveSettings(settingsStore, settings, startupNotices);
     }
 
     /**
      * Hinweis unter Wayland (`docs/plan.md` §34): Fenster geht auf, Aufnahme und Wiedergabe
      * aber nicht. Erscheint bei jedem Start, bis der Nutzer „Nicht mehr anzeigen" wählt.
      */
-    private static void showWaylandHintIfNeeded(MainFrame frame, SettingsStore settingsStore, Settings settings) {
+    private static void showWaylandHintIfNeeded(MainFrame frame, SettingsStore settingsStore, Settings settings,
+                                                List<String> startupNotices) {
         if (!WaylandHint.shouldShow(System.getProperty("os.name", ""), System.getenv(), settings.waylandHintDismissed)) {
             return;
         }
@@ -167,15 +177,19 @@ public final class Main {
             return;
         }
         settings.waylandHintDismissed = true;
-        saveSettings(settingsStore, settings);
+        saveSettings(settingsStore, settings, startupNotices);
     }
 
-    /** Ein nicht gespeicherter Hinweis-Status ist keinen Startabbruch wert — er erscheint dann erneut. */
-    private static void saveSettings(SettingsStore settingsStore, Settings settings) {
+    /**
+     * Ein nicht gespeicherter Hinweis-Status ist keinen Startabbruch wert — er erscheint dann erneut.
+     * Deshalb nur ein Hinweis in der Statuszeile statt eines Dialogs (`docs/plan.md` §44).
+     */
+    private static void saveSettings(SettingsStore settingsStore, Settings settings, List<String> startupNotices) {
         try {
             settingsStore.save(settings);
         } catch (IOException e) {
             log.warn("Einstellungen konnten nicht gespeichert werden", e);
+            startupNotices.add(ErrorText.describe("Einstellungen konnten nicht gespeichert werden: ", e));
         }
     }
 
@@ -205,11 +219,12 @@ public final class Main {
         executor.scheduleWithFixedDelay(scheduler::tick, 20, 20, TimeUnit.SECONDS);
     }
 
-    private static Settings loadSettingsForStartup(SettingsStore settingsStore) {
+    private static Settings loadSettingsForStartup(SettingsStore settingsStore, List<String> startupNotices) {
         try {
             return settingsStore.load();
         } catch (IOException e) {
             log.warn("Einstellungen konnten nicht geladen werden, nutze Standardwerte", e);
+            startupNotices.add(ErrorText.describe("Einstellungen nicht lesbar, Standardwerte genutzt: ", e));
             return new Settings();
         }
     }

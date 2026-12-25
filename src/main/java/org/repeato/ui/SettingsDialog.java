@@ -8,6 +8,8 @@ import org.repeato.ui.theme.RepeatoTheme;
 import org.repeato.ui.widgets.Paints;
 import org.repeato.ui.widgets.SegmentedControl;
 import org.repeato.ui.widgets.ToggleSwitch;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -69,6 +71,8 @@ import java.util.function.BiConsumer;
  * Mockup gibt es nicht (`docs/plan.md` §6, bewusst „Future, nicht im MVP").
  */
 final class SettingsDialog extends JDialog {
+
+    private static final Logger log = LoggerFactory.getLogger(SettingsDialog.class);
 
     /**
      * Eine Kategorie der linken Navigation, mit ihrem eigenen Feld-Aufbau verknüpft — ersetzt
@@ -370,7 +374,8 @@ final class SettingsDialog extends JDialog {
         try {
             elementTree.setAccessibilityEnabled(enable);
         } catch (RuntimeException e) {
-            JOptionPane.showMessageDialog(this, "Die Barrierefreiheit ließ sich nicht umschalten: " + e.getMessage(),
+            log.warn("Barrierefreiheit ließ sich nicht umschalten", e);
+            JOptionPane.showMessageDialog(this, ErrorText.describe("Die Barrierefreiheit ließ sich nicht umschalten: ", e),
                     "Einstellungen", JOptionPane.WARNING_MESSAGE);
             return;
         }

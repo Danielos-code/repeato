@@ -2916,3 +2916,149 @@ starten. In der Statuszeile steht die gewohnte Meldung, im Log
 - Exceptions, die ein `SwingWorker` oder ein `ScheduledExecutorService` im `Future` festhält,
   erreichen den Handler nicht. Der Scheduler fängt seit S23 selbst. Die Wiedergabe-`SwingWorker`
   in `MainFrame` gehört zu S30.
+
+## 44. Fehler & Logging nachziehen, Teil UI (S30, ab 2026-12-23)
+
+Behebt KI-3 bis KI-5: In der UI und beim Start gefangene Fehler, die nicht geloggt oder dem
+Nutzer nicht gemeldet werden (`docs/VISION.md`, „Dem Nutzer melden“). Fortsetzung von §43.
+Bestandsaufnahme auf `04635a8`, Pfade relativ zu `src/main/java/org/repeato/`.
+
+### Zwei zentrale Meldewege in `MainFrame`
+
+- `reportFailure(String was, Exception e)`: `log.warn` mit Exception, dann Fehlerdialog
+  (Titel „Fehler“, `ERROR_MESSAGE`, wie schon beim Autostart). Für Änderungen, die nicht
+  gespeichert oder ausgeführt wurden.
+- `reportStatusFailure(String was, Exception e)`: `log.warn` mit Exception, dann Statuszeile. Für
+  Laden und Anzeigen, nicht verfügbare Funktionen und gescheiterte Nebenschritte.
+- Beide ersetzen `setStatus(String prefix, IOException e)`. Dieser Helfer entfällt, damit es
+  keinen Meldeweg ohne Log-Eintrag mehr gibt.
+- Entscheidung: zwei private Methoden statt einer eigenen Melder-Klasse. Eine Klasse würde nur
+  `JOptionPane` und `statusLabel` umhüllen, also Swing-Verdrahtung, die sich ohnehin nicht
+  automatisiert testen lässt. Das löst kein konkretes Problem (CLAUDE.md: im Zweifel einfacher).
+- Nachgezogen im Refactoring (2026-12-25): Der Weg „Log und Dialog“ stand danach sechsmal da, weil
+  auch `ScheduleDialog` und `ScheduleOverviewDialog` ihn brauchen. Er liegt jetzt in der statischen
+  Methode `ui/ErrorDialog.show(parent, log, prefix, e)`, die auch `reportFailure` nutzt. Der Logger
+  kommt vom Aufrufer, damit im Log die richtige Klasse steht. Die Statuszeile bleibt privat in `MainFrame`.
+- Neue reine Textklasse `ui/ErrorText` (ohne Swing, wie `HtmlText`):
+  `ErrorText.describe(String prefix, Throwable e)`. Ist `e` eine `ExecutionException` mit Ursache,
+  wird die Ursache beschrieben. Hat die Exception keine oder nur eine leere Nachricht, steht ihr
+  einfacher Klassenname da. „Fehler: null“ verschwindet so auch aus der UI (wie §43 für den Player).
+
+### KI-3 und KI-4 · Dialog, weil eine Änderung nicht gespeichert oder ausgeführt wurde
+
+- `deleteEntry`: Vorprüfung („Löschen nicht möglich“) und Ausführung („Löschen fehlgeschlagen“).
+- `editNameAndDescription`: Umbenennen fehlgeschlagen, Beschreibung nicht gespeichert.
+  Bricht schon das Lesen der alten Beschreibung ab, öffnet sich der Bearbeiten-Dialog nicht: auch
+  das wird per Dialog gemeldet, weil der Nutzer eine Änderung angestoßen hat.
+- Verschieben fehlgeschlagen; Zeitplan-Einträge nach Umbenennen oder Verschieben nicht
+  nachgezogen. Hier ist ein Dialog nötig, weil sonst verwaiste Einträge unbemerkt zurückbleiben.
+- Aufnahme speichern, Speichern, Überschreiben nach externer Änderung.
+- `trySaveSettings` (Theme, Kompaktmodus, Autostart-Schalter, Einstellungen-Dialog): Bisher nur
+  Log, künftig Dialog. Liefert `true`/`false`, und „Einstellungen gespeichert“ erscheint nur bei Erfolg.
+
+### KI-3 · Statuszeile, jetzt mit Log-Eintrag
+
+- Makrobaum lesen, Makro laden, Makroliste für `RUN_MACRO` lesen.
+- Wiedergabe ohne grafische Sitzung (`AWTException` beim Anlegen des `Player`).
+- Wiedergabe-`SwingWorker.done()`: `get()` wirft eine `ExecutionException`. Sie wird mit
+  `log.error` geloggt (VISION: Wiedergabe gescheitert), die Statuszeile zeigt die Ursache.
+- Gelöscht, aber Screenshot-Ordner oder Zeitpläne nicht bereinigt: bleibt beim Warnungs-Zusatz
+  in der Statuszeile, der Log-Eintrag existiert schon (Hauptaktion gelungen, Nebenschritt gescheitert).
+- Klick-Screenshots nicht verfügbar: Das Log gibt es schon. Neu ist der Statustext „Aufnahme läuft …
+  (ohne Klick-Screenshots)“, damit der Nutzer nicht erst nach der Aufnahme merkt, dass Bilder fehlen.
+- `SettingsDialog.applyAccessibilitySwitch`: Der Dialog bleibt, dazu kommt `log.warn` mit Exception.
+  Die Klasse bekommt dafür einen Logger.
+
+- Bei der Umsetzung mitgenommen, weil es dieselbe Regel ist: Theme nicht setzbar (bisher nur Log)
+  geht jetzt auch in die Statuszeile. Die schon gemeldeten Stellen (globaler Hook, Zeitpläne nach
+  dem Löschen, Fehlerdialoge in `ScheduleDialog` und `ScheduleOverviewDialog`) bauen ihren Text
+  über `ErrorText`, damit dort ebenfalls nie „null“ steht.
+
+### KI-5 · Startfehler sichtbar machen
+
+- `Main`: Makroverzeichnis nicht angelegt, Zeitplan nicht geladen, Einstellungen nicht lesbar
+  (Standardwerte genutzt). `Main` loggt wie bisher und sammelt je einen kurzen Hinweis in einer
+  Liste. `MainFrame.reportStartupNotices(List<String>)` zeigt sie nach dem Aufbau in der
+  Statuszeile, mehrere mit „ · “ verbunden. Entscheidung Statuszeile statt Dialog: Die App läuft
+  weiter, keine Änderung des Nutzers ist verloren gegangen, und ein Dialog vor dem ersten Fenster
+  stört den Start aus dem Tray (VISION: „Laden gescheitert“ → Statuszeile).
+- `Main.saveSettings` (Status „Hinweis gezeigt“ nicht gespeichert): ebenfalls Hinweis in der
+  Statuszeile. Der Hinweis wurde gezeigt, nur der Nebenschritt ist gescheitert, er erscheint beim
+  nächsten Start erneut.
+- `ScheduleOverviewDialog.populateMacroCombo`: Dialog, weil die Übersicht keine Statuszeile hat.
+
+### Tests (TDD)
+
+- `ErrorTextTest`: Präfix plus Nachricht; `null`-Nachricht und leere Nachricht ergeben den
+  Klassennamen; `ExecutionException` mit Ursache beschreibt die Ursache, ohne Ursache sich selbst.
+- Alles andere ist Swing-Verdrahtung (Architekturregel 4) und wird manuell abgenommen. Die
+  Branch-Coverage im testbaren Kern betrifft nur `ErrorText`.
+
+### Manuelle Abnahme
+
+In der Xorg-Sitzung oder unter Windows (dort statt `chmod` Eigenschaften → „Schreibgeschützt“ bzw.
+Sicherheit). Repeato bauen und starten: `mvn package`, dann `java -jar target/repeato-*.jar`. Ein
+zweites Terminal zeigt das Log mit: `tail -f ~/.repeato/logs/repeato.log`. Bei jedem Fehlerfall steht
+dort eine `WARN`- oder `ERROR`-Zeile mit derselben Meldung, darunter der Stacktrace (`at …`-Zeilen).
+
+**Vorbereitung (einmal):** Einstellungen sichern und ein Testmakro in eine eigene Kategorie legen.
+
+```bash
+cp ~/.repeato/settings.json ~/settings.json.bak
+test -f ~/.repeato/schedule.json && cp ~/.repeato/schedule.json ~/schedule.json.bak
+mkdir -p ~/.repeato/macros/Abnahme ~/.repeato/macros/Ziel
+```
+
+In Repeato ein kurzes Makro aufnehmen (zwei Klicks genügen), als `test` speichern und, falls es nicht schon in `Abnahme` liegt, per Rechtsklick → „Verschieben…“ dorthin legen.
+
+**1 · Speichern scheitert → Dialog**
+1. `chmod a-w ~/.repeato/macros/Abnahme/test.macro.json`
+2. `test` im Baum wählen, im Schritt-Editor einen Wert ändern (etwa eine Wartezeit), „Speichern“.
+3. Erwartet: Dialog „Fehler“ mit „Speichern fehlgeschlagen: … (Keine Berechtigung)“.
+4. Im selben Zustand „Name und Beschreibung…“ (Rechtsklick auf `test`), nur die Beschreibung
+   ändern, OK. Erwartet: Dialog „Beschreibung konnte nicht gespeichert werden: …“.
+5. Zurücksetzen: `chmod u+w ~/.repeato/macros/Abnahme/test.macro.json`
+
+**2 · Umbenennen, Verschieben, Löschen scheitern → Dialog**
+1. `chmod a-w ~/.repeato/macros/Abnahme` (sperrt den Ordner, nicht die Datei)
+2. Rechtsklick auf `test` → „Name und Beschreibung…“, neuen Namen eingeben, OK.
+   Erwartet: Dialog „Umbenennen fehlgeschlagen: …“, im Baum heißt das Makro weiter `test`.
+3. Rechtsklick → „Verschieben…“, Ziel `Ziel`. Erwartet: Dialog „Verschieben fehlgeschlagen: …“.
+4. Rechtsklick → „Löschen…“, bestätigen. Erwartet: Dialog „Löschen von Abnahme/test.macro.json
+   fehlgeschlagen: …“, das Makro bleibt im Baum.
+5. Zurücksetzen: `chmod u+w ~/.repeato/macros/Abnahme`
+
+**3 · Einstellungen nicht speicherbar → Dialog, kein falscher Erfolg**
+1. `chmod a-w ~/.repeato/settings.json`
+2. Menü „Ansicht“ → „Dunkles Thema“ umschalten. Erwartet: Das Theme wechselt, danach Dialog
+   „Einstellungen konnten nicht gespeichert werden: …“.
+3. Menü „Einstellungen“ → „Einstellungen…“, einen Wert ändern, „Speichern“. Erwartet: derselbe
+   Dialog, und die Statuszeile zeigt **nicht** „Einstellungen gespeichert“.
+4. Repeato beenden, `chmod u+w ~/.repeato/settings.json`
+
+**4 · Kaputte Einstellungen beim Start → Statuszeile**
+1. `echo '{ kaputt' > ~/.repeato/settings.json`, Repeato starten.
+2. Erwartet: Die App startet mit Standardwerten. Der Erststart-Hinweis kann erscheinen, weil dessen
+   Merker auch zurückgesetzt ist. Danach steht in der Statuszeile „Einstellungen nicht lesbar,
+   Standardwerte genutzt: …“.
+3. Repeato beenden, `cp ~/settings.json.bak ~/.repeato/settings.json`
+
+**5 · Kaputter Zeitplan beim Start → Statuszeile**
+1. `echo '{ kaputt' > ~/.repeato/schedule.json`, Repeato starten.
+2. Erwartet: Statuszeile „Zeitplan konnte nicht geladen werden: …“. Öffnet man „Zeitplan“ →
+   „Zeitplan-Übersicht…“, kommt wie bisher der Fehlerdialog, jetzt ohne „null“.
+3. Repeato beenden. Gibt es `~/schedule.json.bak`: `cp ~/schedule.json.bak ~/.repeato/schedule.json`,
+   sonst (vorher kein Zeitplan) `rm ~/.repeato/schedule.json`.
+
+**6 · Normalbetrieb ohne neue Meldungen**
+1. Repeato normal starten: Statuszeile ohne Fehlerhinweis, kein zusätzlicher Dialog.
+2. `test` ändern und speichern, umbenennen, nach `Ziel` verschieben, abspielen, Theme umschalten:
+   jeweils die gewohnte Erfolgsmeldung, kein Fehlerdialog, im Log keine neue `WARN`-Zeile.
+3. Aufräumen: `test` in Repeato löschen (nimmt den Screenshot-Ordner `test.thumbs` mit), dann
+   `rmdir ~/.repeato/macros/Abnahme ~/.repeato/macros/Ziel` und `rm -f ~/settings.json.bak ~/schedule.json.bak`.
+
+### Bewusst nicht enthalten
+
+- KI-10 (`.env` in `.gitignore`), KI-13, KI-16 bis KI-18.
+- Kein Meldungsverlauf: Die Statuszeile zeigt weiter nur den letzten Stand, ältere Meldungen stehen im Log.
+- Keine Meldung aus dem `UncaughtExceptionHandler` (§43).
