@@ -1,0 +1,44 @@
+# Baut bei einem Versions-Tag das .deb und legt einen Release-Entwurf an (docs/plan.md §46).
+# Veröffentlicht wird von Hand.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  deb:
+    # Bewusst nicht ubuntu-latest: jpackage leitet die Paketabhängigkeiten vom Build-System
+    # ab, das Paket soll auch auf Ubuntu 24.04 installierbar sein.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Read version from pom.xml
+        run: echo "VERSION=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)" >> "$GITHUB_ENV"
+      - name: Check that the tag matches the version
+        run: packaging/check-tag.sh "$GITHUB_REF_NAME" "$VERSION"
+      - name: Run tests, build JAR and lint with PMD
+        run: mvn -B verify
+      # jpackage übergeht Bibliotheken, die hier nicht installiert sind; check-deb.sh prüft das.
+      - name: Install libraries needed to detect package dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fakeroot libasound2t64 libx11-6 libxext6 libxi6 libxrender1 libxtst6
+      - name: Build .deb
+        run: packaging/build-deb.sh
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" "target/installer/repeato_${VERSION}_amd64.deb"
+          --repo "$GITHUB_REPOSITORY" --title "Repeato $VERSION" --draft --verify-tag --generate-notes
