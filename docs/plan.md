@@ -1183,8 +1183,8 @@ bereits manuell testet (`CLAUDE.md`, Abschnitt „Entwicklungsumgebung“). Eine
   `.gitignore` ausgeschlossen — Build-Artefakte gehören nicht in die Commit-Historie). Statt
   dessen als Anhang an ein GitHub Release: `gh release create v<version>
   target/installer/Repeato-<version>.exe`. Release `v0.1.0` ist so angelegt
-  (https://github.com/Danielos-code/repeato/releases/tag/v0.1.0); das Repo ist privat, der
-  Link ist also nur für eingeladene Collaborators sichtbar.
+  (https://github.com/Danielos-code/repeato/releases/tag/v0.1.0); das Repo ist
+  öffentlich (Stand 2026-12-30), veröffentlichte Releases kann also jeder herunterladen.
 
 ### Bewusst nicht enthalten
 
@@ -1193,7 +1193,7 @@ bereits manuell testet (`CLAUDE.md`, Abschnitt „Entwicklungsumgebung“). Eine
 | **Code-Signing** | Kein Zertifikat vorhanden. Windows SmartScreen zeigt beim ersten Start eine Warnung — hinnehmbar für den Eigenbedarf, kein Vertriebsprodukt. |
 | **Auto-Update-Mechanismus** | `jpackage` liefert keinen mit; ein eigener wäre deutlich mehr Aufwand als der Nutzen für ein Einzelplatz-Tool rechtfertigt. |
 | **Linux-/macOS-Pakete** | Siehe oben — bleibt unter „Nahe dran“ in §21, nicht Teil dieses Abschnitts. |
-| **CI-Automatisierung des Windows-Builds (CD)** | Automatischer Installer-Build/-Release bei jedem Tag bräuchte einen `windows-latest`-Runner samt WiX-Setup — Aufwand steht für ein Projekt mit seltenen Releases (privat/Familie) nicht im Verhältnis zum Nutzen. Der Nutzer baut den Installer weiterhin manuell, analog zur bestehenden manuellen Abnahme. Reines CI für die Testsuite (ohne Installer-Build) ist seit 2026-09-13 eingerichtet, siehe §25. |
+| **CI-Automatisierung des Windows-Builds (CD)** | Automatischer Installer-Build/-Release bei jedem Tag bräuchte einen `windows-latest`-Runner samt WiX-Setup — Aufwand steht für ein Projekt mit seltenen Releases (privat/Familie) nicht im Verhältnis zum Nutzen. Der Nutzer baut den Installer weiterhin manuell, analog zur bestehenden manuellen Abnahme. Reines CI für die Testsuite (ohne Installer-Build) ist seit 2026-09-13 eingerichtet, siehe §25. Für das Linux-Paket seit S32 automatisiert, siehe §46. |
 
 ### Nachzuziehende Änderungen bei Umsetzung
 
@@ -1232,7 +1232,8 @@ Bildschirm läuft.
   `packaging/check-modules.sh` gegen das Fat-JAR. Ein Installer wird weiterhin nicht gebaut.
   **Seit S31 (§45):** `mvn -B verify`, damit auch PMD läuft.
 - Kein Installer-Build, kein Release-Automatismus — das bleibt bewusst Handarbeit
-  (Begründung siehe §24, „Bewusst nicht enthalten").
+  (Begründung siehe §24, „Bewusst nicht enthalten"). **Seit S32 (§46):** Das `.deb` und ein
+  Release-Entwurf entstehen per Tag, der Windows-Installer bleibt Handarbeit.
 - README trägt seither den Live-Badge
   `https://github.com/Danielos-code/repeato/actions/workflows/test.yml/badge.svg`.
 
@@ -2204,7 +2205,7 @@ deutschen Namen „Ubuntu unter Xorg" und zusätzlich mit dem englischen.
 | AppImage, `.rpm`, Snap, Flatpak | Siehe Formatentscheidung oben. Flatpak und Snap sandboxen zusätzlich die Eingabe, das verträgt sich nicht mit globalen Hooks. |
 | Eigenes APT-Repository | Ein einzelnes `.deb` aus dem GitHub-Release reicht für den Eigenbedarf. Updates bedeuten: neues `.deb` herunterladen und installieren. |
 | Paket-Signatur | Wie Code-Signing in §24: kein Vertriebsprodukt. |
-| `.deb`-Build in CI | Wäre auf `ubuntu-latest` anders als bei Windows günstig möglich. Releases sind aber selten, und der Build ist ein einziger Skriptaufruf. Kann später additiv kommen. |
+| `.deb`-Build in CI (**seit S32 umgesetzt, §46**) | Wäre auf `ubuntu-latest` anders als bei Windows günstig möglich. Releases sind aber selten, und der Build ist ein einziger Skriptaufruf. Kann später additiv kommen. |
 | arm64-Paket | `jpackage` baut nur für die eigene Architektur. Es gibt kein arm64-Zielgerät. |
 
 ### Umsetzungsschritte (S18)
@@ -3095,3 +3096,50 @@ App ändert sich nicht.
 
 `mvn verify`, dann `java -jar target/repeato-*.jar` in der Xorg-Sitzung: ein Makro aufnehmen und
 abspielen. Erwartet: alles wie bisher.
+
+---
+
+## 46. CD, Teil Linux: Release-Entwurf mit `.deb` per Tag (S32, ab 2026-12-30)
+
+Ein gepushter Tag `v<version>` erzeugt auf GitHub einen Release-Entwurf mit fertigem `.deb`.
+Veröffentlicht wird weiter von Hand. Am Verhalten der App ändert sich nichts.
+
+### Ablauf (`.github/workflows/release.yml`)
+
+1. Auslöser sind nur Tags `v*`. Schreibrecht (`contents: write`) hat nur dieser Workflow, ein
+   eigenes Secret braucht er nicht. `test.yml` ist ausdrücklich auf Leserechte beschränkt, weil das
+   Repo öffentlich ist.
+2. `packaging/check-tag.sh` vergleicht den Tag mit der Version in der `pom.xml`.
+3. `mvn -B verify`, danach `packaging/build-deb.sh`. Das Skript ruft am Ende
+   `packaging/check-deb.sh` auf, die Prüfung gilt damit auch für lokale Builds.
+4. `gh release create --draft --verify-tag --generate-notes` mit dem `.deb` als Anhang.
+
+### Entscheidungen
+
+- **Fest `ubuntu-24.04` statt `ubuntu-latest`:** `latest` ist inzwischen 26.04. `jpackage` leitet die
+  Paketabhängigkeiten vom Build-System ab, das Paket soll auch auf Rechner A (24.04) installierbar sein.
+- **Abhängigkeiten absichern:** `jpackage` übergeht Bibliotheken, die auf dem Build-System fehlen. Der
+  Workflow installiert sie deshalb vor dem Build, und `check-deb.sh` bricht ab, wenn eine im Paket
+  fehlt. Die Liste stammt aus `objdump` über die gebündelte Runtime und `libJNativeHook.so`.
+- **Prüfungen als Skripte**, damit sie lokal testbar sind. `packaging/test-checks.sh` testet beide mit
+  passenden und falschen Eingaben und läuft auch in der CI (`test.yml`).
+- **Entwurf statt Veröffentlichung:** Das Paket lässt sich vorher testen und die Windows-`.exe` von
+  Hand anhängen.
+- **Version 0.4.0:** `v0.3.0` ist vergeben, seitdem kamen `CLICK_ELEMENT` und viele Bugfixes dazu.
+- Keine fremde Release-Action: `gh` ist auf dem Runner vorhanden.
+- **`master` ist per Branch-Ruleset geschützt** (vom Nutzer angelegt 2026-12-30): Merge nur per PR
+  mit grünem Check `test`. Wird der Job in `test.yml` umbenannt, muss das Ruleset mitziehen.
+  Der Release-Workflow prüft nicht, ob ein Tag auf `master` liegt, sonst ginge kein Test-Tag auf
+  dem Slice-Branch.
+
+### Bewusst nicht enthalten
+
+- Windows-Installer per CD (eigener Slice), Paket-Signatur, APT-Repository, automatische
+  Versionserhöhung.
+
+### Manuelle Abnahme
+
+- Test-Tag `v0.4.0` auf dem Slice-Branch: Der Entwurf erscheint mit `repeato_0.4.0_amd64.deb`.
+- Dieses `.deb` auf 24.04 und 26.04 installieren, in der Xorg-Sitzung ein Makro aufnehmen und abspielen.
+- Falscher Tag `v9.9.9`: Der Workflow bricht ab, es entsteht kein Entwurf.
+- Danach Test-Tags und Entwurf löschen. Der echte Tag `v0.4.0` kommt nach dem Merge auf `master`.

@@ -15,9 +15,9 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 
 | | |
 |---|---|
-| **Aktiver Slice** | S31 · Echter Linter (PMD) statt reiner Kompilierprüfung — abgenommen 2026-12-25, refactored; PR und CI offen |
-| **Zuletzt abgeschlossen** | S30 · Fehler & Logging nachziehen, Teil UI (abgenommen 2026-12-25, PR #10, CI grün); davor S29 · Fehler & Logging nachziehen, Teil Kern (abgenommen 2026-12-22, PR #9, CI grün); davor S28 · Bugfix Rechtsklick wird als Rechtsklick aufgenommen (abgenommen 2026-12-22, PR #8); davor S27 · Bugfix Aufnahme behält Pausen am Anfang und Ende (abgenommen 2026-12-22); davor S26 · Bugfix geplanter Lauf nur, wenn Repeato frei ist (abgenommen 2026-12-21); davor S22 · `CLICK_ELEMENT` Aufnahme (abgenommen 2026-12-21); davor S25 · Bugfix Wiedergabe des falschen Makros (abgenommen 2026-12-21); davor S24 · Bugfix unvollständige Dateien (abgenommen 2026-12-21); davor S23 · Bugfix Dateirechte und Zeitplaner (abgenommen 2026-12-21); davor S21 · `CLICK_ELEMENT` Wiedergabe (abgenommen 2026-12-18); davor S20 · AT-SPI-Spike und S19 · Bugfix Umbenennen (2026-12-18); davor S14, S18 und Zusammenführung mit dem GitHub-Stand (abgenommen 2026-12-18) |
-| **Nächster Schritt** | S31: PR, CI; danach S32 (CD, Teil Linux: Release-Entwurf mit `.deb` per Tag) planen, KI-21 später |
+| **Aktiver Slice** | S32 · CD, Teil Linux: Release-Entwurf mit `.deb` per Tag — implementiert, lokal geprüft; Abnahme auf GitHub offen |
+| **Zuletzt abgeschlossen** | S31 · Echter Linter (PMD) statt reiner Kompilierprüfung (abgenommen 2026-12-25, PR #11, CI grün); davor S30 · Fehler & Logging nachziehen, Teil UI (abgenommen 2026-12-25, PR #10, CI grün); davor S29 · Fehler & Logging nachziehen, Teil Kern (abgenommen 2026-12-22, PR #9, CI grün); davor S28 · Bugfix Rechtsklick wird als Rechtsklick aufgenommen (abgenommen 2026-12-22, PR #8); davor S27 · Bugfix Aufnahme behält Pausen am Anfang und Ende (abgenommen 2026-12-22); davor S26 · Bugfix geplanter Lauf nur, wenn Repeato frei ist (abgenommen 2026-12-21); davor S22 · `CLICK_ELEMENT` Aufnahme (abgenommen 2026-12-21); davor S25 · Bugfix Wiedergabe des falschen Makros (abgenommen 2026-12-21); davor S24 · Bugfix unvollständige Dateien (abgenommen 2026-12-21); davor S23 · Bugfix Dateirechte und Zeitplaner (abgenommen 2026-12-21); davor S21 · `CLICK_ELEMENT` Wiedergabe (abgenommen 2026-12-18); davor S20 · AT-SPI-Spike und S19 · Bugfix Umbenennen (2026-12-18); davor S14, S18 und Zusammenführung mit dem GitHub-Stand (abgenommen 2026-12-18) |
+| **Nächster Schritt** | S32: Test-Tag auf dem Slice-Branch, Abnahme, Refactoring, PR, CI; KI-21 später |
 | **Blockiert durch** | nichts |
 | **CI** | `.github/workflows/test.yml` führt seit 2026-09-13 `mvn test` bei jedem Push/PR aus (`docs/plan.md` §25) — deckt nur die automatisiert testbare Kern-Logik ab, ersetzt nicht die manuelle Abnahme unten |
 
@@ -79,7 +79,8 @@ und nicht sinnvoll vertikal teilbar, ab S2 ist jeder Slice für sich benutzbar.
 | S28 | Bugfix: Rechtsklick wird als Rechtsklick aufgenommen (KI-20) (`docs/plan.md` §42) | ✅ | `NativeMouseEvent.BUTTON2` ist rechts, `BUTTON3` Mitte; gespeicherte Makros werden nicht umgeschrieben |
 | S29 | Fehler & Logging nachziehen, Teil Kern (KI-6 bis KI-9) (`docs/plan.md` §43) | ✅ | Player-Fehler mit Stacktrace im Log, `MacroLinkException` mit `cause`, verschluckte Fehler begründet, globaler `UncaughtExceptionHandler` |
 | S30 | Fehler & Logging nachziehen, Teil UI (KI-3 bis KI-5) (`docs/plan.md` §44) | ✅ | Jeder in der UI gefangene Fehler wird geloggt und per Dialog oder Statuszeile gemeldet; Startfehler erscheinen in der Statuszeile |
-| S31 | Echter Linter statt reiner Kompilierprüfung (`docs/plan.md` §45) | 🟡 | PMD mit kleinem Regelsatz lässt `mvn verify` und die CI bei Funden scheitern; der Hook erkennt Kompilierfehler auch in neuen Dateien |
+| S31 | Echter Linter statt reiner Kompilierprüfung (`docs/plan.md` §45) | ✅ | PMD mit kleinem Regelsatz lässt `mvn verify` und die CI bei Funden scheitern; der Hook erkennt Kompilierfehler auch in neuen Dateien |
+| S32 | CD, Teil Linux: Release-Entwurf mit `.deb` per Tag (`docs/plan.md` §46) | 🟡 | Ein Tag `v<version>` erzeugt auf GitHub einen Release-Entwurf mit installierbarem `.deb`; ein falscher Tag bricht ab |
 
 Plan-Details: `~/.claude/plans/cryptic-juggling-lampson.md` sowie `docs/plan.md` §26.
 
@@ -1230,7 +1231,7 @@ Spezifikation: `docs/plan.md` §44. Behebt KI-3 bis KI-5.
 
 ---
 
-## S31 · Echter Linter statt reiner Kompilierprüfung 🟡
+## S31 · Echter Linter statt reiner Kompilierprüfung ✅
 
 Spezifikation: `docs/plan.md` §45.
 
@@ -1241,7 +1242,22 @@ Spezifikation: `docs/plan.md` §45.
 - [x] `mvn clean verify` grün (590 Tests). Die früher für S30 genannte Zahl 600 war falsch gezählt (vermutlich veraltete Berichte in `target/`) und ist korrigiert
 - [x] Manuelle Abnahme (§45, 2026-12-25)
 - [x] Refactoring-Durchlauf (2026-12-25) — ungenutzten Checkstyle-Zweig aus dem Hook entfernt, `mvn verify` in der README ergänzt
-- [ ] Commit, PR, CI grün
+- [x] Commit, PR #11, CI grün (vom Nutzer bestätigt 2026-12-25)
+
+---
+
+## S32 · CD, Teil Linux: Release-Entwurf mit `.deb` per Tag 🟡
+
+Spezifikation: `docs/plan.md` §46.
+
+- [x] Plan freigegeben (2026-12-30), in `docs/plan.md` §46 eingetragen
+- [x] `packaging/test-checks.sh` failing bestätigt, dann `check-tag.sh` und `check-deb.sh`; läuft auch in der CI
+- [x] `.github/workflows/release.yml`, Version 0.4.0, README „Creating a release“
+- [x] Lokal auf Rechner B: `mvn clean verify` grün (590 Tests), `.deb` gebaut, Abhängigkeiten vollständig
+- [ ] Workflow auf GitHub gelaufen (lokal nicht prüfbar)
+- [ ] Manuelle Abnahme (Punkte 129–131)
+- [ ] Refactoring-Durchlauf
+- [ ] Commit, PR, CI grün; danach Tag `v0.4.0` auf `master`
 
 ---
 
@@ -1380,6 +1396,9 @@ Auf der Entwicklungsmaschine (Wayland) nicht prüfbar. Quelle: `docs/plan.md` §
 | 126 | Aufnahme: „Verwerfen“ → „Weiter aufnehmen“, danach eine Taste drücken und per Hotkey stoppen → das Makro endet mit der Taste und einem `WAIT`, nicht mit einem Klick | S27 | ✅ |
 | 127 | Rechtsklick aufnehmen → im JSON steht `"button": "RIGHT"`; Mittelklick aufnehmen → `"MIDDLE"` | S28 | ✅ |
 | 128 | Aufgenommenen Rechtsklick abspielen → das Kontextmenü öffnet sich | S28 | ✅ |
+| 129 | Test-Tag `v0.4.0` auf dem Slice-Branch pushen → auf GitHub erscheint ein Release-Entwurf mit `repeato_0.4.0_amd64.deb` | S32 | ⬜ |
+| 130 | Dieses `.deb` auf Ubuntu 24.04 und 26.04 installieren, in der Xorg-Sitzung ein Makro aufnehmen und abspielen → alles wie bisher | S32 | ⬜ |
+| 131 | Falschen Tag `v9.9.9` pushen → der Workflow bricht ab, es entsteht kein Entwurf | S32 | ⬜ |
 
 Hinweis zu #9/#10: Die dortige Abnahme fand vermutlich bei 100 % Skalierung statt — der
 DPI-Bug (#23) trat erst bei 150 % zutage. Kein Widerspruch, aber #23/#24 sind die genauere

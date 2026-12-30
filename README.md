@@ -92,13 +92,13 @@ To build a Windows installer yourself (on Windows, with the
 mvn -DskipTests package
 # only the fat JAR goes into the package, not the rest of target/
 New-Item -ItemType Directory -Force target\jpackage-input | Out-Null
-Copy-Item target\repeato-0.3.0.jar target\jpackage-input\
+Copy-Item target\repeato-0.4.0.jar target\jpackage-input\
 # slim runtime: only the JDK modules listed in packaging/runtime-modules.txt
 $modules = ((Get-Content packaging\runtime-modules.txt) -notmatch '^\s*(#|$)') -join ','
-jpackage --type exe --input target\jpackage-input --main-jar repeato-0.3.0.jar `
+jpackage --type exe --input target\jpackage-input --main-jar repeato-0.4.0.jar `
   --add-modules $modules `
   --jlink-options "--strip-native-commands --strip-debug --no-man-pages --no-header-files --include-locales=de,en" `
-  --main-class org.repeato.Main --name Repeato --app-version 0.3.0 `
+  --main-class org.repeato.Main --name Repeato --app-version 0.4.0 `
   --vendor "Repeato" --description "Macro recorder and player" `
   --dest target\installer --win-shortcut --win-menu --win-menu-group "Repeato" `
   --win-dir-chooser --win-per-user-install --license-file LICENSE `
@@ -118,6 +118,19 @@ Windows and the `.deb` on Linux.
 Both packages bundle a trimmed Java runtime with only the modules listed in
 `packaging/runtime-modules.txt`. CI and `build-deb.sh` run `packaging/check-modules.sh`, which
 fails if the code starts using a JDK module that is missing from that list.
+
+### Creating a release
+
+1. Set the new version in `pom.xml` (and in the Windows command above) and merge to `master`.
+2. Tag that commit and push the tag:
+
+   ```bash
+   git tag v<version> && git push origin v<version>
+   ```
+
+3. `.github/workflows/release.yml` runs the tests, builds the `.deb` and creates a **draft**
+   release with the package attached. It fails if the tag doesn't match the version in `pom.xml`.
+4. Test the package, attach the Windows installer by hand, then publish the draft on GitHub.
 
 ## Architecture
 
