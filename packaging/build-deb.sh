@@ -19,6 +19,7 @@ done
 
 version=$(mvn -q help:evaluate -Dexpression=project.version -DforceStdout)
 jar="repeato-${version}.jar"
+deb="target/installer/repeato_${version}_amd64.deb"
 
 mvn -q -DskipTests package
 
@@ -50,6 +51,6 @@ jpackage --type deb \
   --linux-package-deps "$deps" \
   --license-file LICENSE --dest target/installer
 
-packaging/check-deb.sh "target/installer/repeato_${version}_amd64.deb"
+packaging/check-deb.sh "$deb"
 
-echo "Fertig: target/installer/repeato_${version}_amd64.deb"
+echo "Fertig: $deb"

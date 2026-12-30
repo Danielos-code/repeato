@@ -15,11 +15,11 @@ manuell abgenommen** (siehe Abschnitt „Manuelle Abnahme").
 
 | | |
 |---|---|
-| **Aktiver Slice** | S32 · CD, Teil Linux: Release-Entwurf mit `.deb` per Tag — implementiert, lokal geprüft; Abnahme auf GitHub offen |
+| **Aktiver Slice** | S32 · CD, Teil Linux: Release-Entwurf mit `.deb` per Tag — abgenommen 2026-12-30, refactored; PR und CI offen |
 | **Zuletzt abgeschlossen** | S31 · Echter Linter (PMD) statt reiner Kompilierprüfung (abgenommen 2026-12-25, PR #11, CI grün); davor S30 · Fehler & Logging nachziehen, Teil UI (abgenommen 2026-12-25, PR #10, CI grün); davor S29 · Fehler & Logging nachziehen, Teil Kern (abgenommen 2026-12-22, PR #9, CI grün); davor S28 · Bugfix Rechtsklick wird als Rechtsklick aufgenommen (abgenommen 2026-12-22, PR #8); davor S27 · Bugfix Aufnahme behält Pausen am Anfang und Ende (abgenommen 2026-12-22); davor S26 · Bugfix geplanter Lauf nur, wenn Repeato frei ist (abgenommen 2026-12-21); davor S22 · `CLICK_ELEMENT` Aufnahme (abgenommen 2026-12-21); davor S25 · Bugfix Wiedergabe des falschen Makros (abgenommen 2026-12-21); davor S24 · Bugfix unvollständige Dateien (abgenommen 2026-12-21); davor S23 · Bugfix Dateirechte und Zeitplaner (abgenommen 2026-12-21); davor S21 · `CLICK_ELEMENT` Wiedergabe (abgenommen 2026-12-18); davor S20 · AT-SPI-Spike und S19 · Bugfix Umbenennen (2026-12-18); davor S14, S18 und Zusammenführung mit dem GitHub-Stand (abgenommen 2026-12-18) |
-| **Nächster Schritt** | S32: Test-Tag auf dem Slice-Branch, Abnahme, Refactoring, PR, CI; KI-21 später |
+| **Nächster Schritt** | S32: PR, CI, Merge, dann Tag `v0.4.0` auf `master`; KI-21 später |
 | **Blockiert durch** | nichts |
-| **CI** | `.github/workflows/test.yml` führt seit 2026-09-13 `mvn test` bei jedem Push/PR aus (`docs/plan.md` §25) — deckt nur die automatisiert testbare Kern-Logik ab, ersetzt nicht die manuelle Abnahme unten |
+| **CI** | `.github/workflows/test.yml` läuft seit 2026-09-13 bei jedem PR und jedem Push auf `master` (`docs/plan.md` §25), seit S31 mit `mvn verify` — deckt nur die automatisiert testbare Kern-Logik ab, ersetzt nicht die manuelle Abnahme unten |
 
 **Gesamt:** 10 von 10 MVP-Slices abgeschlossen. S10 und S11 (beide Nachtrag-Slices, nach
 `docs/plan.md` §23/§24) sowie die gesamte S-UI-Reihe (S-UI0–S-UI8, UI-Redesign nach §26) sind
@@ -1254,9 +1254,9 @@ Spezifikation: `docs/plan.md` §46.
 - [x] `packaging/test-checks.sh` failing bestätigt, dann `check-tag.sh` und `check-deb.sh`; läuft auch in der CI
 - [x] `.github/workflows/release.yml`, Version 0.4.0, README „Creating a release“
 - [x] Lokal auf Rechner B: `mvn clean verify` grün (590 Tests), `.deb` gebaut, Abhängigkeiten vollständig
-- [ ] Workflow auf GitHub gelaufen (lokal nicht prüfbar)
-- [ ] Manuelle Abnahme (Punkte 129–131)
-- [ ] Refactoring-Durchlauf
+- [x] Workflow auf GitHub gelaufen (2026-12-30): `v0.4.0` grün mit Entwurf, `v9.9.9` bricht bei der Tag-Prüfung ab
+- [x] Manuelle Abnahme (Punkte 129–131, 2026-12-30); auf Rechner A (Ubuntu 24.04) nicht getestet, Entscheidung des Nutzers: geringes Risiko, da das Paket auf 24.04 gebaut wird
+- [x] Refactoring-Durchlauf (2026-12-30) — Paketpfad in `build-deb.sh` nur noch an einer Stelle
 - [ ] Commit, PR, CI grün; danach Tag `v0.4.0` auf `master`
 
 ---
@@ -1396,9 +1396,9 @@ Auf der Entwicklungsmaschine (Wayland) nicht prüfbar. Quelle: `docs/plan.md` §
 | 126 | Aufnahme: „Verwerfen“ → „Weiter aufnehmen“, danach eine Taste drücken und per Hotkey stoppen → das Makro endet mit der Taste und einem `WAIT`, nicht mit einem Klick | S27 | ✅ |
 | 127 | Rechtsklick aufnehmen → im JSON steht `"button": "RIGHT"`; Mittelklick aufnehmen → `"MIDDLE"` | S28 | ✅ |
 | 128 | Aufgenommenen Rechtsklick abspielen → das Kontextmenü öffnet sich | S28 | ✅ |
-| 129 | Test-Tag `v0.4.0` auf dem Slice-Branch pushen → auf GitHub erscheint ein Release-Entwurf mit `repeato_0.4.0_amd64.deb` | S32 | ⬜ |
-| 130 | Dieses `.deb` auf Ubuntu 24.04 und 26.04 installieren, in der Xorg-Sitzung ein Makro aufnehmen und abspielen → alles wie bisher | S32 | ⬜ |
-| 131 | Falschen Tag `v9.9.9` pushen → der Workflow bricht ab, es entsteht kein Entwurf | S32 | ⬜ |
+| 129 | Test-Tag `v0.4.0` auf dem Slice-Branch pushen → auf GitHub erscheint ein Release-Entwurf mit `repeato_0.4.0_amd64.deb` | S32 | ✅ |
+| 130 | Dieses `.deb` auf Ubuntu 24.04 und 26.04 installieren, in der Xorg-Sitzung ein Makro aufnehmen und abspielen → alles wie bisher | S32 | ✅ 26.04 (Rechner B) getestet 2026-12-30; 24.04 (Rechner A) nicht getestet, vom Nutzer ohne Test abgenommen |
+| 131 | Falschen Tag `v9.9.9` pushen → der Workflow bricht ab, es entsteht kein Entwurf | S32 | ✅ |
 
 Hinweis zu #9/#10: Die dortige Abnahme fand vermutlich bei 100 % Skalierung statt — der
 DPI-Bug (#23) trat erst bei 150 % zutage. Kein Widerspruch, aber #23/#24 sind die genauere
